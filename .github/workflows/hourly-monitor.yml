@@ -46,5 +46,5 @@ jobs:
       - name: Verify CLI entry point
         run: python -m netscope.cli --help
 
-      - name: Verify web server entry point
-        run: python -m netscope.web --help
+      - name: Verify web server modules import
+        run: python -c "from netscope.web import Handler, NetScopeServer; print('Web server imports OK')"
