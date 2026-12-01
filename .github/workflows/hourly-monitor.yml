@@ -1,0 +1,50 @@
+name: Hourly NetScope Monitor
+
+on:
+  schedule:
+    # GitHub Actions cron uses UTC. Runs at the start of every hour.
+    - cron: "0 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netscope-monitor-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-check:
+    name: Python ${{ matrix.python-version }} checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12", "3.13"]
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: false
+
+      - name: Compile source and tests
+        run: python -m compileall -q netscope tests
+
+      - name: Run unit and web API tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Verify CLI entry point
+        run: python -m netscope.cli --help
+
+      - name: Verify web server entry point
+        run: python -m netscope.web --help
