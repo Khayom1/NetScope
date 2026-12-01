@@ -1,1 +1,1 @@
-GitHub connector write test.
+GitHub connector edit test passed.
