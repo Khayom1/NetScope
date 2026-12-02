@@ -102,3 +102,11 @@
 - **Validation:** Regression tests are added. A local clone could not be obtained because DNS resolution for `github.com` failed in this execution environment; no local full-suite result is claimed. The repository's existing Python 3.10/3.12/3.13 Actions workflow will validate the PR head; do not claim success until all checks complete.
 - **Coordination/handoff:** Keep this work isolated from the earlier merged ping/traceroute PR #2. Review `_https_url` with IPv4, DNS-name, IPv6-literal and scoped-IPv6 inputs, and confirm the structured ping failure preserves the existing missing-command and timeout messages. No deployment or CI workflow files are changed.
 - **Contribution accounting:** No contribution-graph credit is claimed while the branch is unmerged or the official calendar remains unavailable.
+
+
+### 2026-12-02 21:30 Asia/Dushanbe — Evening PR validation and handoff
+- **Verified implementation commit:** `7e101dfa301919ce973b9c0e9463b74bde3d8dd5` — IPv6-safe HTTPS authority construction, structured ping process-launch errors, and two regression tests.
+- **Pull request:** https://github.com/Khayom1/NetScope/pull/3 — open, non-draft, mergeable, and unmerged at verification time.
+- **Exact-head validation:** GitHub Actions run [46920543187](https://github.com/Khayom1/NetScope/actions/runs/46920543187) completed successfully for the exact PR head. Python 3.10, 3.12, and 3.13 checks all passed, including compileall, the full unittest/web API suite, CLI help, and web-server import checks.
+- **Limitations:** No live external IPv6 HTTPS probe or native OS ping permission-denial test was performed; these paths are covered by deterministic regression tests. No contribution-graph credit is claimed while the PR is unmerged.
+- **Next step:** Request independent review and test on a native device/OS when available; do not merge automatically.
