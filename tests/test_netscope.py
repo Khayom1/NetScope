@@ -114,6 +114,13 @@ class NetScopeTests(unittest.TestCase):
             save_report({"ok": True}, str(target))
             self.assertIn('"ok": true', target.read_text())
 
+    @patch("netscope.cli.subprocess.run", side_effect=PermissionError("permission denied"))
+    def test_ping_host_reports_execution_errors(self, run):
+        result = ping_host("example.com", count=1, timeout=1)
+        self.assertFalse(result["ok"])
+        self.assertIn("Could not run ping", result["error"])
+        self.assertIn("permission denied", result["error"])
+
     def test_traceroute_missing_is_explained(self):
         with patch("netscope.cli.shutil.which", return_value=None):
             result = traceroute_host("example.com")
