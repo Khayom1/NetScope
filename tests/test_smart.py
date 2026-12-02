@@ -72,7 +72,7 @@ class SmartDiagnosisTests(unittest.TestCase):
         )
         result = diagnose("example.com")
         self.assertEqual(result["status"], "healthy")
-        self.assertTrue(result["checks"]["https"]["ok")
+        self.assertTrue(result["checks"]["https"]["ok"])
 
 
 
