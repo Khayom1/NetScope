@@ -35,7 +35,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
-          cache: false
+          # setup-python caching is disabled by omitting the cache input.
+          # The action does not accept the boolean-like string "false" here.
 
       - name: Compile source and tests
         run: python -m compileall -q netscope tests

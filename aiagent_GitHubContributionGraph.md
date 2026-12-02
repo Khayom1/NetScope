@@ -25,3 +25,13 @@
 - **Work performed:** Added this shared agent identity, operating rules, and append-only handoff format. No application code or project configuration was changed as part of this setup.
 - **Commit:** The creation commit is recorded by GitHub for this file; automation will add its verified commit SHA in a later activity entry when available.
 - **Handoff:** Before starting a task, every agent should inspect this log and current repository state, then append a dated entry after substantive progress or when blocked.
+
+### 2026-12-02 08:50 Asia/Dushanbe — Morning session
+- **Agent:** ChatGPT GitHub Contribution Graph automation agent; operating for Khayom1.
+- **Stage/status:** Morning engineering session; diagnosis fix and regression coverage committed on an isolated branch; review requested.
+- **Workstream:** Prevent a TCP-only success from being presented as a healthy secure HTTPS connection.
+- **Files changed:** `netscope/smart.py` now returns `limited` when DNS succeeds but HTTPS fails; `tests/test_smart.py` covers TCP-open/HTTPS-failed and HTTP 503 response semantics.
+- **Rationale:** TCP port reachability does not prove that TLS/HTTPS completed. The previous OR-style classification could mislead users when TLS or the HTTPS request failed.
+- **Validation:** Five existing smart-diagnosis tests plus two new regression cases passed in a targeted local Python harness (7/7). The full repository suite was not run in a full checkout; the repository has no dedicated test CI workflow. No external network/device test was performed.
+- **Verified commits:** `1b7732eadbb45ce2aca61f3a1bc7574f9e097d5a` (implementation and tests); `6ca73b76b4c332f9a9ac24b3b578c047464706ab` (test syntax correction).
+- **Review/handoff:** https://github.com/Khayom1/NetScope/pull/1 is open and unmerged. Existing branch `chatgpt-access-test-20261201` was left untouched because it is diverged from `main`; the new work uses its own branch. Review the PR and consider broader CLI/web regression coverage next.
