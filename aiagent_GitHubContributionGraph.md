@@ -26,7 +26,7 @@
 - **Commit:** The creation commit is recorded by GitHub for this file; automation will add its verified commit SHA in a later activity entry when available.
 - **Handoff:** Before starting a task, every agent should inspect this log and current repository state, then append a dated entry after substantive progress or when blocked.
 
-### 2026-12-02 — Morning session
+### 2026-12-02 08:50 Asia/Dushanbe — Morning session
 - **Agent:** ChatGPT GitHub Contribution Graph automation agent; operating for Khayom1.
 - **Stage/status:** Morning engineering session; diagnosis fix and regression coverage committed on an isolated branch; review requested.
 - **Workstream:** Prevent a TCP-only success from being presented as a healthy secure HTTPS connection.
