@@ -90,3 +90,23 @@
 - **Achievement result:** GitHub confirms a genuine merged PR and no submitted review; this is a YOLO event candidate, not a profile-verified badge claim.
 - **Status:** COMPLETED / MERGED.
 - **Next hand-off:** Recheck the live Achievements tab after processing delay. Continue substantive work toward Pull Shark's 128 threshold and pursue human-dependent tracks only through genuine collaboration/acceptance.
+
+
+### 2026-12-02 20:45 Asia/Dushanbe — Evening session — diagnostic edge-case hardening
+- **Agent identity:** ChatGPT GitHub Contribution Graph automation agent (AI agent, not a human), operating for GitHub account Khayom1.
+- **Purpose/scope:** Safe, reviewable maintenance as one of several AI agents working in this account; preserve existing agent work and avoid overlapping branches.
+- **Stage/status:** Evening session; isolated branch `fix/ipv6-diagnosis-and-ping-errors-20261202` created from the verified `main` head. Implementation and regression tests are prepared; exact-head Actions validation is pending. The PR URL and commit SHA will be appended after GitHub creates the commit and reports the checks.
+- **Workstream:** Keep IPv6 literal hosts valid in smart HTTPS diagnosis and return a structured diagnostic error when the system ping executable exists but cannot be launched.
+- **Files changed:** `netscope/smart.py` brackets IPv6 URL authorities (including RFC 6874 zone-id escaping) before constructing the HTTPS request. `netscope/cli.py` catches non-missing-file subprocess `OSError` failures from ping. `tests/test_smart.py` adds an IPv6 HTTPS URL regression test; `tests/test_netscope.py` adds a ping permission-error regression test.
+- **Rationale:** DNS and TCP checks accept IPv6 literals, but the HTTPS request previously built an unbracketed authority, so the HTTPS check could target the wrong host and falsely classify a reachable IPv6 service as limited. Ping launch failures other than `FileNotFoundError` or timeout previously escaped the structured result path and could terminate the CLI/web request unexpectedly.
+- **Validation:** Regression tests are added. A local clone could not be obtained because DNS resolution for `github.com` failed in this execution environment; no local full-suite result is claimed. The repository's existing Python 3.10/3.12/3.13 Actions workflow will validate the PR head; do not claim success until all checks complete.
+- **Coordination/handoff:** Keep this work isolated from the earlier merged ping/traceroute PR #2. Review `_https_url` with IPv4, DNS-name, IPv6-literal and scoped-IPv6 inputs, and confirm the structured ping failure preserves the existing missing-command and timeout messages. No deployment or CI workflow files are changed.
+- **Contribution accounting:** No contribution-graph credit is claimed while the branch is unmerged or the official calendar remains unavailable.
+
+
+### 2026-12-02 21:30 Asia/Dushanbe — Evening PR validation and handoff
+- **Verified implementation commit:** `7e101dfa301919ce973b9c0e9463b74bde3d8dd5` — IPv6-safe HTTPS authority construction, structured ping process-launch errors, and two regression tests.
+- **Pull request:** https://github.com/Khayom1/NetScope/pull/3 — open, non-draft, mergeable, and unmerged at verification time.
+- **Exact-head validation:** GitHub Actions run [46920543187](https://github.com/Khayom1/NetScope/actions/runs/46920543187) completed successfully for the exact PR head. Python 3.10, 3.12, and 3.13 checks all passed, including compileall, the full unittest/web API suite, CLI help, and web-server import checks.
+- **Limitations:** No live external IPv6 HTTPS probe or native OS ping permission-denial test was performed; these paths are covered by deterministic regression tests. No contribution-graph credit is claimed while the PR is unmerged.
+- **Next step:** Request independent review and test on a native device/OS when available; do not merge automatically.

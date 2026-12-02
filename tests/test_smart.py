@@ -75,6 +75,17 @@ class SmartDiagnosisTests(unittest.TestCase):
         self.assertTrue(result["checks"]["https"]["ok"])
 
 
+    @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
+    @patch("netscope.smart.urlopen")
+    @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})
+    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["2001:db8::1"]})
+    def test_ipv6_literal_is_bracketed_in_https_request(self, dns, port, urlopen, ping):
+        urlopen.return_value.__enter__.return_value.status = 200
+        result = diagnose("2001:db8::1")
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://[2001:db8::1]/")
+        self.assertEqual(result["status"], "healthy")
+
 
 if __name__ == "__main__":
     unittest.main()

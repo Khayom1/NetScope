@@ -1,6 +1,7 @@
 """Plain-language, dependency-free connection diagnostics."""
 from __future__ import annotations
 
+import ipaddress
 import socket
 import time
 from typing import Any
@@ -8,6 +9,19 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from . import cli
+
+
+def _https_url(host: str) -> str:
+    """Build an HTTPS URL that preserves IPv6 literals as bracketed authorities."""
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        authority = host
+    else:
+        authority = address.compressed
+        if address.version == 6:
+            authority = f"[{authority.replace('%', '%25')}]"
+    return f"https://{authority}/"
 
 
 def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") -> dict[str, Any]:
@@ -23,7 +37,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     tcp = cli.check_port(host, 443, timeout)
     https: dict[str, Any] = {"checked": True, "ok": False}
     try:
-        request = Request("https://" + host + "/", method="HEAD",
+        request = Request(_https_url(host), method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
         with urlopen(request, timeout=timeout) as response:
             https.update({"ok": 200 <= response.status < 500,
