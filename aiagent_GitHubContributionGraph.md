@@ -57,3 +57,15 @@
 - **Coordination/handoff:** The previously merged HTTPS diagnosis fix is on `main`; old branch `chatgpt-access-test-20261201` was left untouched. No open PR or issue existed in NetScope at selection time. Review the platform-specific flags and run tests on actual Windows/macOS devices before claiming full native-platform validation.
 - **Verified implementation commit:** `a29f26a0bdf99237bd540961fe0404fc55a3ad7d` contains the code and regression-test changes; the current coordination-log follow-up is not counted as a separate engineering improvement.
 - **Contribution accounting:** Count only the verified implementation SHA above for this workstream, and do not count it as contribution-graph activity until GitHub eligibility is confirmed.
+
+
+### 2026-12-02 10:15 Asia/Dushanbe — Morning session — Windows route-trace compatibility
+- **Agent identity:** ChatGPT GitHub Contribution Graph automation agent (AI agent, not a human), operating for GitHub account Khayom1.
+- **Stage/status:** Follow-up work on the existing cross-platform diagnostics review branch; Windows route-trace gap identified and corrected; CI pending for this additional workstream.
+- **Workstream:** Use Windows built-in tracert instead of looking only for the Unix traceroute executable, and pass its maximum-hop and millisecond timeout flags correctly.
+- **Files changed:** netscope/cli.py now selects tracert -h/-w on Windows and retains traceroute -I/-m/-w on Unix-like platforms; it also reports executable-launch errors instead of allowing an OSError to escape. tests/test_netscope.py adds Windows command, missing-command, and execution-error regression coverage. README.md documents the native Windows command and Termux installation note.
+- **Rationale:** The repository advertises Windows support, but the previous route-trace implementation only searched for the Unix command and used Unix flags.
+- **Validation:** Regression tests are included in the full Python matrix; no result is claimed until Actions completes for the new head. No live route trace was run.
+- **Branch/PR:** https://github.com/Khayom1/NetScope/tree/fix/cross-platform-ping-20261202 — https://github.com/Khayom1/NetScope/pull/2
+- **Handoff:** Review Windows tracert behavior and test on a native Windows device when available. Do not merge until the new exact-head CI run passes.
+- **Contribution accounting:** This workstream will be counted only if its resulting commit is independently substantive and validated; do not count coordination-only commits.

@@ -136,19 +136,27 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
 def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= max_hops <= 30 or not 1 <= timeout <= 5:
         raise ValueError("max_hops must be 1–30 and timeout 1–5 seconds")
-    executable = shutil.which("traceroute")
-    if not executable:
-        return {"host": host, "ok": False,
-                "error": "traceroute not installed; run: pkg install traceroute"}
+    if platform.system() == "Windows":
+        executable = shutil.which("tracert")
+        if not executable:
+            return {"host": host, "ok": False,
+                    "error": "tracert command not found"}
+        command = [executable, "-h", str(max_hops), "-w", str(timeout * 1000), host]
+    else:
+        executable = shutil.which("traceroute")
+        if not executable:
+            return {"host": host, "ok": False,
+                    "error": "traceroute not installed; run: pkg install traceroute"}
+        command = [executable, "-I", "-m", str(max_hops), "-w", str(timeout), host]
     try:
-        completed = subprocess.run([executable, "-I", "-m", str(max_hops),
-                                     "-w", str(timeout), host],
-                                   capture_output=True, text=True,
+        completed = subprocess.run(command, capture_output=True, text=True,
                                    timeout=max_hops * timeout + 5)
         output = (completed.stdout or completed.stderr).strip()
         return {"host": host, "ok": completed.returncode == 0, "output": output}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "traceroute timed out"}
+    except OSError as exc:
+        return {"host": host, "ok": False, "error": f"Could not run route trace: {exc}"}
 
 
 def build_report(host: str = "example.com") -> dict[str, Any]:

@@ -162,6 +162,36 @@ class NetScopeTests(unittest.TestCase):
         self.assertFalse(result["connectivity_available"])
         self.assertEqual(result["ipv6_addresses"], [])
 
+    @patch("netscope.cli.platform.system", return_value="Windows")
+    @patch("netscope.cli.shutil.which", return_value=r"C:\Windows\System32\tracert.exe")
+    @patch("netscope.cli.subprocess.run")
+    def test_traceroute_uses_windows_tracert_flags_and_milliseconds(self, run, which, system):
+        from types import SimpleNamespace
+
+        run.return_value = SimpleNamespace(returncode=0, stdout="route output", stderr="")
+        result = traceroute_host("example.test", max_hops=12, timeout=2)
+        self.assertEqual(
+            run.call_args.args[0],
+            [r"C:\Windows\System32\tracert.exe", "-h", "12", "-w", "2000", "example.test"],
+        )
+        self.assertEqual(run.call_args.kwargs["timeout"], 29)
+        self.assertTrue(result["ok"])
+
+    @patch("netscope.cli.platform.system", return_value="Windows")
+    @patch("netscope.cli.shutil.which", return_value=None)
+    def test_traceroute_explains_missing_windows_command(self, which, system):
+        result = traceroute_host("example.test")
+        self.assertFalse(result["ok"])
+        self.assertIn("tracert", result["error"])
+
+    @patch("netscope.cli.platform.system", return_value="Linux")
+    @patch("netscope.cli.shutil.which", return_value="/usr/bin/traceroute")
+    @patch("netscope.cli.subprocess.run", side_effect=OSError("permission denied"))
+    def test_traceroute_reports_execution_errors(self, run, which, system):
+        result = traceroute_host("example.test")
+        self.assertFalse(result["ok"])
+        self.assertIn("permission denied", result["error"])
+
     def test_traceroute_uses_icmp_flag(self):
         from types import SimpleNamespace
 

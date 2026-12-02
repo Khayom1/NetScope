@@ -79,7 +79,7 @@ cd NetScope
 python -m netscope.cli diagnose example.com
 ```
 
-Some diagnostic commands depend on operating-system utilities. In particular, ping and traceroute availability and command-line behavior can differ by platform.
+Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
 ## Mobile-friendly web interface
 
