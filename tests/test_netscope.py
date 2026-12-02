@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 from netscope.web import Handler
 
 from netscope.cli import (
-    check_port, dns_lookup, ipv6_check, parse_ping_output, save_report, traceroute_host
+    check_port, dns_lookup, ipv6_check, parse_ping_output, ping_host, save_report, traceroute_host
 )
 
 
@@ -43,6 +43,70 @@ class NetScopeTests(unittest.TestCase):
         result = parse_ping_output(sample)
         self.assertEqual(result["packet_loss_percent"], 0.0)
         self.assertEqual(result["avg_ms"], 20.2)
+
+    def test_ping_parser_supports_macos_stddev_summary(self):
+        sample = (
+            "4 packets transmitted, 4 packets received, 0.0% packet loss\n"
+            "round-trip min/avg/max/stddev = 1.0/2.0/3.0/0.5 ms"
+        )
+        result = parse_ping_output(sample)
+        self.assertEqual(result["packet_loss_percent"], 0.0)
+        self.assertEqual(result["avg_ms"], 2.0)
+
+    def test_ping_parser_supports_windows_summary(self):
+        sample = (
+            "Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),\n"
+            "Approximate round trip times in milli-seconds:\n"
+            "Minimum = 10ms, Maximum = 30ms, Average = 20ms"
+        )
+        result = parse_ping_output(sample)
+        self.assertEqual(result["packet_loss_percent"], 25.0)
+        self.assertEqual(result["min_ms"], 10.0)
+        self.assertEqual(result["max_ms"], 30.0)
+        self.assertEqual(result["avg_ms"], 20.0)
+
+    @patch("netscope.cli.platform.system", return_value="Windows")
+    @patch("netscope.cli.subprocess.run")
+    def test_ping_host_uses_windows_flags_and_milliseconds(self, run, system):
+        from types import SimpleNamespace
+
+        run.return_value = SimpleNamespace(
+            returncode=0,
+            stdout="Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),\n"
+                   "Minimum = 1ms, Maximum = 2ms, Average = 1ms",
+            stderr="",
+        )
+        result = ping_host("example.com", count=4, timeout=2)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["ping", "-n", "4", "-w", "2000", "example.com"],
+        )
+        self.assertEqual(run.call_args.kwargs["timeout"], 13)
+        self.assertEqual(result["statistics"]["avg_ms"], 1.0)
+
+    @patch("netscope.cli.platform.system", return_value="Darwin")
+    @patch("netscope.cli.subprocess.run")
+    def test_ping_host_uses_macos_timeout_milliseconds(self, run, system):
+        from types import SimpleNamespace
+
+        run.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
+        ping_host("example.com", count=2, timeout=2)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["ping", "-c", "2", "-W", "2000", "example.com"],
+        )
+
+    @patch("netscope.cli.platform.system", return_value="Linux")
+    @patch("netscope.cli.subprocess.run")
+    def test_ping_host_keeps_linux_timeout_in_seconds(self, run, system):
+        from types import SimpleNamespace
+
+        run.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
+        ping_host("example.com", count=3, timeout=2)
+        self.assertEqual(
+            run.call_args.args[0],
+            ["ping", "-c", "3", "-W", "2", "example.com"],
+        )
 
     def test_report_can_be_saved_as_json(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -97,6 +161,36 @@ class NetScopeTests(unittest.TestCase):
         self.assertFalse(result["dns_available"])
         self.assertFalse(result["connectivity_available"])
         self.assertEqual(result["ipv6_addresses"], [])
+
+    @patch("netscope.cli.platform.system", return_value="Windows")
+    @patch("netscope.cli.shutil.which", return_value=r"C:\Windows\System32\tracert.exe")
+    @patch("netscope.cli.subprocess.run")
+    def test_traceroute_uses_windows_tracert_flags_and_milliseconds(self, run, which, system):
+        from types import SimpleNamespace
+
+        run.return_value = SimpleNamespace(returncode=0, stdout="route output", stderr="")
+        result = traceroute_host("example.test", max_hops=12, timeout=2)
+        self.assertEqual(
+            run.call_args.args[0],
+            [r"C:\Windows\System32\tracert.exe", "-h", "12", "-w", "2000", "example.test"],
+        )
+        self.assertEqual(run.call_args.kwargs["timeout"], 29)
+        self.assertTrue(result["ok"])
+
+    @patch("netscope.cli.platform.system", return_value="Windows")
+    @patch("netscope.cli.shutil.which", return_value=None)
+    def test_traceroute_explains_missing_windows_command(self, which, system):
+        result = traceroute_host("example.test")
+        self.assertFalse(result["ok"])
+        self.assertIn("tracert", result["error"])
+
+    @patch("netscope.cli.platform.system", return_value="Linux")
+    @patch("netscope.cli.shutil.which", return_value="/usr/bin/traceroute")
+    @patch("netscope.cli.subprocess.run", side_effect=OSError("permission denied"))
+    def test_traceroute_reports_execution_errors(self, run, which, system):
+        result = traceroute_host("example.test")
+        self.assertFalse(result["ok"])
+        self.assertIn("permission denied", result["error"])
 
     def test_traceroute_uses_icmp_flag(self):
         from types import SimpleNamespace

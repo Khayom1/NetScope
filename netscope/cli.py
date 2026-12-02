@@ -54,22 +54,49 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 
 
 def parse_ping_output(output: str) -> dict[str, Any]:
-    loss = re.search(r"([\d.]+)%\s*packet loss", output, re.IGNORECASE)
-    rtt = re.search(r"(?:rtt|round-trip)\s+min/avg/max(?:/mdev)?\s*=\s*"
-                    r"([\d.]+)/([\d.]+)/([\d.]+)", output, re.IGNORECASE)
+    """Parse common Linux, macOS and Windows ping summary formats."""
+    loss = re.search(
+        r"([\d.]+)%\s*(?:packet\s+loss|loss)", output, re.IGNORECASE
+    )
+    rtt = re.search(
+        r"(?:rtt|round-trip)\s+min/avg/max(?:/(?:mdev|stddev))?\s*=\s*"
+        r"([\d.]+)/([\d.]+)/([\d.]+)",
+        output,
+        re.IGNORECASE,
+    )
+    windows_rtt = re.search(
+        r"Minimum\s*=\s*([\d.]+)\s*ms.*?"
+        r"Maximum\s*=\s*([\d.]+)\s*ms.*?"
+        r"Average\s*=\s*([\d.]+)\s*ms",
+        output,
+        re.IGNORECASE | re.DOTALL,
+    )
     result: dict[str, Any] = {}
     if loss:
         result["packet_loss_percent"] = float(loss.group(1))
     if rtt:
         result.update({"min_ms": float(rtt.group(1)), "avg_ms": float(rtt.group(2)),
                        "max_ms": float(rtt.group(3))})
+    elif windows_rtt:
+        result.update({"min_ms": float(windows_rtt.group(1)),
+                       "max_ms": float(windows_rtt.group(2)),
+                       "avg_ms": float(windows_rtt.group(3))})
     return result
 
 
 def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= count <= 20 or not 1 <= timeout <= 10:
         raise ValueError("count must be 1–20 and timeout 1–10 seconds")
-    command = ["ping", "-c", str(count), "-W", str(timeout), host]
+    system = platform.system()
+    if system == "Windows":
+        # Windows ping uses -n for count and -w in milliseconds.
+        command = ["ping", "-n", str(count), "-w", str(timeout * 1000), host]
+    elif system == "Darwin":
+        # macOS ping's -W wait time is also expressed in milliseconds.
+        command = ["ping", "-c", str(count), "-W", str(timeout * 1000), host]
+    else:
+        # Linux and Android/Termux iputils use -c and -W in seconds.
+        command = ["ping", "-c", str(count), "-W", str(timeout), host]
     try:
         completed = subprocess.run(command, capture_output=True, text=True,
                                     timeout=count * timeout + 5)
@@ -109,19 +136,27 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
 def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= max_hops <= 30 or not 1 <= timeout <= 5:
         raise ValueError("max_hops must be 1–30 and timeout 1–5 seconds")
-    executable = shutil.which("traceroute")
-    if not executable:
-        return {"host": host, "ok": False,
-                "error": "traceroute not installed; run: pkg install traceroute"}
+    if platform.system() == "Windows":
+        executable = shutil.which("tracert")
+        if not executable:
+            return {"host": host, "ok": False,
+                    "error": "tracert command not found"}
+        command = [executable, "-h", str(max_hops), "-w", str(timeout * 1000), host]
+    else:
+        executable = shutil.which("traceroute")
+        if not executable:
+            return {"host": host, "ok": False,
+                    "error": "traceroute not installed; run: pkg install traceroute"}
+        command = [executable, "-I", "-m", str(max_hops), "-w", str(timeout), host]
     try:
-        completed = subprocess.run([executable, "-I", "-m", str(max_hops),
-                                     "-w", str(timeout), host],
-                                   capture_output=True, text=True,
+        completed = subprocess.run(command, capture_output=True, text=True,
                                    timeout=max_hops * timeout + 5)
         output = (completed.stdout or completed.stderr).strip()
         return {"host": host, "ok": completed.returncode == 0, "output": output}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "traceroute timed out"}
+    except OSError as exc:
+        return {"host": host, "ok": False, "error": f"Could not run route trace: {exc}"}
 
 
 def build_report(host: str = "example.com") -> dict[str, Any]:
