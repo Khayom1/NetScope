@@ -83,6 +83,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                        "avg_ms": float(windows_rtt.group(3))})
     return result
 
+
 def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= count <= 20 or not 1 <= timeout <= 10:
         raise ValueError("count must be 1–20 and timeout 1–10 seconds")
