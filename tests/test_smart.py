@@ -48,6 +48,33 @@ class SmartDiagnosisTests(unittest.TestCase):
             diagnose("example.com", lang="fr")
 
 
+    @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
+    @patch("netscope.smart.urlopen", side_effect=OSError("TLS handshake failed"))
+    @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})
+    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    def test_open_tcp_port_does_not_mask_failed_https(self, dns, port, urlopen, ping):
+        result = diagnose("example.com")
+        self.assertEqual(result["status"], "limited")
+        self.assertTrue(result["checks"]["tcp_443"]["open"])
+        self.assertFalse(result["checks"]["https"]["ok"])
+        self.assertIn("secure connection could not be established",
+                      result["findings"][0]["title"].lower())
+
+    @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
+    @patch("netscope.smart.urlopen")
+    @patch("netscope.smart.cli.check_port", return_value={"open": False, "port": 443})
+    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    def test_http_error_response_still_confirms_https_transport(self, dns, port, urlopen, ping):
+        from urllib.error import HTTPError
+
+        urlopen.side_effect = HTTPError(
+            "https://example.com/", 503, "Unavailable", {}, None
+        )
+        result = diagnose("example.com")
+        self.assertEqual(result["status"], "healthy")
+        self.assertTrue(result["checks"]["https"]["ok")
+
+
 
 if __name__ == "__main__":
     unittest.main()

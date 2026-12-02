@@ -109,7 +109,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "why": messages["dns_why"],
             "action": messages["dns_action"]
         })
-    elif not tcp.get("open") and not https.get("ok"):
+    elif not https.get("ok"):
         status = "limited"
         findings.append({
             "title": messages["secure_title"],
