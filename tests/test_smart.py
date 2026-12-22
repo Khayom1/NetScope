@@ -281,6 +281,54 @@ class SmartDiagnosisTests(unittest.TestCase):
                     self.assertIn(why, finding["why"])
                     self.assertTrue(finding["action"].startswith(action))
 
+    def test_cli_distinguishes_an_http_504_response_from_a_local_https_timeout(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("did not get a timely reply from another server", "Check the service's status"),
+            "ru": ("не дождался ответа от другого сервера", "Проверьте состояние сервиса"),
+            "tg": ("аз сервери дигар сари вақт ҷавоб нагирифт", "Вазъи хадамотро санҷед"),
+        }
+        for lang, (why, action) in expected.items():
+            for code in (504, None, 503):
+                failure = (
+                    URLError(TimeoutError("fixture local timeout")) if code is None
+                    else HTTPError(f"https://{host}/", code, "Fixture", {}, None)
+                )
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=failure) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    result = json.loads(out.getvalue())
+                    if code is None:
+                        self.assertEqual(result["status"], "limited")
+                        self.assertEqual(result["checks"]["https"], {
+                            "checked": True, "ok": False, "error": "fixture local timeout",
+                        })
+                        self.assertEqual(len(result["findings"]), 1)
+                        self.assertNotIn(why, result["findings"][0]["why"])
+                    else:
+                        self.assertEqual(result["status"], "healthy")
+                        self.assertEqual(result["checks"]["https"], {
+                            "checked": True, "ok": True, "status_code": code,
+                            "note": "The server returned an HTTP error status.",
+                        })
+                        self.assertEqual(len(result["findings"]), 2)
+                        finding = result["findings"][1]
+                        self.assertIn(str(code), finding["title"])
+                        if code == 504:
+                            self.assertIn(why, finding["why"])
+                            self.assertTrue(finding["action"].startswith(action))
+                        else:
+                            self.assertNotIn(why, finding["why"])
+
     def test_cli_distinguishes_typed_https_timeouts_after_tcp_connects(self):
         expected = {
             "en": ("HTTPS request timed out", "Try again", "HTTPS failed"),
