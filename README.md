@@ -135,6 +135,7 @@ python -m netscope.cli trace github.com
 ```
 
 Add `--json` for structured terminal output or `--output report.json` / `--output report.txt` to save a local report.
+With both flags, standard output contains only JSON; the saved-file confirmation goes to standard error.
 
 ## Reports and evidence
 

@@ -7,6 +7,7 @@ import re
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -242,11 +243,12 @@ def main() -> None:
         parser.print_help()
         return
 
-    print_result(data, getattr(args, "json", False))
+    as_json = getattr(args, "json", False)
+    print_result(data, as_json)
     output = getattr(args, "output", None)
     if output:
         save_report(data, output, output.lower().endswith(".json"))
-        print(f"Saved report: {output}")
+        print(f"Saved report: {output}", file=sys.stderr if as_json else sys.stdout)
 
 
 if __name__ == "__main__":
