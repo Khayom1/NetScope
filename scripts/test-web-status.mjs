@@ -45,6 +45,14 @@ const emptyHostWords = {
   ru:"Введите адрес сайта или имя узла.",
   en:"Enter a website or host to start the diagnosis.",
 };
+const serviceErrors = {
+  tg: {localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",
+    invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед."},
+  ru: {localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",
+    invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку."},
+  en: {localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",
+    invalidReply:"Could not read the local NetScope service response. Reload the page and try again."},
+};
 const pingWords = {
   en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
   ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
@@ -63,7 +71,7 @@ const browser = await chromium.launch({
 });
 const errors = [], unexpected = [];
 let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
-let pendingFocusCases = 0, targetCases = 0;
+let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -306,6 +314,33 @@ try {
         assert.equal(requests.length, before + 1, "typing a correction does not submit");
         emptyHostCases += 1;
       }
+      for (const [errorKey, completeRequest] of [
+        ["localUnavailable", route => route.abort("failed")],
+        ["invalidReply", route => route.fulfill({status:502, contentType:"text/html", body:"<h1>Bad gateway</h1>"})],
+        ["invalidReply", route => route.fulfill({status:500, json:{ok:false}})],
+        ["invalidReply", route => route.fulfill({json:{ok:true,result:{status:"healthy"}}})],
+      ]) {
+        const beforeService = requests.length;
+        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        await get("diagnose").click();
+        await next;
+        await expectBusy("true");
+        await completeRequest(requests.at(-1).route);
+        await expectBusy("false");
+        assert.equal(await get("diagnose").isEnabled(), true);
+        assert.equal(await get("findings").innerText(), serviceErrors[lang][errorKey],
+          `localized service failure: ${errorKey}, ${contextLabel}`);
+        assert.equal(await get("checks").locator(".check").count(), 0);
+        assert.equal(await get("details").isHidden(), true);
+        assert.equal(await get("raw").textContent(), "");
+        await get("language").selectOption(nextLanguage);
+        assert.equal(await get("findings").innerText(), serviceErrors[nextLanguage][errorKey],
+          "a previously displayed service failure follows the current interface language");
+        assert.equal(requests.length, beforeService + 1, "no implicit retry after a service failure");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await get("language").selectOption(lang);
+        serviceErrorCases += 1;
+      }
       cases += 1;
       for (const [key, ping] of pingFixtures) {
         const beforePing = requests.length;
@@ -364,8 +399,9 @@ try {
   assert.equal(emptyHostCases, 18);
   assert.equal(pendingFocusCases, 9);
   assert.equal(targetCases, 36);
-  assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, no external requests.`);
+  assert.equal(serviceErrorCases, 36);
+  assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, no external requests.`);
 } finally {
   await browser.close();
 }
