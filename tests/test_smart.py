@@ -1,5 +1,6 @@
 import io
 import json
+import subprocess
 import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
@@ -173,6 +174,40 @@ class SmartDiagnosisTests(unittest.TestCase):
                 self.assertFalse(result["checks"]["ping"]["ok"])
                 self.assertEqual(len(result["findings"]), 2)
                 self.assertEqual(result["findings"][1]["title"], "Ping was unavailable or blocked")
+
+    def test_cli_localizes_missing_and_timed_out_ping_commands(self):
+        expected = {
+            "en": ("was not found", "reached its time limit"),
+            "ru": ("не найдена", "истекло время ожидания"),
+            "tg": ("ёфт нашуд", "ба охир расид"),
+        }
+        failures = (
+            (FileNotFoundError, "ping command not found"),
+            (subprocess.TimeoutExpired(cmd=["ping"], timeout=14), "ping command timed out"),
+        )
+        for lang, reasons in expected.items():
+            for (failure, raw_error), reason in zip(failures, reasons):
+                with (
+                    self.subTest(lang=lang, error=raw_error),
+                    patch("sys.argv", [
+                        "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
+                    ]),
+                    patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.cli.platform.system", return_value="Linux"),
+                    patch("netscope.cli.subprocess.run", side_effect=failure) as run,
+                    patch("netscope.smart.urlopen") as request,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    request.return_value.__enter__.return_value.status = 200
+                    cli.main()
+                    run.assert_called_once()
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertEqual(result["checks"]["ping"]["error"], raw_error)
+                    self.assertEqual(len(result["findings"]), 2)
+                    self.assertIn(reason, result["findings"][1]["why"])
+                    self.assertNotEqual(result["findings"][1]["why"], raw_error)
 
     def _cli_with_ping_summary(self, lang, returncode, sample):
         host = "fixture.test"
