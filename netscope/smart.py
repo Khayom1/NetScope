@@ -50,6 +50,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "healthy_title": "The secure connection is reachable",
             "healthy_why": "NetScope resolved the host and received a successful HTTPS response or HTTP status.",
             "healthy_action": "If an app still fails, check that app's own server, account, proxy, or configuration.",
+            "http_title": "The HTTPS request returned HTTP {code}",
+            "http_why": "An HTTP error response is not proof that the connection failed, but the request did not succeed.",
+            "http_4xx": "Check the URL and whether the service requires access or sign-in.",
+            "http_5xx": "Retry later or check the service's status.",
             "loss_title": "Packet loss was reported by ping",
             "loss_why": "{loss}% packet loss can cause delays or interruptions.",
             "loss_action": "Repeat the test; compare Wi-Fi/mobile data and move closer to the access point.",
@@ -70,6 +74,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "healthy_title": "Защищённое соединение доступно",
             "healthy_why": "NetScope определил адрес сайта и получил ответ HTTPS или HTTP.",
             "healthy_action": "Если приложение всё ещё не работает, проверьте его сервер, учётную запись, прокси и настройки.",
+            "http_title": "На запрос HTTPS получен ответ HTTP {code}",
+            "http_why": "Код ошибки HTTP не означает, что соединение не установилось, но запрос не выполнен успешно.",
+            "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
+            "http_5xx": "Повторите попытку позже или проверьте состояние сервиса.",
             "loss_title": "Ping обнаружил потерю пакетов",
             "loss_why": "Потеря пакетов {loss}% может вызывать задержки и обрывы.",
             "loss_action": "Повторите проверку, сравните Wi-Fi и мобильную сеть, приблизьтесь к роутеру.",
@@ -90,6 +98,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "healthy_title": "Пайвасти бехатар дастрас аст",
             "healthy_why": "NetScope суроғаи сомонаро ёфт ва аз HTTPS ё HTTP ҷавоб гирифт.",
             "healthy_action": "Агар барнома ҳанӯз кор накунад, сервер, ҳисоб, прокси ва танзимоти худи барномаро санҷед.",
+            "http_title": "Дархости HTTPS ҷавоби HTTP {code} гирифт",
+            "http_why": "Рамзи хатои HTTP маънои қатъ будани пайвастро надорад, аммо дархост муваффақ нашуд.",
+            "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
+            "http_5xx": "Баъдтар такрор кунед ё ҳолати хадамотро санҷед.",
             "loss_title": "Ping талафи бастаҳои маълумотро нишон дод",
             "loss_why": "Талафи {loss}% бастаҳо метавонад таъхир ё қатъшавиро ба вуҷуд орад.",
             "loss_action": "Санҷишро такрор кунед, Wi-Fi ва интернети мобилиро муқоиса кунед ва ба роутер наздиктар шавед.",
@@ -122,6 +134,15 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "title": messages["healthy_title"],
             "why": messages["healthy_why"],
             "action": messages["healthy_action"]
+        })
+
+    # Distinguish a usable HTTPS connection from an unsuccessful HTTP request.
+    code = https.get("status_code")
+    if isinstance(code, int) and 400 <= code < 600:
+        findings.append({
+            "title": messages["http_title"].format(code=code),
+            "why": messages["http_why"],
+            "action": messages["http_4xx" if code < 500 else "http_5xx"]
         })
 
     if ping.get("ok"):
