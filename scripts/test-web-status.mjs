@@ -38,6 +38,8 @@ const localizedFinding = {
   ru:{title:"Соединение доступно", why:"Получен ответ.", action:"Проверьте позже."},
   en:{title:"Connection is reachable", why:"A response was received.", action:"Check again later."},
 };
+const targetLabelWords = {tg:"Суроғаи санҷиш:", ru:"Проверяемый адрес:", en:"Diagnosis target:"};
+const longTarget = "a".repeat(63) + "." + "b".repeat(63) + "." + "c".repeat(63) + ".example.invalid";
 const emptyHostWords = {
   tg:"Номи сомона ё суроғаи онро ворид кунед.",
   ru:"Введите адрес сайта или имя узла.",
@@ -61,7 +63,7 @@ const browser = await chromium.launch({
 });
 const errors = [], unexpected = [];
 let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
-let pendingFocusCases = 0;
+let pendingFocusCases = 0, targetCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -83,6 +85,7 @@ try {
     await page.setViewportSize({width, height: 800});
     await page.goto(fixtureOrigin + "/");
     const get = id => page.locator("#" + id);
+    assert.equal(await get("resultTarget").isVisible(), false, "no target caption before submission");
     const expectBusy = async (value) => {
       await page.waitForFunction((busy) => document.querySelector("#result")
         .getAttribute("aria-busy") === busy, value, {timeout: 3000});
@@ -129,6 +132,21 @@ try {
       if (width === 1280) assert.ok(brand.top < languageLabel.bottom &&
         languageLabel.top < brand.bottom, `desktop header should stay on one row: ${contextLabel}`);
       const nextLanguage = switchTo[lang];
+      const expectTarget = async (host, uiLanguage, phase) => {
+        const caption = get("resultTarget");
+        assert.equal(await caption.isVisible(), true, "visible diagnosis target: " + phase + " " + contextLabel);
+        assert.equal(await caption.locator("span").textContent(), targetLabelWords[uiLanguage]);
+        assert.equal(await caption.locator("bdi").textContent(), host);
+        assert.equal(await caption.locator("bdi").getAttribute("dir"), "auto");
+        assert.equal(await get("result").getAttribute("aria-describedby"), "resultTarget");
+        const {root} = await cdp.send("DOM.getDocument");
+        const {nodeId} = await cdp.send("DOM.querySelector", {nodeId:root.nodeId,selector:"#result"});
+        const {nodes} = await cdp.send("Accessibility.getPartialAXTree", {nodeId,fetchRelatives:false});
+        assert.equal(nodes[0].description?.value, targetLabelWords[uiLanguage] + " " + host);
+        const fits = await caption.evaluate(el => el.scrollWidth <= el.clientWidth);
+        assert.equal(fits, true, "long target fits within result caption");
+        targetCases += 1;
+      };
       const firstCount = requests.length;
       const first = page.waitForRequest(fixtureOrigin + "/api/run");
       await get("target").fill("first.example.invalid");
@@ -161,9 +179,11 @@ try {
       pendingFocusCases += 1;
       const success = requests.at(-1);
       assert.deepEqual(success.body, {action:"diagnose",host:"first.example.invalid",lang});
+      await get("target").fill("draft.example.invalid");
       await get("language").selectOption(nextLanguage);
       await expectPendingLanguage(nextLanguage);
-      assert.equal(requests.length, firstCount + 1, "changing language does not submit during success");
+      await expectTarget("first.example.invalid", nextLanguage, "pending after editing input");
+      assert.equal(requests.length, firstCount + 1, "editing or changing language does not submit during success");
       const resultFixture = {
         host:"first.example.invalid", status:"healthy",
         checks:{dns:{ok:true}, ping:{ok:false, statistics:{packet_loss_percent:33.3}}},
@@ -187,6 +207,7 @@ try {
       await get("details").locator("summary").click();
       assert.match(await get("raw").innerText(), /first\.example\.invalid/);
       assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].healthy);
+      await expectTarget("first.example.invalid", nextLanguage, "completed success after editing input");
       assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
       pendingLanguageCases += 1;
       const originalFinding = await get("findings").locator(".finding").elementHandle();
@@ -214,12 +235,14 @@ try {
 
       const before = requests.length;
       const second = page.waitForRequest(fixtureOrigin + "/api/run");
-      await get("target").fill("second.example.invalid");
+      await get("target").fill("  " + longTarget + "  ");
       await get("target").press("Enter");
       await second;
       await get("language").selectOption(nextLanguage);
       await expectPendingLanguage(nextLanguage);
+      await get("target").fill("another-draft.example.invalid");
       await get("target").press("Enter");
+      await expectTarget(longTarget, nextLanguage, "pending longer target");
       assert.equal(await get("checks").locator(".check").count(), 0, "old check tiles cleared");
       assert.equal(await get("findings").locator(".finding").count(), 0, "old findings cleared");
       assert.equal(await get("raw").textContent(), "", "old JSON cleared");
@@ -228,7 +251,7 @@ try {
       assert.equal(requests.length, before + 1, "no duplicate submit while waiting");
 
       const failure = requests.at(-1);
-      assert.deepEqual(failure.body, {action:"diagnose",host:"second.example.invalid",lang});
+      assert.deepEqual(failure.body, {action:"diagnose",host:longTarget,lang});
       await failure.route.fulfill({status:400,json:{ok:false,error:"Fixture error"}});
       await expectBusy("false");
       assert.equal(await get("diagnose").isEnabled(), true);
@@ -243,6 +266,7 @@ try {
       await get("language").selectOption(lang);
       await expectBusy("false");
       assert.equal(await get("resultTitle").textContent(), uiWords[lang].error, "completed error heading follows language");
+      await expectTarget(longTarget, lang, "completed error and locale switch");
       assert.equal(await get("resultTag").textContent(), uiWords[lang].failed);
       assert.equal(await get("resultTag").getAttribute("class"), "tag problem");
       assert.equal(await get("findings").innerText(), "Fixture error", "preserve the server error unchanged");
@@ -339,8 +363,9 @@ try {
   assert.equal(findingLanguageCases, 18);
   assert.equal(emptyHostCases, 18);
   assert.equal(pendingFocusCases, 9);
+  assert.equal(targetCases, 36);
   assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, no external requests.`);
 } finally {
   await browser.close();
 }
