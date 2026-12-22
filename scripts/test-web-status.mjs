@@ -19,24 +19,23 @@ const browser = await chromium.launch({
 const errors = [], unexpected = [];
 let cases = 0;
 try {
-  for (const width of [360, 1280]) {
-    const context = await browser.newContext({
-      viewport: {width, height: 800}, serviceWorkers: "block",
-    });
-    const requests = [];
-    await context.route("**/*", async route => {
-      const request = route.request();
-      if (request.url() === fixtureOrigin + "/" && request.method() === "GET") {
-        await route.fulfill({contentType: "text/html; charset=utf-8", body: html});
-      } else if (request.url() === fixtureOrigin + "/api/run" && request.method() === "POST") {
-        requests.push({route, body: request.postDataJSON()});
-      } else {
-        unexpected.push(request.url());
-        await route.abort();
-      }
-    });
-    const page = await context.newPage();
-    page.on("pageerror", error => errors.push(error.message));
+  const context = await browser.newContext({serviceWorkers: "block"});
+  const requests = [];
+  await context.route("**/*", async route => {
+    const request = route.request();
+    if (request.url() === fixtureOrigin + "/" && request.method() === "GET") {
+      await route.fulfill({contentType: "text/html; charset=utf-8", body: html});
+    } else if (request.url() === fixtureOrigin + "/api/run" && request.method() === "POST") {
+      requests.push({route, body: request.postDataJSON()});
+    } else {
+      unexpected.push(request.url());
+      await route.abort();
+    }
+  });
+  const page = await context.newPage();
+  page.on("pageerror", error => errors.push(error.message));
+  for (const width of [320, 360, 1280]) {
+    await page.setViewportSize({width, height: 800});
     await page.goto(fixtureOrigin + "/");
     const get = id => page.locator("#" + id);
     const expectBusy = async (value) => {
@@ -47,6 +46,27 @@ try {
     };
     for (const lang of ["tg", "ru", "en"]) {
       await get("language").selectOption(lang);
+      const header = await page.evaluate(() => {
+        const top = document.querySelector(".top");
+        const controls = [".brand", "#languageLabel", "#language", "#privacyPill"];
+        const bounds = element => {
+          const {left, right, top, bottom} = element.getBoundingClientRect();
+          return {left, right, top, bottom};
+        };
+        return {top: bounds(top), controls: controls.map(s => bounds(top.querySelector(s))),
+          documentWidth: document.documentElement.scrollWidth};
+      });
+      const contextLabel = `${lang} @ ${width}px`;
+      assert.equal(header.documentWidth, width, `horizontal page overflow: ${contextLabel}`);
+      for (const control of header.controls) {
+        assert.ok(control.left >= header.top.left && control.right <= header.top.right,
+          `header control outside content bounds: ${contextLabel} ${JSON.stringify(control)}`);
+      }
+      const [brand, languageLabel] = header.controls;
+      if (width === 320) assert.ok(brand.bottom <= languageLabel.top,
+        `brand and controls should stack at 320px: ${contextLabel}`);
+      if (width === 1280) assert.ok(brand.top < languageLabel.bottom &&
+        languageLabel.top < brand.bottom, `desktop header should stay on one row: ${contextLabel}`);
       const first = page.waitForRequest(fixtureOrigin + "/api/run");
       await get("target").fill("first.example.invalid");
       await get("diagnose").click();
@@ -90,11 +110,11 @@ try {
       assert.equal(await get("result").getAttribute("aria-live"), null);
       cases += 1;
     }
-    await context.close();
   }
+  await context.close();
   assert.deepEqual(errors, [], "no page errors");
   assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
-  console.log("NetScope result lifecycle verification: " + cases + "/6, no external requests.");
+  console.log("NetScope result lifecycle verification: " + cases + "/9, no external requests.");
 } finally {
   await browser.close();
 }
