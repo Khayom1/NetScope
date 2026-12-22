@@ -50,13 +50,20 @@ tg:{language:"Забон",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Ин
 };
 let lang=localStorage.getItem("netscope-language")||"tg";
 if(!["tg","ru","en"].includes(lang))lang="tg";
+function showChecking(t){
+ $("diagnose").textContent=t.checking;
+ $("resultTitle").textContent=t.checking;
+ $("resultTag").textContent=t.running;
+ $("diagnosisStatus").textContent=t.checking;
+}
 function applyLanguage(){
  const t=words[lang];document.documentElement.lang=lang;$("language").value=lang;
  $("languageLabel").textContent=t.language;$("privacyPill").textContent=t.pill;
  document.querySelector(".hero h1").innerHTML=t.headline;
  document.querySelector(".hero>p").textContent=t.intro;
  $("target").setAttribute("aria-label",t.hostLabel);$("target").placeholder=t.placeholder;
- $("diagnose").textContent=t.button;
+ if($("result").getAttribute("aria-busy")==="true")showChecking(t);
+ else $("diagnose").textContent=t.button;
  document.querySelectorAll(".card").forEach((card,i)=>{card.querySelector("h2").textContent=t.cards[i][0];card.querySelector("p").textContent=t.cards[i][1]});
  document.querySelector(".notice").textContent=t.privacy;
  document.querySelector("summary").textContent=t.technical;
@@ -91,12 +98,12 @@ async function diagnose(){
  const button=$("diagnose"),result=$("result"),details=$("details"),status=$("diagnosisStatus");
  if(button.disabled)return;
  const host=$("target").value.trim();if(!host){$("target").focus();return}
- const t=words[lang];button.disabled=true;button.textContent=t.checking;
+ button.disabled=true;
  result.setAttribute("aria-busy","true");result.style.display="block";
- $("resultTitle").textContent=t.checking;$("resultTag").textContent=t.running;$("resultTag").className="tag";
+ $("resultTag").className="tag";
  $("checks").replaceChildren();$("findings").replaceChildren();$("raw").textContent="";
  details.open=false;details.hidden=true;
- status.textContent=t.checking;
+ showChecking(words[lang]);
  try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result);status.textContent=$("resultTitle").textContent}
  catch(error){$("resultTitle").textContent=words[lang].errorTitle;$("resultTag").textContent=words[lang].failed;$("resultTag").className="tag problem";$("findings").replaceChildren(node("p","",error.message));status.textContent=$("resultTitle").textContent}
  finally{result.setAttribute("aria-busy","false");button.disabled=false;button.textContent=words[lang].button}

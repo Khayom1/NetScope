@@ -24,6 +24,15 @@ const pingFixtures = [
   ["passed", {ok:true, returncode:0, statistics:{}}],
 ];
 const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
+const uiWords = {
+  tg: {checking:"Санҷиш…", running:"САНҶИШ", button:"Пайвастро санҷед ↗",
+    healthy:"Пайвасти бехатар дастрас аст", error:"Санҷиш анҷом наёфт"},
+  ru: {checking:"Проверка…", running:"ПРОВЕРКА", button:"Проверить соединение ↗",
+    healthy:"Защищённое соединение доступно", error:"Не удалось завершить проверку"},
+  en: {checking:"Checking…", running:"RUNNING", button:"Diagnose connection ↗",
+    healthy:"Your secure connection is reachable", error:"Could not complete diagnosis"},
+};
+const switchTo = {tg:"ru", ru:"en", en:"tg"};
 const pingWords = {
   en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
   ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
@@ -41,7 +50,7 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0;
+let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -67,6 +76,16 @@ try {
         .getAttribute("aria-busy") === busy, value, {timeout: 3000});
       assert.equal(await get("diagnosisStatus").textContent(),
         await get("resultTitle").textContent(), "announce only the current status");
+    };
+    const expectPendingLanguage = async (lang) => {
+      await expectBusy("true");
+      const t = uiWords[lang];
+      assert.equal(await get("resultTitle").textContent(), t.checking, "pending heading follows language");
+      assert.equal(await get("diagnosisStatus").textContent(), t.checking, "live status follows language");
+      assert.equal(await get("resultTag").textContent(), t.running, "pending badge follows language");
+      assert.equal(await get("diagnose").textContent(), t.checking, "disabled button still says checking");
+      assert.equal(await get("diagnose").isDisabled(), true);
+      assert.equal(await get("resultTag").getAttribute("class"), "tag");
     };
     for (const lang of ["tg", "ru", "en"]) {
       await get("language").selectOption(lang);
@@ -97,12 +116,18 @@ try {
         `brand and controls should stack at 320px: ${contextLabel}`);
       if (width === 1280) assert.ok(brand.top < languageLabel.bottom &&
         languageLabel.top < brand.bottom, `desktop header should stay on one row: ${contextLabel}`);
+      const nextLanguage = switchTo[lang];
+      const firstCount = requests.length;
       const first = page.waitForRequest(fixtureOrigin + "/api/run");
       await get("target").fill("first.example.invalid");
       await get("diagnose").click();
       await first;
-      await expectBusy("true");
+      await expectPendingLanguage(lang);
       const success = requests.at(-1);
+      assert.deepEqual(success.body, {action:"diagnose",host:"first.example.invalid",lang});
+      await get("language").selectOption(nextLanguage);
+      await expectPendingLanguage(nextLanguage);
+      assert.equal(requests.length, firstCount + 1, "changing language does not submit during success");
       await success.route.fulfill({json: {ok:true,result:{
         host:"first.example.invalid", status:"healthy", checks:{dns:{ok:true}},
         findings:[{title:"Fixture finding",why:"Fixture explanation",action:"Fixture step"}],
@@ -113,13 +138,18 @@ try {
       assert.equal(await get("details").isVisible(), true);
       await get("details").locator("summary").click();
       assert.match(await get("raw").innerText(), /first\.example\.invalid/);
+      assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].healthy);
+      assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
+      pendingLanguageCases += 1;
+      await get("language").selectOption(lang);
 
       const before = requests.length;
       const second = page.waitForRequest(fixtureOrigin + "/api/run");
       await get("target").fill("second.example.invalid");
       await get("target").press("Enter");
       await second;
-      await expectBusy("true");
+      await get("language").selectOption(nextLanguage);
+      await expectPendingLanguage(nextLanguage);
       await get("target").press("Enter");
       assert.equal(await get("checks").locator(".check").count(), 0, "old check tiles cleared");
       assert.equal(await get("findings").locator(".finding").count(), 0, "old findings cleared");
@@ -138,6 +168,10 @@ try {
       assert.equal(await get("details").isHidden(), true);
       assert.equal(await get("diagnosisStatus").getAttribute("role"), "status");
       assert.equal(await get("result").getAttribute("aria-live"), null);
+      assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].error);
+      assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
+      pendingLanguageCases += 1;
+      await get("language").selectOption(lang);
       cases += 1;
       for (const [key, ping] of pingFixtures) {
         const beforePing = requests.length;
@@ -190,7 +224,9 @@ try {
   assert.equal(pingCases, 81);
   assert.equal(languageCases, 9);
   assert.equal(badgeCases, 45);
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, no external requests.`);
+  assert.equal(pendingLanguageCases, 18);
+  assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight language changes, no external requests.`);
 } finally {
   await browser.close();
 }
