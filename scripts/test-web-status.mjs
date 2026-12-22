@@ -23,6 +23,7 @@ const pingFixtures = [
   ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:"33.3"}}],
   ["passed", {ok:true, returncode:0, statistics:{}}],
 ];
+const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
 const pingWords = {
   en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
   ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
@@ -34,7 +35,7 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0, pingCases = 0;
+let cases = 0, pingCases = 0, languageCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -63,6 +64,12 @@ try {
     };
     for (const lang of ["tg", "ru", "en"]) {
       await get("language").selectOption(lang);
+      const languageName = languageNames[lang];
+      assert.equal(await get("languageLabel").textContent(), languageName);
+      const namedLanguage = page.getByRole("combobox", {name: languageName, exact: true});
+      assert.equal(await namedLanguage.count(), 1, `localized combobox name: ${lang} @ ${width}px`);
+      assert.equal(await namedLanguage.inputValue(), lang);
+      languageCases += 1;
       const header = await page.evaluate(() => {
         const top = document.querySelector(".top");
         const controls = [".brand", "#languageLabel", "#language", "#privacyPill"];
@@ -153,7 +160,8 @@ try {
   assert.deepEqual(errors, [], "no page errors");
   assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
   assert.equal(pingCases, 81);
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, no external requests.`);
+  assert.equal(languageCases, 9);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, no external requests.`);
 } finally {
   await browser.close();
 }
