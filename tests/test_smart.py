@@ -263,17 +263,38 @@ class SmartDiagnosisTests(unittest.TestCase):
                 self.assertIn("33.3%", findings[0]["why"])
                 self.assertIn("175.0", findings[1]["why"])
 
-    def test_cli_retains_no_reply_when_nonzero_ping_has_no_partial_result(self):
-        for sample in (
-            "3 packets transmitted, 0 received, 100% packet loss",
-            "ping: fixture command error (no summary)",
-        ):
-            with self.subTest(sample=sample):
-                result = self._cli_with_ping_summary("en", 1, sample)
-                self.assertEqual(result["status"], "healthy")
-                self.assertFalse(result["checks"]["ping"]["ok"])
-                self.assertEqual(len(result["findings"]), 2)
-                self.assertEqual(result["findings"][1]["title"], "Ping was unavailable or blocked")
+    def test_cli_reports_measured_total_ping_loss_in_three_languages(self):
+        cases = (
+            (1, "3 packets transmitted, 0 received, 100% packet loss"),
+            (0, "Packets: Sent = 3, Received = 0, Lost = 3 (100% loss),"),
+        )
+        expected = {
+            "en": "Ping reported no replies",
+            "ru": "Ping сообщил, что ответов не было",
+            "tg": "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт",
+        }
+        for lang, title in expected.items():
+            for returncode, sample in cases:
+                with self.subTest(lang=lang, returncode=returncode):
+                    result = self._cli_with_ping_summary(lang, returncode, sample)
+                    self.assertEqual(result["status"], "healthy")
+                    ping = result["checks"]["ping"]
+                    self.assertEqual(ping["returncode"], returncode)
+                    self.assertIs(ping["ok"], returncode == 0)
+                    self.assertEqual(ping["statistics"]["packet_loss_percent"], 100)
+                    self.assertEqual(ping["output"], sample)
+                    self.assertEqual(len(result["findings"]), 2)
+                    self.assertEqual(result["findings"][1]["title"], title)
+                    self.assertIn("100%", result["findings"][1]["why"])
+                    self.assertIn("HTTPS", result["findings"][1]["action"])
+
+    def test_cli_retains_fallback_when_nonzero_ping_has_no_summary(self):
+        result = self._cli_with_ping_summary("en", 1, "ping: fixture command error (no summary)")
+        self.assertEqual(result["status"], "healthy")
+        self.assertFalse(result["checks"]["ping"]["ok"])
+        self.assertEqual(result["checks"]["ping"]["statistics"], {})
+        self.assertEqual(len(result["findings"]), 2)
+        self.assertEqual(result["findings"][1]["title"], "Ping was unavailable or blocked")
 
     def test_cli_localizes_missing_and_timed_out_ping_commands(self):
         expected = {

@@ -69,6 +69,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_title": "Packet loss was reported by ping",
             "loss_why": "{loss}% packet loss can cause delays or interruptions.",
             "loss_action": "Repeat the test; compare Wi-Fi/mobile data and move closer to the access point.",
+            "ping_no_replies_title": "Ping reported no replies",
+            "ping_no_replies_why": "The ping summary reported 100% packet loss for this check.",
             "ping_title": "Ping was unavailable or blocked",
             "ping_why": "The ping command did not receive replies.",
             "ping_missing_why": "The local ping command was not found.",
@@ -111,6 +113,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_title": "Ping обнаружил потерю пакетов",
             "loss_why": "Потеря пакетов {loss}% может вызывать задержки и обрывы.",
             "loss_action": "Повторите проверку, сравните Wi-Fi и мобильную сеть, приблизьтесь к роутеру.",
+            "ping_no_replies_title": "Ping сообщил, что ответов не было",
+            "ping_no_replies_why": "По результатам этой проверки ping потеряно 100% пакетов.",
             "ping_title": "Ping недоступен или заблокирован",
             "ping_why": "Команда ping не получила ответов.",
             "ping_missing_why": "Локальная команда ping не найдена.",
@@ -153,6 +157,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_title": "Ping талафи бастаҳои маълумотро нишон дод",
             "loss_why": "Талафи {loss}% бастаҳо метавонад таъхир ё қатъшавиро ба вуҷуд орад.",
             "loss_action": "Санҷишро такрор кунед, Wi-Fi ва интернети мобилиро муқоиса кунед ва ба роутер наздиктар шавед.",
+            "ping_no_replies_title": "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт",
+            "ping_no_replies_why": "Натиҷаи ин санҷиши ping талафи 100% бастаҳои маълумотро нишон дод.",
             "ping_title": "Ping дастнорас аст ё баста шудааст",
             "ping_why": "Фармони ping ҷавоб нагирифт.",
             "ping_missing_why": "Фармони маҳаллии ping ёфт нашуд.",
@@ -211,7 +217,15 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     loss = stats.get("packet_loss_percent")
     # A partial-loss summary proves some replies even if the command failed.
     partial_reply = loss is not None and 0 < loss < 100
-    if ping.get("ok") or partial_reply:
+    # A measured no-reply result is different from an unavailable command.
+    # Use the summary even when the platform's command reports a zero exit.
+    if loss == 100:
+        findings.append({
+            "title": messages["ping_no_replies_title"],
+            "why": messages["ping_no_replies_why"],
+            "action": messages["ping_action"],
+        })
+    elif ping.get("ok") or partial_reply:
         avg = stats.get("avg_ms")
         if loss is not None and loss > 0:
             findings.append({

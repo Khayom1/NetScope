@@ -52,7 +52,7 @@ NetScope checks these signals separately, organizes the evidence, and explains w
 <li><strong>Interpretation</strong> — combine the evidence into a bounded diagnosis and suggested next steps.</li>
 </ol>
 
-A failed ping is **not** treated as proof that the internet is down. Firewalls, carriers and destination servers can block ICMP while DNS, TCP and HTTPS continue to work.
+A failed ping is **not** treated as proof that the internet is down. Firewalls, carriers and destination servers can block ICMP while DNS, TCP and HTTPS continue to work. A ping summary with 100% packet loss is reported as no replies, separately from an unavailable ping command.
 
 ## Quick start
 
