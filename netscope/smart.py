@@ -44,9 +44,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: the hostname could not be resolved",
             "dns_why": "DNS did not return an address for this host.",
             "dns_action": "Check the hostname, try another network, or compare DNS settings.",
-            "secure_title": "The secure connection could not be established",
-            "secure_why": "DNS worked, but TCP port 443 or the HTTPS request failed.",
-            "secure_action": "Check firewall, VPN, captive portal, carrier restrictions, and whether the host is online.",
+            "https_failed_title": "TCP port 443 was reachable, but HTTPS failed",
+            "https_failed_why": "DNS resolved the host and the TCP check connected, but the HTTPS request did not succeed.",
+            "https_failed_action": "Check the device's date and time, HTTPS proxy settings, and whether the service is working.",
+            "tcp_failed_title": "NetScope could not reach TCP port 443",
+            "tcp_failed_why": "DNS resolved the host, but the TCP check could not connect and the HTTPS request did not succeed.",
+            "tcp_failed_action": "Check if the service is online and whether your network, firewall, or VPN allows the connection.",
             "healthy_title": "The secure connection is reachable",
             "healthy_why": "NetScope resolved the host and received a successful HTTPS response or HTTP status.",
             "healthy_action": "If an app still fails, check that app's own server, account, proxy, or configuration.",
@@ -68,9 +71,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: не удалось определить IP-адрес сайта",
             "dns_why": "DNS не вернул IP-адрес для этого имени хоста.",
             "dns_action": "Проверьте адрес сайта, попробуйте другую сеть или сравните настройки DNS.",
-            "secure_title": "Не удалось установить защищённое соединение",
-            "secure_why": "DNS работает, но подключение к TCP-порту 443 или запрос HTTPS завершились ошибкой.",
-            "secure_action": "Проверьте брандмауэр, VPN, страницу авторизации Wi-Fi, ограничения оператора и доступность сайта.",
+            "https_failed_title": "TCP-порт 443 доступен, но запрос HTTPS завершился ошибкой",
+            "https_failed_why": "DNS определил адрес, и проверка TCP подключилась к серверу, но запрос HTTPS не удался.",
+            "https_failed_action": "Проверьте дату и время на устройстве, настройки HTTPS-прокси и состояние сервиса.",
+            "tcp_failed_title": "Соединиться с TCP-портом 443 не удалось",
+            "tcp_failed_why": "DNS определил адрес, но проверка TCP не смогла подключиться, а запрос HTTPS не удался.",
+            "tcp_failed_action": "Проверьте, работает ли сервис и разрешено ли подключение в настройках сети, брандмауэра или VPN.",
             "healthy_title": "Защищённое соединение доступно",
             "healthy_why": "NetScope определил адрес сайта и получил ответ HTTPS или HTTP.",
             "healthy_action": "Если приложение всё ещё не работает, проверьте его сервер, учётную запись, прокси и настройки.",
@@ -92,9 +98,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: суроғаи IP-и сомона ёфт нашуд",
             "dns_why": "DNS барои ин номи сомона суроғаи IP барнагардонд.",
             "dns_action": "Номи сомонаро санҷед, шабакаи дигарро истифода баред ё танзимоти DNS-ро муқоиса кунед.",
-            "secure_title": "Пайвасти бехатар барқарор нашуд",
-            "secure_why": "DNS кор кард, аммо пайвастшавӣ ба TCP-порти 443 ё дархости HTTPS ноком шуд.",
-            "secure_action": "Сипар, VPN, саҳифаи воридшавии Wi-Fi, маҳдудияти оператор ва дастрасии сомонаро санҷед.",
+            "https_failed_title": "TCP-порти 443 дастрас буд, аммо дархости HTTPS ноком шуд",
+            "https_failed_why": "DNS суроғаи сомонаро ёфт ва санҷиши TCP пайваст шуд, вале дархости HTTPS муваффақ нашуд.",
+            "https_failed_action": "Сана ва вақти дастгоҳ, танзимоти проксии HTTPS ва ҳолати хадамотро санҷед.",
+            "tcp_failed_title": "Пайвастшавӣ ба TCP-порти 443 муваффақ нашуд",
+            "tcp_failed_why": "DNS суроғаи сомонаро ёфт, аммо санҷиши TCP пайваст нашуд ва дархости HTTPS ноком шуд.",
+            "tcp_failed_action": "Санҷед, ки хадамот кор мекунад ва шабака, сипар ё VPN пайвастшавиро иҷозат медиҳад.",
             "healthy_title": "Пайвасти бехатар дастрас аст",
             "healthy_why": "NetScope суроғаи сомонаро ёфт ва аз HTTPS ё HTTP ҷавоб гирифт.",
             "healthy_action": "Агар барнома ҳанӯз кор накунад, сервер, ҳисоб, прокси ва танзимоти худи барномаро санҷед.",
@@ -123,10 +132,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         })
     elif not https.get("ok"):
         status = "limited"
+        reason = "https_failed" if tcp.get("open") else "tcp_failed"
         findings.append({
-            "title": messages["secure_title"],
-            "why": messages["secure_why"],
-            "action": messages["secure_action"]
+            "title": messages[f"{reason}_title"],
+            "why": messages[f"{reason}_why"],
+            "action": messages[f"{reason}_action"]
         })
     else:
         status = "healthy"

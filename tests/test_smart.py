@@ -62,8 +62,8 @@ class SmartDiagnosisTests(unittest.TestCase):
         self.assertEqual(result["status"], "limited")
         self.assertTrue(result["checks"]["tcp_443"]["open"])
         self.assertFalse(result["checks"]["https"]["ok"])
-        self.assertIn("secure connection could not be established",
-                      result["findings"][0]["title"].lower())
+        self.assertIn("TCP port 443 was reachable, but HTTPS failed",
+                      result["findings"][0]["title"])
 
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen")
@@ -109,6 +109,34 @@ class SmartDiagnosisTests(unittest.TestCase):
                 finding = result["findings"][1]
                 self.assertIn(f"{title} {code}", finding["title"])
                 self.assertTrue(finding["action"].startswith(action))
+
+    def test_cli_distinguishes_tcp_success_from_tcp_failure_when_https_fails(self):
+        expected = {
+            ("en", True): ("TCP port 443 was reachable", "date and time"),
+            ("en", False): ("could not reach TCP port 443", "firewall"),
+            ("ru", True): ("TCP-порт 443 доступен", "дату и время"),
+            ("ru", False): ("TCP-портом 443 не удалось", "брандмауэра"),
+            ("tg", True): ("TCP-порти 443 дастрас буд", "Сана ва вақт"),
+            ("tg", False): ("ба TCP-порти 443 муваффақ нашуд", "сипар"),
+        }
+        for (lang, tcp_open), (title, action) in expected.items():
+            with (
+                self.subTest(lang=lang, tcp_open=tcp_open),
+                patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", lang, "--json"]),
+                patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                patch("netscope.smart.cli.check_port", return_value={"open": tcp_open}),
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                patch("netscope.smart.urlopen", side_effect=OSError("fixture HTTPS failure")),
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                cli.main()
+                result = json.loads(out.getvalue())
+                self.assertEqual(result["status"], "limited")
+                self.assertIs(result["checks"]["tcp_443"]["open"], tcp_open)
+                self.assertFalse(result["checks"]["https"]["ok"])
+                self.assertEqual(len(result["findings"]), 1)
+                self.assertIn(title, result["findings"][0]["title"])
+                self.assertIn(action, result["findings"][0]["action"])
 
     def test_successful_https_response_has_no_http_error_finding(self):
         with (
