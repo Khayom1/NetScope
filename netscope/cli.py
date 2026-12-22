@@ -166,6 +166,12 @@ def build_report(host: str = "example.com") -> dict[str, Any]:
             "https_1_1_1_1": check_port("1.1.1.1", 443)}
 
 
+def _report_path(value: str) -> str:
+    if value == "":
+        raise argparse.ArgumentTypeError("provide a non-empty report path or omit --output")
+    return value
+
+
 def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> None:
     path = Path(filename).expanduser()
     if as_json or path.suffix.lower() == ".json":
@@ -221,7 +227,7 @@ def main() -> None:
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         command.add_argument("--json", action="store_true")
-        command.add_argument("--output", help="save report to a JSON or TXT file")
+        command.add_argument("--output", type=_report_path, help="save report to a JSON or TXT file")
 
     args = parser.parse_args()
     if args.command in (None, "summary"):

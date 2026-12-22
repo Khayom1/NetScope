@@ -35,6 +35,45 @@ class CLIReportOutputTests(unittest.TestCase):
         lookup.assert_called_once()
         return stdout.getvalue(), stderr.getvalue()
 
+    def test_explicit_empty_output_is_rejected_before_diagnostics(self):
+        for output_args in (["--output", ""], ["--output="]):
+            with self.subTest(output_args=output_args):
+                stdout = io.StringIO()
+                stderr = io.StringIO()
+                args = ["netscope", "dns", "example.test", "--json", *output_args]
+                with (
+                    patch.object(sys, "argv", args),
+                    patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                    patch.object(cli, "save_report") as save,
+                    redirect_stdout(stdout),
+                    redirect_stderr(stderr),
+                    self.assertRaises(SystemExit) as exit_context,
+                ):
+                    cli.main()
+
+                self.assertEqual(exit_context.exception.code, 2)
+                lookup.assert_not_called()
+                save.assert_not_called()
+                self.assertEqual(stdout.getvalue(), "")
+                self.assertIn("provide a non-empty report path or omit --output", stderr.getvalue())
+
+    def test_omitting_output_keeps_json_stdout_only(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["netscope", "dns", "example.test", "--json"]),
+            patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+            patch.object(cli, "save_report") as save,
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+        ):
+            cli.main()
+
+        lookup.assert_called_once()
+        save.assert_not_called()
+        self.assertEqual(json.loads(stdout.getvalue()), self.data)
+        self.assertEqual(stderr.getvalue(), "")
+
     def test_json_stdout_stays_parseable_when_saving_a_report(self):
         with tempfile.TemporaryDirectory() as folder:
             for extension in ("json", "txt"):
