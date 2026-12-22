@@ -176,6 +176,16 @@ def _report_path(value: str) -> str:
     return value
 
 
+class _SingleReportOutput(argparse.Action):
+    """Reject an ambiguous output before running diagnostics."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace,
+                 values: str, option_string: str | None = None) -> None:
+        if getattr(namespace, self.dest, None) is not None:
+            raise argparse.ArgumentError(self, "choose a single report destination")
+        setattr(namespace, self.dest, values)
+
+
 def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> None:
     try:
         path = Path(filename).expanduser()
@@ -242,7 +252,8 @@ def main() -> None:
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         command.add_argument("--json", action="store_true")
-        command.add_argument("--output", type=_report_path, help="save report to a JSON or TXT file")
+        command.add_argument("--output", type=_report_path, action=_SingleReportOutput,
+                             help="save report to one JSON or TXT file")
 
     args = parser.parse_args()
     if args.command in (None, "summary"):

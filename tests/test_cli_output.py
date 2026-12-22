@@ -89,6 +89,37 @@ class CLIReportOutputTests(unittest.TestCase):
                             self.assertEqual(list(root.iterdir()), [existing])
                             self.assertEqual(existing.read_bytes(), b"keep this file\n")
 
+    def test_repeated_output_is_rejected_before_diagnostics_or_writes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            first = root / "new report.json"
+            second = root / "previous report.json"
+            for destinations in (
+                ["--output", str(first), f"--output={second}"],
+                [f"--output={first}", "--output", str(second)],
+                ["--output", str(second), "--output", str(second)],
+            ):
+                with self.subTest(destinations=destinations):
+                    second.write_bytes(b"keep previous report\n")
+                    stdout = io.StringIO()
+                    stderr = io.StringIO()
+                    args = ["netscope", "dns", "example.test", "--json", *destinations]
+                    with (
+                        patch.object(sys, "argv", args),
+                        patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                        redirect_stdout(stdout),
+                        redirect_stderr(stderr),
+                        self.assertRaises(SystemExit) as exit_context,
+                    ):
+                        cli.main()
+
+                    self.assertEqual(exit_context.exception.code, 2)
+                    lookup.assert_not_called()
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertIn("choose a single report destination", stderr.getvalue())
+                    self.assertFalse(first.exists())
+                    self.assertEqual(second.read_bytes(), b"keep previous report\n")
+
     def test_omitting_output_keeps_json_stdout_only(self):
         stdout = io.StringIO()
         stderr = io.StringIO()
