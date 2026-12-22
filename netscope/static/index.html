@@ -19,6 +19,7 @@
 .result{display:none;margin-top:22px}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:20px}.tag{padding:5px 10px;border-radius:99px;font-size:11px;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
 .findings{display:grid;gap:10px}.finding{border:1px solid var(--line);border-radius:11px;padding:12px;background:#122138}.finding h3{font-size:14px;margin:0 0 4px}.finding p{font-size:12px;color:var(--muted);margin:4px 0}.finding b{color:var(--text)}.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.check{background:#14243a;border:1px solid var(--line);border-radius:9px;padding:10px}.check small{display:block;color:var(--muted);font-size:10px}.check strong{font-size:13px}.raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace;margin-top:12px}
 .notice{border:1px solid #34455c;background:#111c2e;padding:12px 14px;border-radius:12px;color:var(--muted);font-size:12px;margin-top:18px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}.foot a{color:var(--mint);text-decoration:none}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button:disabled{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
 </style>
 </head>
@@ -34,7 +35,8 @@ button:disabled{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-templ
 <article class="card"><h2>◇ IPv6 check</h2><p>Separate IPv6 DNS records from actual connectivity.</p></article>
 <article class="card"><h2>⌖ Traceroute</h2><p>Inspect responding hops towards a destination.</p></article>
 </section>
-<section class="result" id="result" aria-live="polite"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
+<div class="sr-only" id="diagnosisStatus" role="status"></div>
+<section class="result" id="result" aria-labelledby="resultTitle"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <div class="notice">Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.</div>
 <footer class="foot">Built by <a href="https://github.com/Khayom1" target="_blank" rel="noopener">Khayom1</a> · <a href="https://github.com/Khayom1/NetScope" target="_blank" rel="noopener">Open source on GitHub</a> · MIT License</footer>
 </main>
@@ -72,14 +74,21 @@ function render(data){
  const findings=$("findings");findings.replaceChildren();
  (data.findings||[]).forEach(f=>{const item=node("article","finding");item.append(node("h3","",f.title));item.append(node("p","",f.why));const action=node("p","");action.append(node("b","",t.try));action.append(document.createTextNode(f.action));item.append(action);findings.append(item)});
  $("raw").textContent=JSON.stringify(data,null,2);
+ $("details").hidden=false;
 }
 async function diagnose(){
+ const button=$("diagnose"),result=$("result"),details=$("details"),status=$("diagnosisStatus");
+ if(button.disabled)return;
  const host=$("target").value.trim();if(!host){$("target").focus();return}
- const button=$("diagnose"),t=words[lang];button.disabled=true;button.textContent=t.checking;
- $("result").style.display="block";$("resultTitle").textContent=t.checking;$("resultTag").textContent=t.running;
- try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result)}
- catch(error){$("resultTitle").textContent=t.errorTitle;$("resultTag").textContent="ERROR";$("findings").replaceChildren(node("p","",error.message))}
- finally{button.disabled=false;button.textContent=t.button}
+ const t=words[lang];button.disabled=true;button.textContent=t.checking;
+ result.setAttribute("aria-busy","true");result.style.display="block";
+ $("resultTitle").textContent=t.checking;$("resultTag").textContent=t.running;$("resultTag").className="tag";
+ $("checks").replaceChildren();$("findings").replaceChildren();$("raw").textContent="";
+ details.open=false;details.hidden=true;
+ status.textContent=t.checking;
+ try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result);status.textContent=$("resultTitle").textContent}
+ catch(error){$("resultTitle").textContent=words[lang].errorTitle;$("resultTag").textContent=words[lang].failed;$("resultTag").className="tag problem";$("findings").replaceChildren(node("p","",error.message));status.textContent=$("resultTitle").textContent}
+ finally{result.setAttribute("aria-busy","false");button.disabled=false;button.textContent=words[lang].button}
 }
 $("language").addEventListener("change",e=>{lang=e.target.value;localStorage.setItem("netscope-language",lang);applyLanguage()});
 $("diagnose").addEventListener("click",diagnose);$("target").addEventListener("keydown",e=>{if(e.key==="Enter")diagnose()});
