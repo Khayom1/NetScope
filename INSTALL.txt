@@ -1,19 +1,46 @@
-# NetScope Web Add-on
+# Install NetScope from source
 
-This add-on adds a responsive local web interface to the existing NetScope v0.2.0 project.
+The current repository includes both the command-line tool and the local web
+interface. No separate add-on, file overlay, or pip install is needed.
 
-## Install
+## 1. Get the source
 
-Copy the `netscope/` directory from this archive into the root of your NetScope repository, merging it with the existing `netscope/` directory. Do not delete your existing `cli.py` or `__init__.py`.
+Use Python 3.10 or newer. Git is needed only if you clone the repository.
+On Android with Termux, install the prerequisites with `pkg install python git`.
 
-## Run
+```text
+git clone https://github.com/Khayom1/NetScope.git
+cd NetScope
+```
 
-```bash
+If you downloaded the source archive instead, extract it and open a terminal in
+the extracted folder containing `netscope/` and `README.md`. Run the remaining
+commands from that folder.
+
+## 2. Check the CLI without contacting a remote host
+
+```text
+python --version
+python -m netscope.cli --help
+```
+
+If your launcher is `python3` (common on Linux and macOS), use that in place of
+`python` in every command. On Windows, you can use `py -3` if `python` is not
+available. Make sure the version command shows Python 3.10 or newer.
+
+## 3. Open the local web interface (optional)
+
+```text
 python -m netscope.web
 ```
 
-Open `http://127.0.0.1:8765` on the same device.
+Open http://127.0.0.1:8765/ in a browser **on the same device**. To confirm the
+server started without running a network diagnosis, visit
+http://127.0.0.1:8765/api/health and look for `"ok": true`. Press Ctrl+C in the
+terminal to stop the server.
 
-Stop the server with `Ctrl+C`.
+The web interface binds only to loopback. Opening the page or health endpoint
+does not run diagnostics; submitting a diagnosis contacts the destination you
+enter. Only test destinations you own or have permission to check.
 
-The server binds only to `127.0.0.1`; it is not exposed to the local network or internet. No third-party Python packages are required. Traceroute requires the optional system `traceroute` utility.
+See `README.md` for usage and `TESTING.md` for local tests.
