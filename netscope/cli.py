@@ -247,7 +247,11 @@ def main() -> None:
     print_result(data, as_json)
     output = getattr(args, "output", None)
     if output:
-        save_report(data, output, output.lower().endswith(".json"))
+        try:
+            save_report(data, output, output.lower().endswith(".json"))
+        except OSError as exc:
+            print(f"Could not save report: {exc}", file=sys.stderr)
+            raise SystemExit(1) from None
         print(f"Saved report: {output}", file=sys.stderr if as_json else sys.stdout)
 
 

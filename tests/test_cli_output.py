@@ -1,5 +1,6 @@
 """Offline checks for report output at the CLI entry point."""
 
+import errno
 import io
 import json
 import sys
@@ -15,7 +16,7 @@ from netscope import cli
 class CLIReportOutputTests(unittest.TestCase):
     data = {"host": "example.test", "ok": False, "error": "Ҷавоб нест"}
 
-    def run_report(self, report, *options):
+    def run_report(self, report, *options, expected_exit=None):
         stdout = io.StringIO()
         stderr = io.StringIO()
         args = ["netscope", "dns", "example.test", "--output", str(report), *options]
@@ -25,7 +26,12 @@ class CLIReportOutputTests(unittest.TestCase):
             redirect_stdout(stdout),
             redirect_stderr(stderr),
         ):
-            cli.main()
+            if expected_exit is None:
+                cli.main()
+            else:
+                with self.assertRaises(SystemExit) as exit_context:
+                    cli.main()
+                self.assertEqual(exit_context.exception.code, expected_exit)
         lookup.assert_called_once()
         return stdout.getvalue(), stderr.getvalue()
 
@@ -53,3 +59,30 @@ class CLIReportOutputTests(unittest.TestCase):
             self.assertTrue(stdout.endswith(f"Saved report: {report}\n"))
             self.assertEqual(stderr, "")
             self.assertEqual(json.loads(report.read_text(encoding="utf-8")), self.data)
+
+    def test_failed_file_save_keeps_json_stdout_and_reports_error(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            before = set(root.iterdir())
+            for report in (root, root / "absent parent" / "report.json"):
+                with self.subTest(report=report):
+                    stdout, stderr = self.run_report(report, "--json", expected_exit=1)
+
+                    self.assertEqual(json.loads(stdout), self.data)
+                    self.assertTrue(stderr.startswith("Could not save report: "))
+                    self.assertEqual(len(stderr.splitlines()), 1)
+                    self.assertNotIn("Traceback", stderr)
+                    self.assertNotIn("Saved report:", stderr)
+                    self.assertEqual(set(root.iterdir()), before)
+
+    def test_permission_error_keeps_human_report_without_confirming_save(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "local report.json"
+            denied = PermissionError(errno.EACCES, "Permission denied", str(report))
+            with patch.object(Path, "write_text", side_effect=denied):
+                stdout, stderr = self.run_report(report, expected_exit=1)
+
+            self.assertIn("NetScope — Network Diagnostics", stdout)
+            self.assertNotIn("Saved report:", stdout + stderr)
+            self.assertEqual(stderr, f"Could not save report: {denied}\n")
+            self.assertFalse(report.exists())
