@@ -15,7 +15,7 @@
 .hero{max-width:720px;margin-bottom:24px}.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-1.7px;margin:0 0 13px}.hero p{color:var(--muted);font-size:16px;margin:0 0 18px}
 .primary{background:linear-gradient(100deg,var(--mint),var(--blue));border:0;color:#06151e;font-weight:850;border-radius:11px;padding:13px 18px;cursor:pointer}
 .field{margin:15px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}input{width:100%;background:#0b1728;border:1px solid #30465f;border-radius:9px;color:var(--text);padding:12px;font:inherit}
-.hostrow{display:flex;gap:9px;max-width:620px}.hostrow input{flex:1;min-width:0}.hostrow button{white-space:nowrap}.hostrow input[aria-invalid="true"]{border-color:var(--red)}.hero .host-error{margin:8px 0 0;color:var(--red);font-size:14px}.hero .host-error:empty{margin:0}
+.host-label{display:block;margin-bottom:6px;color:var(--text);font-size:14px;font-weight:650}.hostrow{display:flex;gap:9px;max-width:620px}.hostrow input{flex:1;min-width:0}.hostrow button{white-space:nowrap}.hostrow input[aria-invalid="true"]{border-color:var(--red)}.hero .host-error{margin:8px 0 0;color:var(--red);font-size:14px}.hero .host-error:empty{margin:0}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}.card{background:linear-gradient(155deg,#14243a,#101b2c);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.card h2{font-size:15px;margin:0 0 4px}.card p{color:var(--muted);font-size:12px;margin:0}
 .result{display:none;margin-top:22px}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:20px}.tag{padding:5px 10px;border-radius:99px;font-size:11px;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
 .result-target{margin:0 0 12px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.result-target bdi{color:var(--text)}
@@ -28,7 +28,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">⌁</div>NetScope</div><div class="top-tools"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select><span class="pill" id="privacyPill">● PRIVATE · LOCAL</span></div></header>
 <section class="hero"><h1>Internet trouble?<br>Find out why.</h1><p>Free network checks with plain-language explanations. Your diagnostics stay on this device.</p>
-<div class="hostrow"><input id="target" value="example.com" aria-required="true" aria-label="Website or host to diagnose" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div><p class="host-error" id="targetError" role="alert"></p></section>
+<label class="host-label" id="targetLabel" for="target">Website or host to diagnose</label><div class="hostrow"><input id="target" value="example.com" aria-required="true" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div><p class="host-error" id="targetError" role="alert"></p></section>
 <div class="sr-only" id="diagnosisStatus" role="status"></div>
 <section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <section class="grid">
@@ -70,7 +70,7 @@ function applyLanguage(){
  $("languageLabel").textContent=t.language;$("privacyPill").textContent=t.pill;
  document.querySelector(".hero h1").innerHTML=t.headline;
  document.querySelector(".hero>p").textContent=t.intro;
- $("target").setAttribute("aria-label",t.hostLabel);$("target").placeholder=t.placeholder;
+ $("targetLabel").textContent=t.hostLabel;$("target").placeholder=t.placeholder;
  if($("target").getAttribute("aria-invalid")==="true")showHostError(t);
  if($("result").getAttribute("aria-busy")==="true")showChecking(t);
  else{

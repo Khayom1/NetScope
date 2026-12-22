@@ -24,6 +24,8 @@ const pingFixtures = [
   ["passed", {ok:true, returncode:0, statistics:{}}],
 ];
 const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
+const addressLabels = {tg:"Сомона ё суроға барои санҷиш", ru:"Сайт или адрес для проверки",
+  en:"Website or host to diagnose"};
 const uiWords = {
   tg: {checking:"Санҷиш…", running:"САНҶИШ", button:"Пайвастро санҷед ↗",
     healthy:"Пайвасти бехатар дастрас аст", error:"Санҷиш анҷом наёфт", failed:"Ноком", tryLabel:"Чӣ кор кунед: "},
@@ -71,7 +73,7 @@ const browser = await chromium.launch({
 });
 const errors = [], unexpected = [];
 let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
-let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0, resultPlacementCases = 0;
+let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0, resultPlacementCases = 0, addressLabelCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -118,6 +120,19 @@ try {
       assert.equal(await namedLanguage.count(), 1, `localized combobox name: ${lang} @ ${width}px`);
       assert.equal(await namedLanguage.inputValue(), lang);
       languageCases += 1;
+      const fieldLabel = page.locator('label[for="target"]');
+      const address = page.getByRole("textbox", {name: addressLabels[lang], exact:true});
+      const beforeLabel = requests.length;
+      await address.fill("label.example.invalid");
+      assert.equal(await fieldLabel.isVisible(), true, "address label remains visible with a filled field");
+      assert.equal(await fieldLabel.textContent(), addressLabels[lang]);
+      assert.equal(await address.evaluate(el => el.labels?.length), 1, "native label association");
+      await page.locator("#diagnose").focus();
+      await fieldLabel.click();
+      assert.equal(await address.evaluate(el => document.activeElement === el), true, "clicking the label focuses the field");
+      assert.equal(await address.inputValue(), "label.example.invalid", "label does not change the address");
+      assert.equal(requests.length, beforeLabel, "label never submits a diagnosis");
+      addressLabelCases += 1;
       const header = await page.evaluate(() => {
         const top = document.querySelector(".top");
         const controls = [".brand", "#languageLabel", "#language", "#privacyPill"];
@@ -471,8 +486,9 @@ try {
   assert.equal(targetCases, 36);
   assert.equal(serviceErrorCases, 36);
   assert.equal(resultPlacementCases, 18);
+  assert.equal(addressLabelCases, 9);
   assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${storageCases}/3 language storage states, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${storageCases}/3 language storage states, no external requests.`);
 } finally {
   await browser.close();
 }
