@@ -71,7 +71,7 @@ const browser = await chromium.launch({
 });
 const errors = [], unexpected = [];
 let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
-let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0;
+let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0, resultPlacementCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -155,6 +155,23 @@ try {
         assert.equal(fits, true, "long target fits within result caption");
         targetCases += 1;
       };
+      const expectResultPlacement = async (phase) => {
+        const placement = await page.evaluate(() => {
+          const button = document.querySelector("#diagnose").getBoundingClientRect();
+          const result = document.querySelector("#result").getBoundingClientRect();
+          const title = document.querySelector("#resultTitle").getBoundingClientRect();
+          const cards = document.querySelector(".grid").getBoundingClientRect();
+          return {buttonBottom:button.bottom, resultTop:result.top, resultBottom:result.bottom,
+            titleTop:title.top, titleBottom:title.bottom, cardsTop:cards.top, viewport:window.innerHeight};
+        });
+        const label = `${phase}, ${contextLabel}: ${JSON.stringify(placement)}`;
+        assert.ok(placement.buttonBottom <= placement.resultTop &&
+          placement.resultTop - placement.buttonBottom < 80, "diagnosis stays near its button: " + label);
+        assert.ok(placement.resultBottom <= placement.cardsTop, "diagnosis appears before feature cards: " + label);
+        assert.ok(placement.titleTop >= 0 && placement.titleBottom <= placement.viewport,
+          "diagnosis heading is visible without scrolling: " + label);
+        resultPlacementCases += 1;
+      };
       const firstCount = requests.length;
       const first = page.waitForRequest(fixtureOrigin + "/api/run");
       await get("target").fill("first.example.invalid");
@@ -166,6 +183,7 @@ try {
       }
       await first;
       await expectPendingLanguage(lang);
+      await expectResultPlacement("pending");
       const button = get("diagnose");
       assert.equal(await button.evaluate(el => el === document.activeElement), true,
         `diagnose retains focus while pending: ${contextLabel}`);
@@ -199,6 +217,7 @@ try {
       };
       await success.route.fulfill({json: {ok:true,result:resultFixture}});
       await expectBusy("false");
+      await expectResultPlacement("completed");
       assert.equal(await get("checks").locator(".check").count(), 4);
       const finding = get("findings").locator(".finding");
       assert.equal(await finding.count(), 1);
@@ -400,8 +419,9 @@ try {
   assert.equal(pendingFocusCases, 9);
   assert.equal(targetCases, 36);
   assert.equal(serviceErrorCases, 36);
+  assert.equal(resultPlacementCases, 18);
   assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, no external requests.`);
 } finally {
   await browser.close();
 }

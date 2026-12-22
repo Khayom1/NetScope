@@ -29,6 +29,8 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <header class="top"><div class="brand"><div class="logo">⌁</div>NetScope</div><div class="top-tools"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select><span class="pill" id="privacyPill">● PRIVATE · LOCAL</span></div></header>
 <section class="hero"><h1>Internet trouble?<br>Find out why.</h1><p>Free network checks with plain-language explanations. Your diagnostics stay on this device.</p>
 <div class="hostrow"><input id="target" value="example.com" aria-required="true" aria-label="Website or host to diagnose" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div><p class="host-error" id="targetError" role="alert"></p></section>
+<div class="sr-only" id="diagnosisStatus" role="status"></div>
+<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <section class="grid">
 <article class="card"><h2>◎ Smart diagnosis</h2><p>Checks DNS, secure connection, HTTPS and ping, then explains the findings.</p></article>
 <article class="card"><h2>⌕ DNS lookup</h2><p>Find the IP addresses returned for a hostname.</p></article>
@@ -37,8 +39,6 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <article class="card"><h2>◇ IPv6 check</h2><p>Separate IPv6 DNS records from actual connectivity.</p></article>
 <article class="card"><h2>⌖ Traceroute</h2><p>Inspect responding hops towards a destination.</p></article>
 </section>
-<div class="sr-only" id="diagnosisStatus" role="status"></div>
-<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <div class="notice">Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.</div>
 <footer class="foot">Built by <a href="https://github.com/Khayom1" target="_blank" rel="noopener">Khayom1</a> · <a href="https://github.com/Khayom1/NetScope" target="_blank" rel="noopener">Open source on GitHub</a> · MIT License</footer>
 </main>
