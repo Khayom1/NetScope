@@ -3,6 +3,7 @@
 import errno
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -56,6 +57,37 @@ class CLIReportOutputTests(unittest.TestCase):
                 save.assert_not_called()
                 self.assertEqual(stdout.getvalue(), "")
                 self.assertIn("provide a non-empty report path or omit --output", stderr.getvalue())
+
+    def test_directory_style_output_is_rejected_without_writing(self):
+        separators = (os.sep, os.altsep) if os.altsep else (os.sep,)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            existing = root / "existing.json"
+            existing.write_bytes(b"keep this file\n")
+            for ending in (*separators, *(separator + "." for separator in separators)):
+                for report in (root / "missing.json", existing, root):
+                    target = str(report) + ending
+                    for options in (["--output", target], [f"--output={target}"]):
+                        with self.subTest(options=options):
+                            stdout = io.StringIO()
+                            stderr = io.StringIO()
+                            args = ["netscope", "dns", "example.test", "--json", *options]
+                            with (
+                                patch.object(sys, "argv", args),
+                                patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                                redirect_stdout(stdout),
+                                redirect_stderr(stderr),
+                                self.assertRaises(SystemExit) as exit_context,
+                            ):
+                                cli.main()
+
+                            self.assertEqual(exit_context.exception.code, 2)
+                            lookup.assert_not_called()
+                            self.assertEqual(stdout.getvalue(), "")
+                            self.assertIn("provide a report filename, not a directory-style path",
+                                          stderr.getvalue())
+                            self.assertEqual(list(root.iterdir()), [existing])
+                            self.assertEqual(existing.read_bytes(), b"keep this file\n")
 
     def test_omitting_output_keeps_json_stdout_only(self):
         stdout = io.StringIO()
