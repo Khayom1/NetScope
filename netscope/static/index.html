@@ -21,7 +21,7 @@
 .findings{display:grid;gap:10px}.finding{border:1px solid var(--line);border-radius:11px;padding:12px;background:#122138}.finding h3{font-size:14px;margin:0 0 4px}.finding p{font-size:12px;color:var(--muted);margin:4px 0}.finding b{color:var(--text)}.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.check{background:#14243a;border:1px solid var(--line);border-radius:9px;padding:10px}.check small{display:block;color:var(--muted);font-size:10px}.check strong{font-size:13px}.raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace;margin-top:12px}
 .notice{border:1px solid #34455c;background:#111c2e;padding:12px 14px;border-radius:12px;color:var(--muted);font-size:12px;margin-top:18px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}.foot a{color:var(--mint);text-decoration:none}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-button:disabled{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.top-tools{width:100%}.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
+button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.top-tools{width:100%}.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
 </style>
 </head>
 <body><main class="wrap">
@@ -140,12 +140,12 @@ function clearHostError(){
 }
 async function diagnose(){
  const button=$("diagnose"),result=$("result"),details=$("details"),target=$("target");
- if(button.disabled)return;
+ if(button.getAttribute("aria-disabled")==="true")return;
  const host=target.value.trim();
  if(!host){showHostError(words[lang]);target.focus();return}
  clearHostError();
  const requestLanguage=lang;
- button.disabled=true;completed=null;
+ button.setAttribute("aria-disabled","true");completed=null;
  result.setAttribute("aria-busy","true");result.style.display="block";
  $("resultTag").className="tag";
  $("checks").replaceChildren();$("findings").replaceChildren();$("raw").textContent="";
@@ -153,7 +153,7 @@ async function diagnose(){
  showChecking(words[lang]);
  try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang:requestLanguage})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result,requestLanguage)}
  catch(error){completed={kind:"error"};$("findings").replaceChildren(node("p","",error.message));showCompleted(words[lang])}
- finally{result.setAttribute("aria-busy","false");button.disabled=false;button.textContent=words[lang].button}
+ finally{result.setAttribute("aria-busy","false");button.removeAttribute("aria-disabled");button.textContent=words[lang].button}
 }
 $("language").addEventListener("change",e=>{lang=e.target.value;localStorage.setItem("netscope-language",lang);applyLanguage()});
 $("diagnose").addEventListener("click",diagnose);

@@ -61,6 +61,7 @@ const browser = await chromium.launch({
 });
 const errors = [], unexpected = [];
 let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
+let pendingFocusCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -131,9 +132,33 @@ try {
       const firstCount = requests.length;
       const first = page.waitForRequest(fixtureOrigin + "/api/run");
       await get("target").fill("first.example.invalid");
-      await get("diagnose").click();
+      if (width === 360) {
+        await get("diagnose").focus();
+        await page.keyboard.press("Enter");
+      } else {
+        await get("diagnose").click();
+      }
       await first;
       await expectPendingLanguage(lang);
+      const button = get("diagnose");
+      assert.equal(await button.evaluate(el => el === document.activeElement), true,
+        `diagnose retains focus while pending: ${contextLabel}`);
+      const {root: focusRoot} = await cdp.send("DOM.getDocument");
+      const {nodeId: buttonId} = await cdp.send("DOM.querySelector",
+        {nodeId:focusRoot.nodeId, selector:"#diagnose"});
+      const {nodes: focusNodes} = await cdp.send("Accessibility.getPartialAXTree",
+        {nodeId:buttonId, fetchRelatives:false});
+      assert.equal(focusNodes[0].properties.find(p => p.name === "disabled")?.value.value, true);
+      assert.equal(focusNodes[0].properties.find(p => p.name === "focused")?.value.value, true);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
+      await button.evaluate(el => el.click());
+      assert.equal(requests.length, firstCount + 1, "activation of the unavailable button does not submit");
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await get("target").evaluate(el => el === document.activeElement), true);
+      await page.keyboard.press("Tab");
+      assert.equal(await button.evaluate(el => el === document.activeElement), true, "button remains in tab order");
+      pendingFocusCases += 1;
       const success = requests.at(-1);
       assert.deepEqual(success.body, {action:"diagnose",host:"first.example.invalid",lang});
       await get("language").selectOption(nextLanguage);
@@ -313,8 +338,9 @@ try {
   assert.equal(completedLanguageCases, 18);
   assert.equal(findingLanguageCases, 18);
   assert.equal(emptyHostCases, 18);
+  assert.equal(pendingFocusCases, 9);
   assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, no external requests.`);
 } finally {
   await browser.close();
 }
