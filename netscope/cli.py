@@ -187,7 +187,15 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> N
 
 def print_result(data: dict[str, Any], as_json: bool = False) -> None:
     if as_json:
-        print(json.dumps(data, indent=2, ensure_ascii=False))
+        content = json.dumps(data, indent=2, ensure_ascii=False)
+        encoding = getattr(sys.stdout, "encoding", None)
+        if encoding:
+            try:
+                content.encode(encoding, "strict")
+            except UnicodeEncodeError:
+                # Keep JSON lossless even when the output stream replaces bad characters.
+                content = json.dumps(data, indent=2, ensure_ascii=True)
+        print(content)
         return
     print("\nNetScope — Network Diagnostics\n" + "=" * 34)
     for key, value in data.items():

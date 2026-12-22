@@ -89,6 +89,33 @@ class CLIReportOutputTests(unittest.TestCase):
                     else:
                         self.assertEqual(saved, "NetScope Report\n" + "=" * 40 + "\n" + stdout)
 
+    def test_legacy_stdout_encoding_preserves_json_and_utf8_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for encoding, errors in (("ascii", "strict"), ("cp1252", "replace")):
+                with self.subTest(encoding=encoding, errors=errors):
+                    report = Path(folder) / "diagnosis.json"
+                    raw_stdout = io.BytesIO()
+                    stderr = io.StringIO()
+                    with io.TextIOWrapper(raw_stdout, encoding=encoding, errors=errors) as stdout:
+                        args = ["netscope", "dns", "example.test", "--json", "--output", str(report)]
+                        with (
+                            patch.object(sys, "argv", args),
+                            patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                            redirect_stdout(stdout),
+                            redirect_stderr(stderr),
+                        ):
+                            cli.main()
+                        stdout.flush()
+                        terminal_json = raw_stdout.getvalue().decode(encoding)
+
+                    lookup.assert_called_once()
+                    self.assertEqual(json.loads(terminal_json), self.data)
+                    self.assertIn(r"\u04b6", terminal_json)
+                    self.assertEqual(stderr.getvalue(), f"Saved report: {report}\n")
+                    saved_json = report.read_text(encoding="utf-8")
+                    self.assertEqual(json.loads(saved_json), self.data)
+                    self.assertIn("Ҷавоб нест", saved_json)
+
     def test_human_output_keeps_save_confirmation_on_stdout(self):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "local report.json"
