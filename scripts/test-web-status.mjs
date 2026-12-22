@@ -29,13 +29,19 @@ const pingWords = {
   ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
   tg: {partialLoss:"Талафи қисмӣ", passed:"Муваффақ", noReply:"Ҷавоб нест"},
 };
+const badgeWords = {
+  en: {healthy:"HEALTHY", limited:"LIMITED", problem:"PROBLEM"},
+  ru: {healthy:"ДОСТУПНО", limited:"ЧАСТИЧНО ДОСТУПНО", problem:"ПРОБЛЕМА"},
+  tg: {healthy:"ДАСТРАС", limited:"ҚИСМАН ДАСТРАС", problem:"МУШКИЛ"},
+};
+const badgeCasesByStatus = ["healthy", "limited", "problem", "fixture-status", undefined];
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.NETSCOPE_CHROMIUM,
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0, pingCases = 0, languageCases = 0;
+let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -154,6 +160,28 @@ try {
           "technical details preserve the source ping result");
         pingCases += 1;
       }
+      for (const sourceStatus of badgeCasesByStatus) {
+        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        await get("diagnose").click();
+        await next;
+        await expectBusy("true");
+        const fixtureResult = {
+          host:"second.example.invalid",
+          ...(sourceStatus === undefined ? {} : {status:sourceStatus}),
+          checks:{}, findings:[],
+        };
+        await requests.at(-1).route.fulfill({json: {ok:true, result:fixtureResult}});
+        await expectBusy("false");
+        const status = sourceStatus ?? "limited";
+        assert.equal(await get("resultTag").textContent(),
+          badgeWords[lang][status] ?? "FIXTURE-STATUS", `badge text for ${contextLabel}: ${status}`);
+        assert.equal(await get("resultTag").getAttribute("class"), "tag " + status,
+          "keep the canonical status class");
+        assert.deepEqual(JSON.parse(await get("raw").textContent()), fixtureResult,
+          "technical details preserve the canonical result");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        badgeCases += 1;
+      }
     }
   }
   await context.close();
@@ -161,7 +189,8 @@ try {
   assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
   assert.equal(pingCases, 81);
   assert.equal(languageCases, 9);
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, no external requests.`);
+  assert.equal(badgeCases, 45);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, no external requests.`);
 } finally {
   await browser.close();
 }
