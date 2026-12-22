@@ -25,6 +25,7 @@ A connection can fail at several different layers. DNS may resolve while TCP is 
 If the local DNS check fails but HTTPS receives an HTTP response, smart diagnosis marks the result as limited and explains both observations. A response shows reachability for that request, even when the HTTP status is an error.
 When DNS resolves and HTTPS receives a response even though the separate direct TCP/443 check failed, the explanation reports both facts. The HTTPS reachability result and raw TCP result stay separate.
 When the direct TCP check connects but the HTTPS library reports a timeout, smart diagnosis names the timeout and suggests retrying rather than treating it as an unspecified failure.
+If the HTTPS check returns HTTP 405, NetScope explains that the resource refused its HEAD request. It does not request the page a second time or assume a normal browser load will fail.
 
 NetScope checks these signals separately, organizes the evidence, and explains what the results suggest — with practical next steps instead of an unexplained green or red light.
 
