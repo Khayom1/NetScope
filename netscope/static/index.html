@@ -49,8 +49,13 @@ en:{localUnavailable:"Could not reach the local NetScope service. Check that Net
 ru:{localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"● ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение ↗",checking:"Проверка…",cards:[["◎ Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["⌕ Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["⇄ Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["⌁ Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["◇ Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["⌖ Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
 tg:{localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед ↗",checking:"Санҷиш…",cards:[["◎ Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["⌕ Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["⇄ Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["⌁ Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["◇ Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["⌖ Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"}
 };
-let lang=localStorage.getItem("netscope-language")||"tg";
-if(!["tg","ru","en"].includes(lang))lang="tg";
+let lang="tg";
+try{
+ const saved=localStorage.getItem("netscope-language");
+ if(["tg","ru","en"].includes(saved))lang=saved;
+}catch{
+ // The page also works when the browser disables storage.
+}
 const checkLabels=[["dns","DNS"],["tcp_443","TCP 443"],["https","HTTPS"],["ping","PING"]];
 let completed=null;
 function showChecking(t){
@@ -179,7 +184,13 @@ async function diagnose(){
   result.setAttribute("aria-busy","false");button.removeAttribute("aria-disabled");button.textContent=words[lang].button;
  }
 }
-$("language").addEventListener("change",e=>{lang=e.target.value;localStorage.setItem("netscope-language",lang);applyLanguage()});
+$("language").addEventListener("change",e=>{
+ lang=e.target.value;
+ try{localStorage.setItem("netscope-language",lang)}catch{
+  // When saving is unavailable, keep the preference for this page only.
+ }
+ applyLanguage();
+});
 $("diagnose").addEventListener("click",diagnose);
 $("target").addEventListener("keydown",e=>{if(e.key==="Enter")diagnose()});
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError()});

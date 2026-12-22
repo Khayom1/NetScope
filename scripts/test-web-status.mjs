@@ -406,6 +406,57 @@ try {
       }
     }
   }
+  const storageOrigin = "http://netscope-storage.invalid";
+  let storageCases = 0;
+  for (const mode of ["blocked", "quota", "normal"]) {
+    const storageRequests = [];
+    const storagePage = await context.newPage();
+    await storagePage.addInitScript(mode => {
+      if (mode === "blocked") {
+        Object.defineProperty(window, "localStorage", {get() {
+          throw new DOMException("Storage access denied", "SecurityError");
+        }});
+      } else if (mode === "quota") {
+        localStorage.setItem("netscope-language", "ru");
+        Storage.prototype.setItem = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
+      } else if (!sessionStorage.getItem("storage-test-started")) {
+        localStorage.removeItem("netscope-language");
+        sessionStorage.setItem("storage-test-started", "true");
+      }
+    }, mode);
+    await storagePage.route("**/*", async route => {
+      const req = route.request();
+      if (req.url() === storageOrigin + "/" && req.method() === "GET") {
+        await route.fulfill({contentType: "text/html; charset=utf-8", body: html});
+      } else if (req.url() === storageOrigin + "/api/run" && req.method() === "POST") {
+        storageRequests.push(req.postDataJSON());
+        await route.fulfill({json:{ok:true,result:{status:"healthy",checks:{},findings:[]}}});
+      } else {
+        unexpected.push(req.url());
+        await route.abort();
+      }
+    });
+    storagePage.on("pageerror", error => errors.push(error.message));
+    await storagePage.goto(storageOrigin + "/");
+    const initial = mode === "quota" ? "ru" : "tg";
+    assert.equal(await storagePage.locator("html").getAttribute("lang"), initial, mode + " initial language");
+    assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords[initial].button);
+    await storagePage.locator("#language").selectOption("en");
+    assert.equal(await storagePage.locator("html").getAttribute("lang"), "en", mode + " language switch");
+    assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords.en.button);
+    assert.deepEqual(storageRequests, [], "language selection never starts a diagnosis");
+    await storagePage.locator("#target").fill("storage.example.invalid");
+    await storagePage.locator("#diagnose").click();
+    await storagePage.getByRole("heading", {name: uiWords.en.healthy, exact:true}).waitFor();
+    assert.deepEqual(storageRequests, [{action:"diagnose",host:"storage.example.invalid",lang:"en"}]);
+    await storagePage.reload();
+    assert.equal(await storagePage.locator("html").getAttribute("lang"),
+      mode === "normal" ? "en" : initial, mode + " reload language");
+    assert.equal(storageRequests.length, 1, "reload never starts a diagnosis");
+    await storagePage.close();
+    storageCases += 1;
+  }
+  assert.equal(storageCases, 3);
   await context.close();
   assert.deepEqual(errors, [], "no page errors");
   assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
@@ -421,7 +472,7 @@ try {
   assert.equal(serviceErrorCases, 36);
   assert.equal(resultPlacementCases, 18);
   assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${storageCases}/3 language storage states, no external requests.`);
 } finally {
   await browser.close();
 }
