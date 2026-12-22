@@ -30,6 +30,9 @@ python -m unittest discover -s tests -v
 ```
 
 On systems where the Python launcher is `python3`, replace `python` with `python3`.
+On Linux, macOS, and Termux, `bash scripts/test.sh` automatically selects a
+supported launcher (`python3` or `python`). On Windows without Bash, use
+the Python commands above.
 
 ## What the test command does
 
