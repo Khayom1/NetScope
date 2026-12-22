@@ -73,6 +73,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "healthy_action": "If an app still fails, check that app's own server, account, proxy, or configuration.",
             "http_title": "The HTTPS request returned HTTP {code}",
             "http_why": "An HTTP error response is not proof that the connection failed, but the request did not succeed.",
+            "http_redirect_why": "The check ended on a redirect and did not receive a final response from the destination.",
+            "http_redirect_action": "Open the original address in a browser to check whether the final page loads.",
             "http_4xx": "Check the URL and whether the service requires access or sign-in.",
             "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
             "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
@@ -129,6 +131,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "healthy_action": "Если приложение всё ещё не работает, проверьте его сервер, учётную запись, прокси и настройки.",
             "http_title": "На запрос HTTPS получен ответ HTTP {code}",
             "http_why": "Код ошибки HTTP не означает, что соединение не установилось, но запрос не выполнен успешно.",
+            "http_redirect_why": "Проверка завершилась перенаправлением: NetScope не получил итогового ответа от целевого адреса.",
+            "http_redirect_action": "Откройте исходный адрес в браузере и проверьте, загружается ли конечная страница.",
             "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
             "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
             "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
@@ -185,6 +189,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "healthy_action": "Агар барнома ҳанӯз кор накунад, сервер, ҳисоб, прокси ва танзимоти худи барномаро санҷед.",
             "http_title": "Дархости HTTPS ҷавоби HTTP {code} гирифт",
             "http_why": "Рамзи хатои HTTP маънои қатъ будани пайвастро надорад, аммо дархост муваффақ нашуд.",
+            "http_redirect_why": "Санҷиш бо ҷавоби равонакунӣ анҷом ёфт; NetScope ҷавоби ниҳоӣ нагирифт.",
+            "http_redirect_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифаи ниҳоӣ бор мешавад ё не.",
             "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
             "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
             "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
@@ -248,9 +254,15 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "action": messages[f"{reason}_action"]
         })
 
-    # Distinguish a usable HTTPS connection from an unsuccessful HTTP request.
+    # Interpret the reported response only; do not change redirect handling.
     code = https.get("status_code")
-    if isinstance(code, int) and 400 <= code < 600:
+    if code in (301, 302, 303, 307, 308):
+        findings.append({
+            "title": messages["http_title"].format(code=code),
+            "why": messages["http_redirect_why"],
+            "action": messages["http_redirect_action"],
+        })
+    elif isinstance(code, int) and 400 <= code < 600:
         # The check uses HEAD; a 405 does not tell us whether a regular page load works.
         if code == 405:
             why, action = "http_405_why", "http_405_action"

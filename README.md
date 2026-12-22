@@ -27,6 +27,7 @@ When DNS resolves and HTTPS receives a response even though the separate direct 
 When the direct TCP check connects but the HTTPS library reports a timeout, smart diagnosis names the timeout and suggests retrying rather than treating it as an unspecified failure.
 If the HTTPS check returns HTTP 405, NetScope explains that the resource refused its HEAD request. It does not request the page a second time or assume a normal browser load will fail.
 If the HTTPS check returns [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), NetScope explains that the service limited requests and suggests waiting. It does not retry automatically or treat the response as a connection failure.
+When the HTTPS check ends on a [redirect status (301, 302, 303, 307 or 308)](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4), the report distinguishes the received response from a confirmed final page. This explanation does not change how the check handles redirects.
 [HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5) is a received HTTPS response: the service reports that its gateway did not get a timely reply from another server. This is different from NetScope waiting for a response and timing out.
 
 NetScope checks these signals separately, organizes the evidence, and explains what the results suggest — with practical next steps instead of an unexplained green or red light.

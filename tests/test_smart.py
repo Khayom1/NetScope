@@ -329,6 +329,47 @@ class SmartDiagnosisTests(unittest.TestCase):
                         else:
                             self.assertNotIn(why, finding["why"])
 
+    def test_cli_explains_unresolved_redirect_without_changing_transport_result(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("did not receive a final response", "Open the original address"),
+            "ru": ("не получил итогового ответа", "Откройте исходный адрес"),
+            "tg": ("ҷавоби ниҳоӣ нагирифт", "Суроғаи аввалро"),
+        }
+        for lang, (why, action) in expected.items():
+            for code in (301, 302, 303, 307, 308, 304, 200):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen") as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    # A redirect is only visible here when it remains the reported outcome.
+                    # Model both possible adapter shapes without sending requests.
+                    raw = {"checked": True, "ok": True, "status_code": code}
+                    if code in (302, 307, 304):
+                        fetch.side_effect = HTTPError(f"https://{host}/", code, "Fixture", {}, None)
+                        raw["note"] = "The server returned an HTTP error status."
+                    else:
+                        fetch.return_value.__enter__.return_value.status = code
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "healthy")
+                    self.assertEqual(report["checks"]["https"], raw)
+                    if code in (304, 200):
+                        self.assertEqual(len(report["findings"]), 1)
+                    else:
+                        self.assertEqual(len(report["findings"]), 2)
+                        finding = report["findings"][1]
+                        self.assertIn(str(code), finding["title"])
+                        self.assertIn(why, finding["why"])
+                        self.assertTrue(finding["action"].startswith(action))
+
     def test_cli_distinguishes_typed_https_timeouts_after_tcp_connects(self):
         expected = {
             "en": ("HTTPS request timed out", "Try again", "HTTPS failed"),
