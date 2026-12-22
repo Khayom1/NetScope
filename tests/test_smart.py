@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 from contextlib import redirect_stdout
+from types import SimpleNamespace
 from urllib.error import HTTPError
 from unittest.mock import patch
 
@@ -137,6 +138,61 @@ class SmartDiagnosisTests(unittest.TestCase):
                 self.assertEqual(len(result["findings"]), 1)
                 self.assertIn(title, result["findings"][0]["title"])
                 self.assertIn(action, result["findings"][0]["action"])
+
+    def test_cli_reads_partial_ping_summary_even_with_nonzero_exit(self):
+        sample = (
+            "3 packets transmitted, 2 received, 33.3% packet loss\n"
+            "rtt min/avg/max/mdev = 100.0/175.0/250.0/75.0 ms"
+        )
+        expected = {
+            "en": ("Packet loss was reported by ping", "Ping latency is high"),
+            "ru": ("Ping обнаружил потерю пакетов", "Высокая задержка Ping"),
+            "tg": ("Ping талафи бастаҳои маълумотро нишон дод", "Таъхири Ping баланд аст"),
+        }
+        for lang, titles in expected.items():
+            with self.subTest(lang=lang):
+                result = self._cli_with_ping_summary(lang, 1, sample)
+                self.assertEqual(result["status"], "healthy")
+                ping = result["checks"]["ping"]
+                self.assertFalse(ping["ok"])
+                self.assertEqual(ping["returncode"], 1)
+                self.assertEqual(ping["statistics"]["packet_loss_percent"], 33.3)
+                findings = result["findings"][1:]
+                self.assertEqual(tuple(item["title"] for item in findings), titles)
+                self.assertIn("33.3%", findings[0]["why"])
+                self.assertIn("175.0", findings[1]["why"])
+
+    def test_cli_retains_no_reply_when_nonzero_ping_has_no_partial_result(self):
+        for sample in (
+            "3 packets transmitted, 0 received, 100% packet loss",
+            "ping: fixture command error (no summary)",
+        ):
+            with self.subTest(sample=sample):
+                result = self._cli_with_ping_summary("en", 1, sample)
+                self.assertEqual(result["status"], "healthy")
+                self.assertFalse(result["checks"]["ping"]["ok"])
+                self.assertEqual(len(result["findings"]), 2)
+                self.assertEqual(result["findings"][1]["title"], "Ping was unavailable or blocked")
+
+    def _cli_with_ping_summary(self, lang, returncode, sample):
+        host = "fixture.test"
+        with (
+            patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+            patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+            patch("netscope.smart.cli.check_port", return_value={"open": True}),
+            patch("netscope.cli.platform.system", return_value="Linux"),
+            patch("netscope.cli.subprocess.run",
+                  return_value=SimpleNamespace(returncode=returncode, stdout=sample, stderr="")) as run,
+            patch("netscope.smart.urlopen") as request,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            request.return_value.__enter__.return_value.status = 200
+            cli.main()
+            run.assert_called_once_with(
+                ["ping", "-c", "3", "-W", "3", host],
+                capture_output=True, text=True, timeout=14,
+            )
+            return json.loads(out.getvalue())
 
     def test_successful_https_response_has_no_http_error_finding(self):
         with (

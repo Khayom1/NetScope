@@ -155,9 +155,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "action": messages["http_4xx" if code < 500 else "http_5xx"]
         })
 
-    if ping.get("ok"):
-        stats = ping.get("statistics", {})
-        loss = stats.get("packet_loss_percent")
+    stats = ping.get("statistics", {})
+    loss = stats.get("packet_loss_percent")
+    # A partial-loss summary proves some replies even if the command failed.
+    partial_reply = loss is not None and 0 < loss < 100
+    if ping.get("ok") or partial_reply:
         avg = stats.get("avg_ms")
         if loss is not None and loss > 0:
             findings.append({
