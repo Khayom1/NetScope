@@ -76,6 +76,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_4xx": "Check the URL and whether the service requires access or sign-in.",
             "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
             "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
+            "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
+            "http_429_action": "Wait before trying again. Follow any retry guidance from the service.",
             "http_5xx": "Retry later or check the service's status.",
             "loss_title": "Packet loss was reported by ping",
             "loss_why": "{loss}% packet loss can cause delays or interruptions.",
@@ -128,6 +130,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
             "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
             "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
+            "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
+            "http_429_action": "Подождите перед повторной попыткой. Если сервис указал время ожидания, соблюдайте его.",
             "http_5xx": "Повторите попытку позже или проверьте состояние сервиса.",
             "loss_title": "Ping обнаружил потерю пакетов",
             "loss_why": "Потеря пакетов {loss}% может вызывать задержки и обрывы.",
@@ -180,6 +184,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
             "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
             "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
+            "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
+            "http_429_action": "Пеш аз такрори санҷиш каме интизор шавед. Агар хадамот вақти интизориро нишон диҳад, онро риоя кунед.",
             "http_5xx": "Баъдтар такрор кунед ё ҳолати хадамотро санҷед.",
             "loss_title": "Ping талафи бастаҳои маълумотро нишон дод",
             "loss_why": "Талафи {loss}% бастаҳо метавонад таъхир ё қатъшавиро ба вуҷуд орад.",
@@ -240,10 +246,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     code = https.get("status_code")
     if isinstance(code, int) and 400 <= code < 600:
         # The check uses HEAD; a 405 does not tell us whether a regular page load works.
-        why = "http_405_why" if code == 405 else "http_why"
-        action = "http_405_action" if code == 405 else (
-            "http_4xx" if code < 500 else "http_5xx"
-        )
+        if code == 405:
+            why, action = "http_405_why", "http_405_action"
+        elif code == 429:
+            why, action = "http_429_why", "http_429_action"
+        else:
+            why = "http_why"
+            action = "http_4xx" if code < 500 else "http_5xx"
         findings.append({
             "title": messages["http_title"].format(code=code),
             "why": messages[why],

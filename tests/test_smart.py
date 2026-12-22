@@ -246,6 +246,41 @@ class SmartDiagnosisTests(unittest.TestCase):
                 self.assertIn(why, finding["why"])
                 self.assertTrue(finding["action"].startswith(action))
 
+    def test_cli_explains_rate_limited_http_response_without_retrying(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("too many requests", "Wait before trying again"),
+            "ru": ("слишком много запросов", "Подождите перед повторной попыткой"),
+            "tg": ("дархостҳо аз ҳад зиёд", "Пеш аз такрори санҷиш каме интизор шавед"),
+        }
+        for lang, (why, action) in expected.items():
+            for headers in ({}, {"Retry-After": "60"}):
+                with (
+                    self.subTest(lang=lang, headers=headers),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=HTTPError(
+                        f"https://{host}/", 429, "Too Many Requests", headers, None
+                    )) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertEqual(result["checks"]["https"], {
+                        "checked": True, "ok": True, "status_code": 429,
+                        "note": "The server returned an HTTP error status.",
+                    })
+                    self.assertEqual(len(result["findings"]), 2)
+                    finding = result["findings"][1]
+                    self.assertIn("429", finding["title"])
+                    self.assertIn(why, finding["why"])
+                    self.assertTrue(finding["action"].startswith(action))
+
     def test_cli_distinguishes_typed_https_timeouts_after_tcp_connects(self):
         expected = {
             "en": ("HTTPS request timed out", "Try again", "HTTPS failed"),
