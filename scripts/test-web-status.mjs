@@ -11,13 +11,30 @@ const {chromium} = require("playwright");
 const html = await fs.readFile(process.env.NETSCOPE_FIXTURE_HTML ??
   new URL("../netscope/static/index.html", import.meta.url), "utf8");
 const fixtureOrigin = "http://netscope-fixture.invalid";
+// Statistics are returned by the existing ping JSON contract, even on nonzero exit.
+const pingFixtures = [
+  ["partialLoss", {ok:false, returncode:1, statistics:{packet_loss_percent:33.3}}],
+  ["partialLoss", {ok:true, returncode:0, statistics:{packet_loss_percent:25}}],
+  ["passed", {ok:true, returncode:0, statistics:{packet_loss_percent:0}}],
+  ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:100}}],
+  ["noReply", {ok:true, returncode:0, statistics:{packet_loss_percent:100}}],
+  ["noReply", {ok:false, returncode:1, statistics:{}}],
+  ["noReply", {ok:false, error:"ping command not found"}],
+  ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:"33.3"}}],
+  ["passed", {ok:true, returncode:0, statistics:{}}],
+];
+const pingWords = {
+  en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
+  ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
+  tg: {partialLoss:"Талафи қисмӣ", passed:"Муваффақ", noReply:"Ҷавоб нест"},
+};
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.NETSCOPE_CHROMIUM,
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0;
+let cases = 0, pingCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -109,12 +126,34 @@ try {
       assert.equal(await get("diagnosisStatus").getAttribute("role"), "status");
       assert.equal(await get("result").getAttribute("aria-live"), null);
       cases += 1;
+      for (const [key, ping] of pingFixtures) {
+        const beforePing = requests.length;
+        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        await get("diagnose").click();
+        await next;
+        await expectBusy("true");
+        assert.equal(requests.length, beforePing + 1);
+        await requests.at(-1).route.fulfill({json: {ok:true,result:{
+          host:"second.example.invalid", status:"healthy", checks:{ping}, findings:[],
+        }}});
+        await expectBusy("false");
+        const pingTile = get("checks").locator(".check").filter({
+          has: page.getByText("PING", {exact:true}),
+        });
+        assert.equal(await pingTile.locator("strong").textContent(), pingWords[lang][key],
+          `ping state for ${contextLabel}, fixture ${JSON.stringify(ping)}`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.deepEqual(JSON.parse(await get("raw").textContent()).checks.ping, ping,
+          "technical details preserve the source ping result");
+        pingCases += 1;
+      }
     }
   }
   await context.close();
   assert.deepEqual(errors, [], "no page errors");
   assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
-  console.log("NetScope result lifecycle verification: " + cases + "/9, no external requests.");
+  assert.equal(pingCases, 81);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, no external requests.`);
 } finally {
   await browser.close();
 }
