@@ -1,6 +1,7 @@
 import errno
 import io
 import json
+import socket
 import subprocess
 import unittest
 from contextlib import redirect_stdout
@@ -16,7 +17,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen")
     @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True, "addresses": ["192.0.2.1"]}, None))
     def test_healthy_https_even_when_ping_blocked(self, dns, port, urlopen, ping):
         response = urlopen.return_value.__enter__.return_value
         response.status = 200
@@ -28,7 +29,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen", side_effect=OSError("offline"))
     @patch("netscope.smart.cli.check_port", return_value={"open": False})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": False, "error": "no dns"})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": False, "error": "no dns"}, None))
     def test_dns_failure_is_explained(self, dns, port, urlopen, ping):
         result = diagnose("bad.invalid")
         self.assertEqual(result["status"], "problem")
@@ -42,7 +43,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen", side_effect=OSError("offline"))
     @patch("netscope.smart.cli.check_port", return_value={"open": False})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": False, "error": "no dns"})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": False, "error": "no dns"}, None))
     def test_diagnosis_supports_three_languages(self, dns, port, urlopen, ping):
         tajik = diagnose("bad.invalid", lang="tg")
         russian = diagnose("bad.invalid", lang="ru")
@@ -50,6 +51,65 @@ class SmartDiagnosisTests(unittest.TestCase):
         self.assertIn("суроғаи IP", tajik["findings"][0]["title"])
         self.assertIn("не удалось", russian["findings"][0]["title"])
         self.assertIn("could not be resolved", english["findings"][0]["title"])
+
+    def test_cli_distinguishes_temporary_dns_failure_and_timeout(self):
+        expected = {
+            "en": ("could not be resolved", "temporary resolution failure", "timed out",
+                   "Try again"),
+            "ru": ("не удалось", "временная ошибка", "истекло время ожидания",
+                   "Повторите"),
+            "tg": ("ёфт нашуд", "хатои муваққатӣ", "ба охир расид",
+                   "такрор кунед"),
+        }
+        fixture_detail = "synthetic resolver failure"
+        cases = (
+            socket.gaierror(socket.EAI_NONAME, fixture_detail),
+            socket.gaierror(socket.EAI_AGAIN, fixture_detail),
+            TimeoutError(fixture_detail),
+        )
+        for lang, (generic, temporary, timeout, retry) in expected.items():
+            for i, (failure, title) in enumerate(zip(cases, (generic, temporary, timeout))):
+                with (
+                    self.subTest(lang=lang, failure=failure),
+                    patch("sys.argv", [
+                        "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
+                    ]),
+                    patch("netscope.cli.socket.getaddrinfo", side_effect=failure) as resolver,
+                    patch("netscope.smart.cli.check_port", return_value={"open": False}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=OSError("fixture unavailable")),
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    resolver.assert_called_once_with(
+                        "fixture.test", None, socket.AF_UNSPEC, socket.SOCK_STREAM,
+                    )
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "problem")
+                    dns = report["checks"]["dns"]
+                    self.assertEqual(set(dns), {"host", "ok", "error", "elapsed_ms"})
+                    self.assertFalse(dns["ok"])
+                    self.assertEqual(dns["error"], str(failure))
+                    self.assertEqual(len(report["findings"]), 1)
+                    finding = report["findings"][0]
+                    self.assertIn(title, finding["title"])
+                    self.assertNotIn(fixture_detail, finding["why"])
+                    if i:
+                        self.assertIn(retry.lower(), finding["action"].lower())
+
+    def test_cli_dns_keeps_original_raw_result_for_temporary_failure(self):
+        failure = socket.gaierror(socket.EAI_AGAIN, "synthetic resolver failure")
+        with (
+            patch("sys.argv", ["netscope", "dns", "fixture.test", "--json"]),
+            patch("netscope.cli.socket.getaddrinfo", side_effect=failure),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            cli.main()
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["host"], "fixture.test")
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["error"], str(failure))
+        self.assertEqual(set(report), {"host", "ok", "error", "elapsed_ms"})
 
     def test_diagnosis_rejects_unsupported_language(self):
         with self.assertRaises(ValueError):
@@ -59,7 +119,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen", side_effect=OSError("TLS handshake failed"))
     @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True, "addresses": ["192.0.2.1"]}, None))
     def test_open_tcp_port_does_not_mask_failed_https(self, dns, port, urlopen, ping):
         result = diagnose("example.com")
         self.assertEqual(result["status"], "limited")
@@ -71,7 +131,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen")
     @patch("netscope.smart.cli.check_port", return_value={"open": False, "port": 443})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True, "addresses": ["192.0.2.1"]}, None))
     def test_http_error_response_still_confirms_https_transport(self, dns, port, urlopen, ping):
         urlopen.side_effect = HTTPError(
             "https://example.com/", 503, "Unavailable", {}, None
@@ -95,7 +155,7 @@ class SmartDiagnosisTests(unittest.TestCase):
             with (
                 self.subTest(lang=lang, code=code),
                 patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", lang, "--json"]),
-                patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
                 patch("netscope.smart.cli.check_port", return_value={"open": True}),
                 patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
                 patch("netscope.smart.urlopen", side_effect=HTTPError(
@@ -126,7 +186,7 @@ class SmartDiagnosisTests(unittest.TestCase):
             with (
                 self.subTest(lang=lang, tcp_open=tcp_open),
                 patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", lang, "--json"]),
-                patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
                 patch("netscope.smart.cli.check_port", return_value={"open": tcp_open}),
                 patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
                 patch("netscope.smart.urlopen", side_effect=OSError("fixture HTTPS failure")),
@@ -193,7 +253,7 @@ class SmartDiagnosisTests(unittest.TestCase):
                     patch("sys.argv", [
                         "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
                     ]),
-                    patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
                     patch("netscope.smart.cli.check_port", return_value={"open": True}),
                     patch("netscope.cli.platform.system", return_value="Linux"),
                     patch("netscope.cli.subprocess.run", side_effect=failure) as run,
@@ -237,7 +297,7 @@ class SmartDiagnosisTests(unittest.TestCase):
                 patch("sys.argv", [
                     "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
                 ]),
-                patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
                 patch("netscope.smart.cli.check_port", return_value={"open": True}),
                 patch("netscope.cli.platform.system", return_value="Linux"),
                 patch("netscope.cli.subprocess.run",
@@ -264,7 +324,7 @@ class SmartDiagnosisTests(unittest.TestCase):
         host = "fixture.test"
         with (
             patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
-            patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+            patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
             patch("netscope.smart.cli.check_port", return_value={"open": True}),
             patch("netscope.cli.platform.system", return_value="Linux"),
             patch("netscope.cli.subprocess.run",
@@ -282,7 +342,7 @@ class SmartDiagnosisTests(unittest.TestCase):
 
     def test_successful_https_response_has_no_http_error_finding(self):
         with (
-            patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+            patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
             patch("netscope.smart.cli.check_port", return_value={"open": True}),
             patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
             patch("netscope.smart.urlopen") as request,

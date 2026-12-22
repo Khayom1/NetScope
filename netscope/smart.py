@@ -19,7 +19,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         raise ValueError("lang must be en, ru or tg")
 
     started = time.perf_counter()
-    dns = cli.dns_lookup(host)
+    dns, dns_reason = cli._dns_lookup_with_reason(host)
     tcp = cli.check_port(host, 443, timeout)
     https: dict[str, Any] = {"checked": True, "ok": False}
     try:
@@ -44,6 +44,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: the hostname could not be resolved",
             "dns_why": "DNS did not return an address for this host.",
             "dns_action": "Check the hostname, try another network, or compare DNS settings.",
+            "dns_temporary_title": "DNS: temporary resolution failure",
+            "dns_temporary_why": "The system resolver reported a temporary error while looking up the hostname.",
+            "dns_retry_action": "Try again. If it persists, check the network connection and DNS settings.",
+            "dns_timeout_title": "DNS: the lookup timed out",
+            "dns_timeout_why": "The system reported a timeout while looking up the hostname.",
+
             "https_failed_title": "TCP port 443 was reachable, but HTTPS failed",
             "https_failed_why": "DNS resolved the host and the TCP check connected, but the HTTPS request did not succeed.",
             "https_failed_action": "Check the device's date and time, HTTPS proxy settings, and whether the service is working.",
@@ -77,6 +83,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: не удалось определить IP-адрес сайта",
             "dns_why": "DNS не вернул IP-адрес для этого имени хоста.",
             "dns_action": "Проверьте адрес сайта, попробуйте другую сеть или сравните настройки DNS.",
+            "dns_temporary_title": "DNS: временная ошибка при определении адреса",
+            "dns_temporary_why": "Системная служба DNS сообщила о временной ошибке при поиске IP-адреса.",
+            "dns_retry_action": "Повторите проверку. Если ошибка повторяется, проверьте подключение и настройки DNS.",
+            "dns_timeout_title": "DNS: истекло время ожидания",
+            "dns_timeout_why": "Система сообщила, что время ожидания при поиске IP-адреса истекло.",
+
             "https_failed_title": "TCP-порт 443 доступен, но запрос HTTPS завершился ошибкой",
             "https_failed_why": "DNS определил адрес, и проверка TCP подключилась к серверу, но запрос HTTPS не удался.",
             "https_failed_action": "Проверьте дату и время на устройстве, настройки HTTPS-прокси и состояние сервиса.",
@@ -110,6 +122,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: суроғаи IP-и сомона ёфт нашуд",
             "dns_why": "DNS барои ин номи сомона суроғаи IP барнагардонд.",
             "dns_action": "Номи сомонаро санҷед, шабакаи дигарро истифода баред ё танзимоти DNS-ро муқоиса кунед.",
+            "dns_temporary_title": "DNS: хатои муваққатӣ ҳангоми ёфтани суроға",
+            "dns_temporary_why": "Система ҳангоми ҷустуҷӯи суроғаи IP аз хатои муваққатӣ хабар дод.",
+            "dns_retry_action": "Санҷишро такрор кунед. Агар хато такрор шавад, пайвасти шабака ва танзимоти DNS-ро санҷед.",
+            "dns_timeout_title": "DNS: муҳлати интизорӣ ба охир расид",
+            "dns_timeout_why": "Система хабар дод, ки муҳлати интизорӣ ҳангоми ҷустуҷӯи суроғаи IP ба охир расид.",
+
             "https_failed_title": "TCP-порти 443 дастрас буд, аммо дархости HTTPS ноком шуд",
             "https_failed_why": "DNS суроғаи сомонаро ёфт ва санҷиши TCP пайваст шуд, вале дархости HTTPS муваффақ нашуд.",
             "https_failed_action": "Сана ва вақти дастгоҳ, танзимоти проксии HTTPS ва ҳолати хадамотро санҷед.",
@@ -143,10 +161,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     if not dns.get("ok"):
         status = "problem"
+        reason = dns_reason or "dns"
         findings.append({
-            "title": messages["dns_title"],
-            "why": messages["dns_why"],
-            "action": messages["dns_action"]
+            "title": messages[f"{reason}_title"],
+            "why": messages[f"{reason}_why"],
+            "action": messages["dns_retry_action" if dns_reason else "dns_action"]
         })
     elif not https.get("ok"):
         status = "limited"

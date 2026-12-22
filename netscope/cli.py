@@ -26,15 +26,27 @@ def get_local_ip() -> str:
 
 
 def dns_lookup(host: str, family: int = socket.AF_UNSPEC) -> dict[str, Any]:
+    return _dns_lookup_with_reason(host, family)[0]
+
+
+def _dns_lookup_with_reason(
+    host: str, family: int = socket.AF_UNSPEC,
+) -> tuple[dict[str, Any], str | None]:
+    """Resolve once and keep the optional diagnostic reason out of raw reports."""
     started = time.perf_counter()
     try:
         results = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM)
         addresses = sorted({item[4][0] for item in results})
         return {"host": host, "ok": bool(addresses), "addresses": addresses,
-                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
-    except (socket.gaierror, OSError) as exc:
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, None
+    except OSError as exc:
+        reason = None
+        if isinstance(exc, TimeoutError):
+            reason = "dns_timeout"
+        elif isinstance(exc, socket.gaierror) and exc.errno == socket.EAI_AGAIN:
+            reason = "dns_temporary"
         return {"host": host, "ok": False, "error": str(exc),
-                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, reason
 
 
 def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
