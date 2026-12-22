@@ -33,6 +33,11 @@ const uiWords = {
     healthy:"Your secure connection is reachable", error:"Could not complete diagnosis", failed:"Failed", tryLabel:"Try this: "},
 };
 const switchTo = {tg:"ru", ru:"en", en:"tg"};
+const localizedFinding = {
+  tg:{title:"Пайваст дастрас аст", why:"Ҷавоб гирифта шуд.", action:"Баъдтар санҷед."},
+  ru:{title:"Соединение доступно", why:"Получен ответ.", action:"Проверьте позже."},
+  en:{title:"Connection is reachable", why:"A response was received.", action:"Check again later."},
+};
 const pingWords = {
   en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
   ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
@@ -50,7 +55,7 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0;
+let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -131,12 +136,22 @@ try {
       const resultFixture = {
         host:"first.example.invalid", status:"healthy",
         checks:{dns:{ok:true}, ping:{ok:false, statistics:{packet_loss_percent:33.3}}},
-        findings:[{title:"Fixture finding",why:"Fixture explanation",action:"Fixture step"}],
+        findings:[localizedFinding[lang]],
       };
       await success.route.fulfill({json: {ok:true,result:resultFixture}});
       await expectBusy("false");
       assert.equal(await get("checks").locator(".check").count(), 4);
-      assert.equal(await get("findings").locator(".finding").count(), 1);
+      const finding = get("findings").locator(".finding");
+      assert.equal(await finding.count(), 1);
+      const expectFindingLanguages = async (uiLanguage) => {
+        assert.equal(await page.locator("html").getAttribute("lang"), uiLanguage);
+        assert.equal(await finding.locator(`h3:lang(${lang})`).textContent({timeout: 1000}), localizedFinding[lang].title);
+        assert.equal(await finding.locator(`p:lang(${lang})`).first().textContent({timeout: 1000}), localizedFinding[lang].why);
+        assert.equal(await finding.locator(`p:last-child span:lang(${lang})`).textContent({timeout: 1000}), localizedFinding[lang].action);
+        assert.equal(await finding.locator(`p:last-child b:lang(${uiLanguage})`).textContent({timeout: 1000}), uiWords[uiLanguage].tryLabel);
+        findingLanguageCases += 1;
+      };
+      await expectFindingLanguages(nextLanguage);
       assert.equal(await get("details").isVisible(), true);
       await get("details").locator("summary").click();
       assert.match(await get("raw").innerText(), /first\.example\.invalid/);
@@ -157,6 +172,7 @@ try {
       assert.equal(await get("findings").locator("p").first().textContent(), resultFixture.findings[0].why);
       assert.equal(await get("findings").locator("p").last().textContent(),
         uiWords[lang].tryLabel + resultFixture.findings[0].action);
+      await expectFindingLanguages(lang);
       assert.equal(await originalFinding.evaluate(el => el.isConnected), true, "preserve server prose nodes");
       await originalFinding.dispose();
       assert.deepEqual(JSON.parse(originalRaw), resultFixture);
@@ -257,8 +273,9 @@ try {
   assert.equal(badgeCases, 45);
   assert.equal(pendingLanguageCases, 18);
   assert.equal(completedLanguageCases, 18);
+  assert.equal(findingLanguageCases, 18);
   assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, no external requests.`);
 } finally {
   await browser.close();
 }

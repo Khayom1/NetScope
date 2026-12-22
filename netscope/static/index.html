@@ -104,13 +104,21 @@ function showCompleted(t){
  }
  if(live.textContent!==title.textContent)live.textContent=title.textContent;
 }
-function render(data){
+function sourceProse(tag,text,sourceLanguage){
+ const n=node(tag,"",text);n.lang=sourceLanguage;return n;
+}
+function render(data,sourceLanguage){
  const checks=$("checks");checks.replaceChildren();
  for(const [,label] of checkLabels){
   const c=node("div","check");c.append(node("small","",label),node("strong",""));checks.append(c);
  }
  const findings=$("findings");findings.replaceChildren();
- (data.findings||[]).forEach(f=>{const item=node("article","finding");item.append(node("h3","",f.title));item.append(node("p","",f.why));const action=node("p","");action.append(node("b",""));action.append(document.createTextNode(f.action));item.append(action);findings.append(item)});
+ (data.findings||[]).forEach(f=>{
+  const item=node("article","finding"),action=node("p","");
+  action.append(node("b",""),sourceProse("span",f.action,sourceLanguage));
+  item.append(sourceProse("h3",f.title,sourceLanguage),sourceProse("p",f.why,sourceLanguage),action);
+  findings.append(item);
+ });
  completed={kind:"result",data};
  showCompleted(words[lang]);
  $("raw").textContent=JSON.stringify(data,null,2);
@@ -120,13 +128,14 @@ async function diagnose(){
  const button=$("diagnose"),result=$("result"),details=$("details");
  if(button.disabled)return;
  const host=$("target").value.trim();if(!host){$("target").focus();return}
+ const requestLanguage=lang;
  button.disabled=true;completed=null;
  result.setAttribute("aria-busy","true");result.style.display="block";
  $("resultTag").className="tag";
  $("checks").replaceChildren();$("findings").replaceChildren();$("raw").textContent="";
  details.open=false;details.hidden=true;
  showChecking(words[lang]);
- try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result)}
+ try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang:requestLanguage})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result,requestLanguage)}
  catch(error){completed={kind:"error"};$("findings").replaceChildren(node("p","",error.message));showCompleted(words[lang])}
  finally{result.setAttribute("aria-busy","false");button.disabled=false;button.textContent=words[lang].button}
 }
