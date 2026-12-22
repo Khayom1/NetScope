@@ -26,11 +26,11 @@ const pingFixtures = [
 const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
 const uiWords = {
   tg: {checking:"Санҷиш…", running:"САНҶИШ", button:"Пайвастро санҷед ↗",
-    healthy:"Пайвасти бехатар дастрас аст", error:"Санҷиш анҷом наёфт"},
+    healthy:"Пайвасти бехатар дастрас аст", error:"Санҷиш анҷом наёфт", failed:"Ноком", tryLabel:"Чӣ кор кунед: "},
   ru: {checking:"Проверка…", running:"ПРОВЕРКА", button:"Проверить соединение ↗",
-    healthy:"Защищённое соединение доступно", error:"Не удалось завершить проверку"},
+    healthy:"Защищённое соединение доступно", error:"Не удалось завершить проверку", failed:"Ошибка", tryLabel:"Что сделать: "},
   en: {checking:"Checking…", running:"RUNNING", button:"Diagnose connection ↗",
-    healthy:"Your secure connection is reachable", error:"Could not complete diagnosis"},
+    healthy:"Your secure connection is reachable", error:"Could not complete diagnosis", failed:"Failed", tryLabel:"Try this: "},
 };
 const switchTo = {tg:"ru", ru:"en", en:"tg"};
 const pingWords = {
@@ -50,7 +50,7 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0;
+let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -128,10 +128,12 @@ try {
       await get("language").selectOption(nextLanguage);
       await expectPendingLanguage(nextLanguage);
       assert.equal(requests.length, firstCount + 1, "changing language does not submit during success");
-      await success.route.fulfill({json: {ok:true,result:{
-        host:"first.example.invalid", status:"healthy", checks:{dns:{ok:true}},
+      const resultFixture = {
+        host:"first.example.invalid", status:"healthy",
+        checks:{dns:{ok:true}, ping:{ok:false, statistics:{packet_loss_percent:33.3}}},
         findings:[{title:"Fixture finding",why:"Fixture explanation",action:"Fixture step"}],
-      }}});
+      };
+      await success.route.fulfill({json: {ok:true,result:resultFixture}});
       await expectBusy("false");
       assert.equal(await get("checks").locator(".check").count(), 4);
       assert.equal(await get("findings").locator(".finding").count(), 1);
@@ -141,7 +143,27 @@ try {
       assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].healthy);
       assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
       pendingLanguageCases += 1;
+      const originalFinding = await get("findings").locator(".finding").elementHandle();
+      assert.ok(originalFinding);
+      const originalRaw = await get("raw").textContent();
       await get("language").selectOption(lang);
+      await expectBusy("false");
+      assert.equal(await get("resultTitle").textContent(), uiWords[lang].healthy, "completed heading follows language");
+      assert.equal(await get("resultTag").textContent(), badgeWords[lang].healthy);
+      assert.equal(await get("resultTag").getAttribute("class"), "tag healthy");
+      assert.deepEqual(await get("checks").locator(".check strong").allTextContents(),
+        [pingWords[lang].passed, uiWords[lang].failed, uiWords[lang].failed, pingWords[lang].partialLoss]);
+      assert.equal(await get("findings").locator("h3").textContent(), resultFixture.findings[0].title);
+      assert.equal(await get("findings").locator("p").first().textContent(), resultFixture.findings[0].why);
+      assert.equal(await get("findings").locator("p").last().textContent(),
+        uiWords[lang].tryLabel + resultFixture.findings[0].action);
+      assert.equal(await originalFinding.evaluate(el => el.isConnected), true, "preserve server prose nodes");
+      await originalFinding.dispose();
+      assert.deepEqual(JSON.parse(originalRaw), resultFixture);
+      assert.equal(await get("raw").textContent(), originalRaw, "changing language leaves raw JSON unchanged");
+      assert.equal(await get("details").evaluate(el => el.open), true, "changing language keeps open details open");
+      assert.equal(requests.length, firstCount + 1, "changing language does not resubmit a completed result");
+      completedLanguageCases += 1;
 
       const before = requests.length;
       const second = page.waitForRequest(fixtureOrigin + "/api/run");
@@ -172,6 +194,15 @@ try {
       assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
       pendingLanguageCases += 1;
       await get("language").selectOption(lang);
+      await expectBusy("false");
+      assert.equal(await get("resultTitle").textContent(), uiWords[lang].error, "completed error heading follows language");
+      assert.equal(await get("resultTag").textContent(), uiWords[lang].failed);
+      assert.equal(await get("resultTag").getAttribute("class"), "tag problem");
+      assert.equal(await get("findings").innerText(), "Fixture error", "preserve the server error unchanged");
+      assert.equal(await get("raw").textContent(), "");
+      assert.equal(await get("details").isHidden(), true);
+      assert.equal(requests.length, before + 1, "changing language does not retry a failed request");
+      completedLanguageCases += 1;
       cases += 1;
       for (const [key, ping] of pingFixtures) {
         const beforePing = requests.length;
@@ -225,8 +256,9 @@ try {
   assert.equal(languageCases, 9);
   assert.equal(badgeCases, 45);
   assert.equal(pendingLanguageCases, 18);
+  assert.equal(completedLanguageCases, 18);
   assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight language changes, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, no external requests.`);
 } finally {
   await browser.close();
 }

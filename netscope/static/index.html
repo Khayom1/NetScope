@@ -50,6 +50,8 @@ tg:{language:"Забон",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Ин
 };
 let lang=localStorage.getItem("netscope-language")||"tg";
 if(!["tg","ru","en"].includes(lang))lang="tg";
+const checkLabels=[["dns","DNS"],["tcp_443","TCP 443"],["https","HTTPS"],["ping","PING"]];
+let completed=null;
 function showChecking(t){
  $("diagnose").textContent=t.checking;
  $("resultTitle").textContent=t.checking;
@@ -63,7 +65,10 @@ function applyLanguage(){
  document.querySelector(".hero>p").textContent=t.intro;
  $("target").setAttribute("aria-label",t.hostLabel);$("target").placeholder=t.placeholder;
  if($("result").getAttribute("aria-busy")==="true")showChecking(t);
- else $("diagnose").textContent=t.button;
+ else{
+  $("diagnose").textContent=t.button;
+  showCompleted(t);
+ }
  document.querySelectorAll(".card").forEach((card,i)=>{card.querySelector("h2").textContent=t.cards[i][0];card.querySelector("p").textContent=t.cards[i][1]});
  document.querySelector(".notice").textContent=t.privacy;
  document.querySelector("summary").textContent=t.technical;
@@ -78,34 +83,51 @@ function pingStatus(value,t){
  }
  return value.ok?t.passed:t.noReply;
 }
+function showCompleted(t){
+ if(!completed)return;
+ const title=$("resultTitle"),badge=$("resultTag"),live=$("diagnosisStatus");
+ if(completed.kind==="error"){
+  title.textContent=t.errorTitle;
+  badge.textContent=t.failed;
+  badge.className="tag problem";
+ }else{
+  const data=completed.data,status=data.status||"limited";
+  title.textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
+  badge.textContent=Object.prototype.hasOwnProperty.call(t.badge,status)?t.badge[status]:status.toUpperCase();
+  badge.className="tag "+status;
+  const values=$("checks").querySelectorAll(".check strong");
+  checkLabels.forEach(([key],i)=>{
+   const value=data.checks[key]||{},good=key==="tcp_443"?value.open:value.ok;
+   values[i].textContent=key==="ping"?pingStatus(value,t):good?t.passed:t.failed;
+  });
+  $("findings").querySelectorAll(".finding b").forEach(label=>{label.textContent=t.try});
+ }
+ if(live.textContent!==title.textContent)live.textContent=title.textContent;
+}
 function render(data){
- const t=words[lang],status=data.status||"limited";
- $("resultTitle").textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
- const badge=$("resultTag");
- badge.textContent=Object.prototype.hasOwnProperty.call(t.badge,status)?t.badge[status]:status.toUpperCase();
- badge.className="tag "+status;
  const checks=$("checks");checks.replaceChildren();
- for(const [key,label] of [["dns","DNS"],["tcp_443","TCP 443"],["https","HTTPS"],["ping","PING"]]){
-  const value=data.checks[key]||{},good=key==="tcp_443"?value.open:value.ok;
-  const c=node("div","check");c.append(node("small","",label));c.append(node("strong","",key==="ping"?pingStatus(value,t):good?t.passed:t.failed));checks.append(c);
+ for(const [,label] of checkLabels){
+  const c=node("div","check");c.append(node("small","",label),node("strong",""));checks.append(c);
  }
  const findings=$("findings");findings.replaceChildren();
- (data.findings||[]).forEach(f=>{const item=node("article","finding");item.append(node("h3","",f.title));item.append(node("p","",f.why));const action=node("p","");action.append(node("b","",t.try));action.append(document.createTextNode(f.action));item.append(action);findings.append(item)});
+ (data.findings||[]).forEach(f=>{const item=node("article","finding");item.append(node("h3","",f.title));item.append(node("p","",f.why));const action=node("p","");action.append(node("b",""));action.append(document.createTextNode(f.action));item.append(action);findings.append(item)});
+ completed={kind:"result",data};
+ showCompleted(words[lang]);
  $("raw").textContent=JSON.stringify(data,null,2);
  $("details").hidden=false;
 }
 async function diagnose(){
- const button=$("diagnose"),result=$("result"),details=$("details"),status=$("diagnosisStatus");
+ const button=$("diagnose"),result=$("result"),details=$("details");
  if(button.disabled)return;
  const host=$("target").value.trim();if(!host){$("target").focus();return}
- button.disabled=true;
+ button.disabled=true;completed=null;
  result.setAttribute("aria-busy","true");result.style.display="block";
  $("resultTag").className="tag";
  $("checks").replaceChildren();$("findings").replaceChildren();$("raw").textContent="";
  details.open=false;details.hidden=true;
  showChecking(words[lang]);
- try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result);status.textContent=$("resultTitle").textContent}
- catch(error){$("resultTitle").textContent=words[lang].errorTitle;$("resultTag").textContent=words[lang].failed;$("resultTag").className="tag problem";$("findings").replaceChildren(node("p","",error.message));status.textContent=$("resultTitle").textContent}
+ try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result)}
+ catch(error){completed={kind:"error"};$("findings").replaceChildren(node("p","",error.message));showCompleted(words[lang])}
  finally{result.setAttribute("aria-busy","false");button.disabled=false;button.textContent=words[lang].button}
 }
 $("language").addEventListener("change",e=>{lang=e.target.value;localStorage.setItem("netscope-language",lang);applyLanguage()});
