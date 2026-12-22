@@ -300,5 +300,19 @@ def main() -> None:
         _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
 
 
+def _run_cli() -> None:
+    try:
+        try:
+            main()
+        finally:
+            # Catch buffered writes before Python's interpreter shutdown.
+            sys.stdout.flush()
+    except BrokenPipeError:
+        # Prevent the interpreter from retrying the failed stdout flush on exit.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
+        raise SystemExit(1) from None
+
+
 if __name__ == "__main__":
-    main()
+    _run_cli()
