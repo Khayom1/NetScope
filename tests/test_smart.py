@@ -6,7 +6,7 @@ import subprocess
 import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 
 from netscope import cli
@@ -211,6 +211,44 @@ class SmartDiagnosisTests(unittest.TestCase):
                 finding = result["findings"][1]
                 self.assertIn(f"{title} {code}", finding["title"])
                 self.assertTrue(finding["action"].startswith(action))
+
+    def test_cli_distinguishes_typed_https_timeouts_after_tcp_connects(self):
+        expected = {
+            "en": ("HTTPS request timed out", "Try again", "HTTPS failed"),
+            "ru": ("истекло время ожидания", "Повторите", "завершился ошибкой"),
+            "tg": ("муҳлати интизории дархости HTTPS", "такрор кунед", "HTTPS ноком шуд"),
+        }
+        host = "fixture.test"
+        raw_detail = "fixture timeout detail"
+        cases = (
+            (TimeoutError(raw_detail), True),
+            (URLError(TimeoutError(raw_detail)), True),
+            (URLError(raw_detail), False),
+        )
+        for lang, (timeout_title, retry, generic_title) in expected.items():
+            for failure, is_timeout in cases:
+                with (
+                    self.subTest(lang=lang, failure=failure),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=failure) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "limited")
+                    self.assertEqual(result["checks"]["https"], {
+                        "checked": True, "ok": False, "error": raw_detail,
+                    })
+                    self.assertEqual(len(result["findings"]), 1)
+                    finding = result["findings"][0]
+                    self.assertIn(timeout_title if is_timeout else generic_title, finding["title"])
+                    self.assertNotIn(raw_detail, finding["why"])
+                    if is_timeout:
+                        self.assertIn(retry, finding["action"])
 
     def test_cli_explains_https_response_despite_failed_direct_tcp_check(self):
         host = "fixture.test"
