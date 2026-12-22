@@ -134,12 +134,17 @@ python -m netscope.cli ipv6
 python -m netscope.cli trace github.com
 ```
 
-Add `--json` for structured terminal output or `--output report.json` / `--output report.txt` to save a local report.
-With both flags, standard output contains only JSON; the saved-file confirmation goes to standard error.
+Add `--json` for structured terminal output or `--output PATH` to save a local report. See [Reports and evidence](#reports-and-evidence) for using both flags in scripts.
 
 ## Reports and evidence
 
-NetScope can produce machine-readable JSON and human-readable TXT output. Reports are generated on the device and saved only to the path you choose.
+```bash
+python -m netscope.cli dns localhost --json --output report.txt
+```
+
+- **Terminal:** `--json` puts one JSON document on stdout. With `--output`, the save confirmation goes to stderr. Without `--json`, the confirmation stays on stdout.
+- **File:** A `.json` filename saves JSON; a `.txt` filename saves a readable report, even when terminal output is JSON. Use different paths if you also redirect stdout to a file.
+- **Exit status:** If saving fails (for example, the destination is a directory or its parent does not exist), NetScope prints a save error to stderr and exits with code `1`. The diagnostic result already printed on stdout is still usable. A successful exit does not mean connectivity passed; examine the result fields.
 
 Review reports before sharing them. They may contain hostnames, IP addresses, timing information, and diagnostic error messages.
 
