@@ -312,6 +312,9 @@ def _run_cli() -> None:
         with open(os.devnull, "wb") as sink:
             os.dup2(sink.fileno(), sys.stdout.fileno())
         raise SystemExit(1) from None
+    except KeyboardInterrupt:
+        _print_terminal("NetScope interrupted.", sys.stderr)
+        raise SystemExit(130) from None
 
 
 if __name__ == "__main__":
