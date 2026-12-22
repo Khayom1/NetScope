@@ -179,6 +179,62 @@ class CLIReportOutputTests(unittest.TestCase):
                     self.assertEqual(json.loads(saved_json), self.data)
                     self.assertIn("Ҷавоб нест", saved_json)
 
+    def test_legacy_human_output_preserves_report_and_save_confirmation(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for encoding, errors, err_text, filename in (
+                ("ascii", "strict", r"\u04b6\u0430\u0432\u043e\u0431 \u043d\u0435\u0441\u0442",
+                 r"\u04b7\u0430\u0432\u043e\u0431.json"),
+                ("cp1252", "replace", r"\u04b6\u0430\u0432\u043e\u0431 \u043d\u0435\u0441\u0442",
+                 r"\u04b7\u0430\u0432\u043e\u0431.json"),
+                ("utf-8", "strict", "Ҷавоб нест", "ҷавоб.json"),
+            ):
+                with self.subTest(encoding=encoding, errors=errors):
+                    report = Path(folder) / "ҷавоб.json"
+                    raw_stdout = io.BytesIO()
+                    stderr = io.StringIO()
+                    with io.TextIOWrapper(raw_stdout, encoding=encoding, errors=errors) as stdout:
+                        args = ["netscope", "dns", "example.test", "--output", str(report)]
+                        with (
+                            patch.object(sys, "argv", args),
+                            patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                            redirect_stdout(stdout),
+                            redirect_stderr(stderr),
+                        ):
+                            cli.main()
+                        stdout.flush()
+                        terminal_text = raw_stdout.getvalue().decode(encoding)
+
+                    lookup.assert_called_once()
+                    self.assertIn("Network Diagnostics", terminal_text)
+                    self.assertIn(err_text, terminal_text)
+                    self.assertIn("Saved report: ", terminal_text)
+                    self.assertTrue(terminal_text.endswith(filename + "\n"))
+                    self.assertEqual(stderr.getvalue(), "")
+                    self.assertEqual(json.loads(report.read_text(encoding="utf-8")), self.data)
+
+    def test_legacy_stderr_handles_save_error_after_json(self):
+        stdout = io.StringIO()
+        raw_stderr = io.BytesIO()
+        with io.TextIOWrapper(raw_stderr, encoding="ascii", errors="strict") as stderr:
+            args = ["netscope", "dns", "example.test", "--json", "--output", "report.json"]
+            with (
+                patch.object(sys, "argv", args),
+                patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                patch.object(cli, "save_report", side_effect=OSError("Ҷавоб нест")),
+                redirect_stdout(stdout),
+                redirect_stderr(stderr),
+                self.assertRaises(SystemExit) as exit_context,
+            ):
+                cli.main()
+            stderr.flush()
+            self.assertEqual(raw_stderr.getvalue().decode("ascii"),
+                             r"Could not save report: \u04b6\u0430\u0432\u043e\u0431 "
+                             r"\u043d\u0435\u0441\u0442" + "\n")
+
+        lookup.assert_called_once()
+        self.assertEqual(exit_context.exception.code, 1)
+        self.assertEqual(json.loads(stdout.getvalue()), self.data)
+
     def test_human_output_keeps_save_confirmation_on_stdout(self):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "local report.json"

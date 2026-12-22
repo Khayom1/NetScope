@@ -11,7 +11,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 VERSION = "0.3.0"
 
@@ -199,6 +199,16 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> N
     path.write_text(content, encoding="utf-8")
 
 
+def _print_terminal(text: str, stream: TextIO) -> None:
+    encoding = getattr(stream, "encoding", None)
+    if encoding:
+        try:
+            text.encode(encoding, "strict")
+        except UnicodeEncodeError:
+            text = text.encode(encoding, "backslashreplace").decode(encoding)
+    print(text, file=stream)
+
+
 def print_result(data: dict[str, Any], as_json: bool = False) -> None:
     if as_json:
         content = json.dumps(data, indent=2, ensure_ascii=False)
@@ -211,15 +221,16 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
                 content = json.dumps(data, indent=2, ensure_ascii=True)
         print(content)
         return
-    print("\nNetScope — Network Diagnostics\n" + "=" * 34)
+    lines = ["\nNetScope — Network Diagnostics\n" + "=" * 34]
     for key, value in data.items():
-        print(f"\n{key.upper()}:")
+        lines.append(f"\n{key.upper()}:")
         if isinstance(value, dict):
             for subkey, subvalue in value.items():
-                print(f"  {subkey}: {subvalue}")
+                lines.append(f"  {subkey}: {subvalue}")
         else:
-            print(f"  {value}")
-    print()
+            lines.append(f"  {value}")
+    lines.append("")
+    _print_terminal("\n".join(lines), sys.stdout)
 
 
 def main() -> None:
@@ -282,9 +293,9 @@ def main() -> None:
         try:
             save_report(data, output, output.lower().endswith(".json"))
         except OSError as exc:
-            print(f"Could not save report: {exc}", file=sys.stderr)
+            _print_terminal(f"Could not save report: {exc}", sys.stderr)
             raise SystemExit(1) from None
-        print(f"Saved report: {output}", file=sys.stderr if as_json else sys.stdout)
+        _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
 
 
 if __name__ == "__main__":
