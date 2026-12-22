@@ -97,6 +97,45 @@ class SmartDiagnosisTests(unittest.TestCase):
                     if i:
                         self.assertIn(retry.lower(), finding["action"].lower())
 
+    def test_cli_reports_mixed_dns_and_https_results(self):
+        markers = {
+            "en": ("HTTPS responded", "could not be resolved"),
+            "ru": ("HTTPS ответил", "не удалось"),
+            "tg": ("HTTPS ҷавоб дод", "ёфт нашуд"),
+        }
+        host = "fixture.test"
+        dns = {"host": host, "ok": False, "error": "synthetic DNS failure"}
+        tcp = {"host": host, "port": 443, "open": False}
+        for lang, (mixed_title, dns_title) in markers.items():
+            for code in (200, 403):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=(dns, None)) as resolve,
+                    patch("netscope.smart.cli.check_port", return_value=tcp) as connect,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen") as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    if code == 200:
+                        fetch.return_value.__enter__.return_value.status = code
+                    else:
+                        fetch.side_effect = HTTPError("https://fixture.test/", code, "Fixture", {}, None)
+                    cli.main()
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "limited")
+                    self.assertEqual(report["checks"]["dns"], dns)
+                    self.assertEqual(report["checks"]["tcp_443"], tcp)
+                    self.assertTrue(report["checks"]["https"]["ok"])
+                    self.assertEqual(report["checks"]["https"]["status_code"], code)
+                    self.assertIn(mixed_title, report["findings"][0]["title"])
+                    self.assertIn(dns_title, report["findings"][1]["title"])
+                    self.assertEqual(len(report["findings"]), 2 if code == 200 else 3)
+                    if code == 403:
+                        self.assertIn("403", report["findings"][2]["title"])
+                    for check in (resolve, connect, fetch, ping):
+                        check.assert_called_once()
+
     def test_cli_dns_keeps_original_raw_result_for_temporary_failure(self):
         failure = socket.gaierror(socket.EAI_AGAIN, "synthetic resolver failure")
         with (
