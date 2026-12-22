@@ -173,7 +173,10 @@ def _report_path(value: str) -> str:
 
 
 def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> None:
-    path = Path(filename).expanduser()
+    try:
+        path = Path(filename).expanduser()
+    except RuntimeError as exc:
+        raise OSError("use a full path; the home directory in --output could not be resolved.") from exc
     if as_json or path.suffix.lower() == ".json":
         content = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     else:

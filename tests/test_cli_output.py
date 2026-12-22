@@ -114,6 +114,27 @@ class CLIReportOutputTests(unittest.TestCase):
                     self.assertNotIn("Saved report:", stderr)
                     self.assertEqual(set(root.iterdir()), before)
 
+    def test_unresolvable_home_keeps_json_and_suggests_a_full_path(self):
+        report = "~missing-home/net-report.json"
+        with (
+            patch.object(Path, "expanduser", side_effect=RuntimeError("home unavailable")),
+            patch.object(Path, "write_text") as write,
+        ):
+            stdout, stderr = self.run_report(report, "--json", expected_exit=1)
+
+        write.assert_not_called()
+        self.assertEqual(json.loads(stdout), self.data)
+        self.assertEqual(stderr, "Could not save report: use a full path; the home directory "
+                                 "in --output could not be resolved.\n")
+
+    def test_home_prefix_still_expands_to_the_local_report(self):
+        with tempfile.TemporaryDirectory() as folder:
+            with patch.dict("os.environ", {"HOME": folder, "USERPROFILE": folder}):
+                stdout, stderr = self.run_report("~/local report.json", "--json")
+            self.assertEqual(json.loads(stdout), self.data)
+            self.assertEqual(stderr, "Saved report: ~/local report.json\n")
+            self.assertEqual((Path(folder) / "local report.json").read_text(encoding="utf-8"), stdout)
+
     def test_permission_error_keeps_human_report_without_confirming_save(self):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "local report.json"
