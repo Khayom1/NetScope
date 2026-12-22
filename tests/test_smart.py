@@ -212,6 +212,48 @@ class SmartDiagnosisTests(unittest.TestCase):
                 self.assertIn(f"{title} {code}", finding["title"])
                 self.assertTrue(finding["action"].startswith(action))
 
+    def test_cli_explains_https_response_despite_failed_direct_tcp_check(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("HTTPS responded, but the direct TCP check failed", "network and HTTPS proxy settings"),
+            "ru": ("HTTPS ответил, но прямая проверка TCP не удалась", "настройки сети и HTTPS-прокси"),
+            "tg": ("HTTPS ҷавоб дод, аммо санҷиши мустақими TCP ноком шуд", "танзимоти шабака ва проксии HTTPS"),
+        }
+        dns = {"host": host, "ok": True, "addresses": ["192.0.2.1"]}
+        tcp = {"host": host, "port": 443, "open": False, "error": "fixture TCP failure"}
+        for lang, (title, action) in expected.items():
+            for code in (200, 503):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=(dns, None)) as resolve,
+                    patch("netscope.smart.cli.check_port", return_value=tcp) as connect,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen") as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    if code == 200:
+                        fetch.return_value.__enter__.return_value.status = code
+                    else:
+                        fetch.side_effect = HTTPError("https://fixture.test/", code, "Fixture", {}, None)
+                    cli.main()
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "healthy")
+                    self.assertEqual(report["checks"]["dns"], dns)
+                    self.assertEqual(report["checks"]["tcp_443"], tcp)
+                    self.assertTrue(report["checks"]["https"]["ok"])
+                    self.assertEqual(report["checks"]["https"]["status_code"], code)
+                    # The status remains HTTPS-based; the explanation shows the discrepancy.
+                    mixed = report["findings"][0]
+                    self.assertEqual(mixed["title"], title)
+                    self.assertIn("443", mixed["why"])
+                    self.assertIn(action, mixed["action"])
+                    self.assertEqual(len(report["findings"]), 1 if code == 200 else 2)
+                    if code == 503:
+                        self.assertIn("503", report["findings"][1]["title"])
+                    for probe in (resolve, connect, fetch, ping):
+                        probe.assert_called_once()
+
     def test_cli_distinguishes_tcp_success_from_tcp_failure_when_https_fails(self):
         expected = {
             ("en", True): ("TCP port 443 was reachable", "date and time"),

@@ -23,6 +23,7 @@
 
 A connection can fail at several different layers. DNS may resolve while TCP is blocked. TCP may connect while HTTPS fails. Ping may time out even though the website is healthy.
 If the local DNS check fails but HTTPS receives an HTTP response, smart diagnosis marks the result as limited and explains both observations. A response shows reachability for that request, even when the HTTP status is an error.
+When DNS resolves and HTTPS receives a response even though the separate direct TCP/443 check failed, the explanation reports both facts. The HTTPS reachability result and raw TCP result stay separate.
 
 NetScope checks these signals separately, organizes the evidence, and explains what the results suggest — with practical next steps instead of an unexplained green or red light.
 

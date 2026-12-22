@@ -59,6 +59,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "tcp_failed_title": "NetScope could not reach TCP port 443",
             "tcp_failed_why": "DNS resolved the host, but the TCP check could not connect and the HTTPS request did not succeed.",
             "tcp_failed_action": "Check if the service is online and whether your network, firewall, or VPN allows the connection.",
+            "tcp_https_title": "HTTPS responded, but the direct TCP check failed",
+            "tcp_https_why": "The direct check could not connect to TCP port 443, but the separate HTTPS request received an HTTP response. The checks can use different paths.",
+            "tcp_https_action": "Use the HTTP status to assess the request. If an app needs a direct connection, review its network and HTTPS proxy settings.",
             "healthy_title": "The secure connection is reachable",
             "healthy_why": "NetScope resolved the host and received a successful HTTPS response or HTTP status.",
             "healthy_action": "If an app still fails, check that app's own server, account, proxy, or configuration.",
@@ -103,6 +106,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "tcp_failed_title": "Соединиться с TCP-портом 443 не удалось",
             "tcp_failed_why": "DNS определил адрес, но проверка TCP не смогла подключиться, а запрос HTTPS не удался.",
             "tcp_failed_action": "Проверьте, работает ли сервис и разрешено ли подключение в настройках сети, брандмауэра или VPN.",
+            "tcp_https_title": "HTTPS ответил, но прямая проверка TCP не удалась",
+            "tcp_https_why": "Прямое подключение к TCP-порту 443 не удалось, но отдельный запрос HTTPS получил ответ HTTP. Проверки могут выполняться по разным путям.",
+            "tcp_https_action": "Оцените запрос по коду HTTP. Если приложению нужно прямое подключение, проверьте его настройки сети и HTTPS-прокси.",
             "healthy_title": "Защищённое соединение доступно",
             "healthy_why": "NetScope определил адрес сайта и получил ответ HTTPS или HTTP.",
             "healthy_action": "Если приложение всё ещё не работает, проверьте его сервер, учётную запись, прокси и настройки.",
@@ -147,6 +153,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "tcp_failed_title": "Пайвастшавӣ ба TCP-порти 443 муваффақ нашуд",
             "tcp_failed_why": "DNS суроғаи сомонаро ёфт, аммо санҷиши TCP пайваст нашуд ва дархости HTTPS ноком шуд.",
             "tcp_failed_action": "Санҷед, ки хадамот кор мекунад ва шабака, сипар ё VPN пайвастшавиро иҷозат медиҳад.",
+            "tcp_https_title": "HTTPS ҷавоб дод, аммо санҷиши мустақими TCP ноком шуд",
+            "tcp_https_why": "Санҷиши мустақим ба порти TCP 443 пайваст нашуд, вале дархости ҷудогонаи HTTPS ҷавоби HTTP гирифт. Санҷишҳо метавонанд бо роҳҳои гуногун гузаранд.",
+            "tcp_https_action": "Рамзи HTTP-ро бинед. Агар барнома ба пайвасти мустақим ниёз дошта бошад, танзимоти шабака ва проксии HTTPS-и онро санҷед.",
             "healthy_title": "Пайвасти бехатар дастрас аст",
             "healthy_why": "NetScope суроғаи сомонаро ёфт ва аз HTTPS ё HTTP ҷавоб гирифт.",
             "healthy_action": "Агар барнома ҳанӯз кор накунад, сервер, ҳисоб, прокси ва танзимоти худи барномаро санҷед.",
@@ -198,10 +207,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         })
     else:
         status = "healthy"
+        # A response does not imply that the separate direct TCP check worked.
+        reason = "tcp_https" if tcp.get("open") is False else "healthy"
         findings.append({
-            "title": messages["healthy_title"],
-            "why": messages["healthy_why"],
-            "action": messages["healthy_action"]
+            "title": messages[f"{reason}_title"],
+            "why": messages[f"{reason}_why"],
+            "action": messages[f"{reason}_action"]
         })
 
     # Distinguish a usable HTTPS connection from an unsuccessful HTTP request.
