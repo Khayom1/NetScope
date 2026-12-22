@@ -1,3 +1,4 @@
+import errno
 import io
 import json
 import subprocess
@@ -208,6 +209,56 @@ class SmartDiagnosisTests(unittest.TestCase):
                     self.assertEqual(len(result["findings"]), 2)
                     self.assertIn(reason, result["findings"][1]["why"])
                     self.assertNotEqual(result["findings"][1]["why"], raw_error)
+
+    def test_cli_reports_ping_launch_permission_denial(self):
+        with (
+            patch("sys.argv", ["netscope", "ping", "fixture.test", "--json"]),
+            patch("netscope.cli.platform.system", return_value="Linux"),
+            patch("netscope.cli.subprocess.run",
+                  side_effect=PermissionError(errno.EACCES, "fixture denied", "local-only-ping-path")) as run,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            cli.main()
+            run.assert_called_once()
+            self.assertEqual(json.loads(out.getvalue()), {
+                "host": "fixture.test", "ok": False, "error": "ping command permission denied",
+            })
+            self.assertNotIn("local-only-ping-path", out.getvalue())
+
+    def test_cli_diagnosis_localizes_ping_launch_permission_denial(self):
+        expected = {
+            "en": ("Permission to start", "device administrator"),
+            "ru": ("запретила запуск", "администратора"),
+            "tg": ("иҷозат надод", "мудири дастгоҳ"),
+        }
+        for lang, (why, action) in expected.items():
+            with (
+                self.subTest(lang=lang),
+                patch("sys.argv", [
+                    "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
+                ]),
+                patch("netscope.smart.cli.dns_lookup", return_value={"ok": True}),
+                patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                patch("netscope.cli.platform.system", return_value="Linux"),
+                patch("netscope.cli.subprocess.run",
+                      side_effect=PermissionError(errno.EACCES, "fixture denied", "local-only-ping-path")) as run,
+                patch("netscope.smart.urlopen") as request,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                request.return_value.__enter__.return_value.status = 200
+                cli.main()
+                run.assert_called_once_with(
+                    ["ping", "-c", "3", "-W", "3", "fixture.test"],
+                    capture_output=True, text=True, timeout=14,
+                )
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["status"], "healthy")
+                self.assertEqual(report["checks"]["ping"]["error"],
+                                 "ping command permission denied")
+                self.assertEqual(len(report["findings"]), 2)
+                self.assertIn(why, report["findings"][1]["why"])
+                self.assertIn(action, report["findings"][1]["action"])
+                self.assertNotIn("local-only-ping-path", out.getvalue())
 
     def _cli_with_ping_summary(self, lang, returncode, sample):
         host = "fixture.test"

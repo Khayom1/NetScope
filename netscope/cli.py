@@ -106,6 +106,8 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
                 "statistics": parse_ping_output(output), "output": output}
     except FileNotFoundError:
         return {"host": host, "ok": False, "error": "ping command not found"}
+    except PermissionError:
+        return {"host": host, "ok": False, "error": "ping command permission denied"}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "ping command timed out"}
 
