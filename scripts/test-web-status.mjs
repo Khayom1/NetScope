@@ -38,6 +38,11 @@ const localizedFinding = {
   ru:{title:"Соединение доступно", why:"Получен ответ.", action:"Проверьте позже."},
   en:{title:"Connection is reachable", why:"A response was received.", action:"Check again later."},
 };
+const emptyHostWords = {
+  tg:"Номи сомона ё суроғаи онро ворид кунед.",
+  ru:"Введите адрес сайта или имя узла.",
+  en:"Enter a website or host to start the diagnosis.",
+};
 const pingWords = {
   en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
   ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
@@ -55,7 +60,7 @@ const browser = await chromium.launch({
   args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
 });
 const errors = [], unexpected = [];
-let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0;
+let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
 try {
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
@@ -71,6 +76,7 @@ try {
     }
   });
   const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
   page.on("pageerror", error => errors.push(error.message));
   for (const width of [320, 360, 1280]) {
     await page.setViewportSize({width, height: 800});
@@ -219,6 +225,38 @@ try {
       assert.equal(await get("details").isHidden(), true);
       assert.equal(requests.length, before + 1, "changing language does not retry a failed request");
       completedLanguageCases += 1;
+
+      const preservedTitle = await get("resultTitle").textContent();
+      for (const [value, trigger] of [["", "click"], ["   ", "Enter"]]) {
+        await get("target").fill(value);
+        if (trigger === "click") await get("diagnose").click();
+        else await get("target").press(trigger);
+        assert.equal(await get("target").evaluate(el => el === document.activeElement), true);
+        assert.equal(await get("target").getAttribute("aria-invalid"), "true",
+          "empty host is marked invalid (" + trigger + ", " + contextLabel + ")");
+        assert.equal(await get("target").getAttribute("aria-describedby"), "targetError");
+        const message = get("targetError");
+        assert.equal(await message.isVisible(), true);
+        assert.equal(await message.getAttribute("role"), "alert");
+        assert.equal(await message.textContent(), emptyHostWords[lang]);
+        const {root} = await cdp.send("DOM.getDocument");
+        const {nodeId} = await cdp.send("DOM.querySelector", {nodeId:root.nodeId,selector:"#target"});
+        const {nodes} = await cdp.send("Accessibility.getPartialAXTree", {nodeId,fetchRelatives:false});
+        assert.equal(nodes[0].description?.value, emptyHostWords[lang]);
+        assert.equal(await get("resultTitle").textContent(), preservedTitle, "keep previous result visible");
+        assert.equal(requests.length, before + 1, "empty host never submits");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await get("language").selectOption(nextLanguage);
+        assert.equal(await message.textContent(), emptyHostWords[nextLanguage], "open error follows interface language");
+        assert.equal(requests.length, before + 1, "switching language does not submit");
+        await get("language").selectOption(lang);
+        await get("target").fill("  still-correcting.example.invalid  ");
+        assert.equal(await message.isVisible(), false, "correction clears the error");
+        assert.equal(await get("target").getAttribute("aria-invalid"), null);
+        assert.equal(await get("target").getAttribute("aria-describedby"), null);
+        assert.equal(requests.length, before + 1, "typing a correction does not submit");
+        emptyHostCases += 1;
+      }
       cases += 1;
       for (const [key, ping] of pingFixtures) {
         const beforePing = requests.length;
@@ -274,8 +312,9 @@ try {
   assert.equal(pendingLanguageCases, 18);
   assert.equal(completedLanguageCases, 18);
   assert.equal(findingLanguageCases, 18);
+  assert.equal(emptyHostCases, 18);
   assert.equal(requests.length, 144, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, no external requests.`);
 } finally {
   await browser.close();
 }
