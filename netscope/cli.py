@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Any, TextIO
 
-VERSION = "0.3.0"
+from . import __version__ as VERSION
 
 
 def get_local_ip() -> str:
@@ -236,6 +236,8 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="netscope", description="Privacy-first network diagnostics. No root required.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}",
+                        help="show the NetScope version and exit without diagnostics")
     sub = parser.add_subparsers(dest="command")
     summary = sub.add_parser("summary", help="show a quick network report")
     summary.add_argument("--host", default="example.com")

@@ -21,12 +21,15 @@ commands from that folder.
 
 ```text
 python --version
+python -m netscope.cli --version
 python -m netscope.cli --help
 ```
 
 If your launcher is `python3` (common on Linux and macOS), use that in place of
 `python` in every command. On Windows, you can use `py -3` if `python` is not
-available. Make sure the version command shows Python 3.10 or newer.
+available. The first command checks for Python 3.10 or newer. The second
+prints NetScope's own version, which matches the version in diagnostic reports.
+Help and version commands do not run diagnostics.
 
 ## 3. Open the local web interface (optional)
 
