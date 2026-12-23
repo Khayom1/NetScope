@@ -1,9 +1,12 @@
 """Offline version checks for the standard CLI entry point."""
 
 import io
+import subprocess
 import sys
+import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
 from unittest.mock import patch
 
 from netscope import __version__, cli
@@ -26,6 +29,23 @@ class CLIVersionTests(unittest.TestCase):
         report.assert_not_called()
         self.assertEqual(stdout.getvalue(), f"netscope {__version__}\n")
         self.assertEqual(stderr.getvalue(), "")
+
+    def test_command_local_version_needs_no_target_and_never_saves_a_report(self):
+        commands = ("summary", "dns", "port", "ping", "ipv6", "trace", "diagnose")
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "should-not-be-written.json"
+            for module in ("netscope", "netscope.cli"):
+                for command in commands:
+                    with self.subTest(module=module, command=command):
+                        result = subprocess.run(
+                            [sys.executable, "-m", module, command, "--json",
+                             "--output", str(output), "--version"],
+                            check=False, capture_output=True, text=True, timeout=15,
+                        )
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(result.stdout, f"netscope {__version__}\n")
+                        self.assertEqual(result.stderr, "")
+                        self.assertFalse(output.exists())
 
     def test_report_uses_the_package_version(self):
         with (

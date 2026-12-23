@@ -234,12 +234,16 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
     _print_terminal("\n".join(lines), sys.stdout)
 
 
+def _add_version_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--version", action="version", version=f"netscope {VERSION}",
+                        help="show the NetScope version and exit without diagnostics")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="netscope", description="Privacy-first network diagnostics. No root required.",
         epilog="Run python -m netscope COMMAND --help for report options.")
-    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}",
-                        help="show the NetScope version and exit without diagnostics")
+    _add_version_option(parser)
     sub = parser.add_subparsers(dest="command")
     summary = sub.add_parser("summary", help="show a quick network report")
     summary.add_argument("--host", default="example.com")
@@ -266,6 +270,7 @@ def main() -> None:
     diagnose.add_argument("--lang", choices=("tg", "ru", "en"), default="tg",
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
+        _add_version_option(command)
         report = command.add_argument_group("report options")
         report.add_argument("--json", action="store_true",
                             help="write JSON to stdout; if saving, confirm on stderr")

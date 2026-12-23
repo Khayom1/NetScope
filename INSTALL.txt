@@ -29,7 +29,9 @@ If your launcher is `python3` (common on Linux and macOS), use that in place of
 `python` in every command. On Windows, you can use `py -3` if `python` is not
 available. The first command checks for Python 3.10 or newer. The second
 prints NetScope's own version, which matches the version in diagnostic reports.
-Help and version commands do not run diagnostics.
+Help and version commands do not run diagnostics. You can also check the
+version after a subcommand, for example: python -m netscope.cli dns --version.
+No hostname is needed for that check.
 
 ## 3. Open the local web interface (optional)
 
