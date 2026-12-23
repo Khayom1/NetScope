@@ -4,6 +4,8 @@ import errno
 import io
 import json
 import os
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -249,20 +251,61 @@ class CLIReportOutputTests(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "")
         self.assertIn("--save-format requires --output PATH", stderr.getvalue())
 
+    @unittest.skipUnless(os.name == "posix", "checks POSIX creation modes")
+    def test_posix_reports_start_private_without_changing_existing_permissions(self):
+        runner = """
+import os
+import runpy
+import sys
+from unittest.mock import patch
+from netscope import cli
+
+os.umask(int(sys.argv.pop(1), 8))
+with patch.object(cli, "dns_lookup", return_value={"host": "fixture.test", "ok": True}):
+    runpy.run_module("netscope", run_name="__main__", alter_sys=True)
+"""
+        expected_result = {"host": "fixture.test", "ok": True}
+        with tempfile.TemporaryDirectory() as folder:
+            for save_format, umask, existing_mode, expected_mode in (
+                ("json", "000", None, 0o600),
+                ("text", "000", None, 0o600),
+                ("markdown", "000", None, 0o600),
+                ("json", "277", None, 0o400),
+                ("json", "000", 0o640, 0o640),
+            ):
+                with self.subTest(format=save_format, umask=umask, existing_mode=existing_mode):
+                    report = Path(folder) / f"result-{save_format}-{umask}-{existing_mode}"
+                    if existing_mode is not None:
+                        report.write_text("Old report contents", encoding="utf-8")
+                        report.chmod(existing_mode)
+                    result = subprocess.run(
+                        [sys.executable, "-c", runner, umask, "dns", "fixture.test", "--json",
+                         "--output", str(report), "--save-format", save_format],
+                        capture_output=True, encoding="utf-8", timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(json.loads(result.stdout), expected_result)
+                    self.assertEqual(result.stderr, f"Saved report: {report}\n")
+                    self.assertEqual(stat.S_IMODE(report.stat().st_mode), expected_mode)
+                    saved = report.read_text(encoding="utf-8")
+                    self.assertIn("fixture.test", saved)
+                    self.assertNotIn("Old report contents", saved)
+
     def test_saved_reports_use_lf_when_the_platform_default_is_crlf(self):
-        open_path = Path.open
+        open_file = open
 
         def with_crlf_default(report, *args, **kwargs):
             if kwargs.get("mode") == "w" and kwargs.get("newline") is None:
                 kwargs["newline"] = "\r\n"
-            return open_path(report, *args, **kwargs)
+            return open_file(report, *args, **kwargs)
 
         with tempfile.TemporaryDirectory() as folder:
             for extension in ("json", "txt"):
                 with self.subTest(extension=extension):
                     report = Path(folder) / f"local report.{extension}"
-                    with patch.object(Path, "open", new=with_crlf_default):
+                    with patch.object(cli, "open", side_effect=with_crlf_default, create=True) as opens:
                         stdout, _ = self.run_report(report, "--json")
+                    opens.assert_called_once()
                     prefix = "NetScope Report\n" + "=" * 40 + "\n" if extension == "txt" else ""
                     expected = (prefix + stdout).encode("utf-8")
                     self.assertEqual(report.read_bytes(), expected)
@@ -400,11 +443,11 @@ class CLIReportOutputTests(unittest.TestCase):
         report = "~missing-home/net-report.json"
         with (
             patch.object(Path, "expanduser", side_effect=RuntimeError("home unavailable")),
-            patch.object(Path, "write_text") as write,
+            patch.object(cli, "open", create=True) as opens,
         ):
             stdout, stderr = self.run_report(report, "--json", expected_exit=1)
 
-        write.assert_not_called()
+        opens.assert_not_called()
         self.assertEqual(json.loads(stdout), self.data)
         self.assertEqual(stderr, "Could not save report: use a full path; the home directory "
                                  "in --output could not be resolved.\n")
@@ -421,7 +464,7 @@ class CLIReportOutputTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             report = Path(folder) / "local report.json"
             denied = PermissionError(errno.EACCES, "Permission denied", str(report))
-            with patch.object(Path, "write_text", side_effect=denied):
+            with patch.object(cli.os, "open", side_effect=denied):
                 stdout, stderr = self.run_report(report, expected_exit=1)
 
             self.assertIn("NetScope — Network Diagnostics", stdout)

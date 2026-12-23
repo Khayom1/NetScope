@@ -212,8 +212,14 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         )
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + payload + "\n"
+    # Use owner-only access for new POSIX files (subject to umask). This creation
+    # mode does not change the permissions of existing destinations.
+    def private_opener(filename: str, flags: int) -> int:
+        return os.open(filename, flags, 0o600)
+
     # Keep the same report bytes when exchanging files between operating systems.
-    path.write_text(content, encoding="utf-8", newline="\n")
+    with open(path, mode="w", encoding="utf-8", newline="\n", opener=private_opener) as report:
+        report.write(content)
 
 
 def _print_terminal(text: str, stream: TextIO) -> None:
