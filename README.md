@@ -121,6 +121,18 @@ The web server binds to loopback only. It is not a public website and is not exp
 
 <sub>Actual interface screenshot. The animated SVG above is a product capability illustration, not a live network dashboard.</sub>
 
+### When the browser cannot complete a diagnosis
+
+If the panel says it cannot reach the **local NetScope service**, check that
+NetScope is still running and that the browser is open on the same device.
+If the panel cannot read the service response, reload it and try again. These
+messages do not tell you whether the site you entered is down.
+
+If the panel itself says **Too many requests**, wait a minute before trying
+again. This is a local limit. An **HTTP 429 in the diagnosis findings**,
+instead, means an HTTPS response was received and the destination reported
+its own request limit.
+
 ## Command reference
 
 ### Smart diagnosis
