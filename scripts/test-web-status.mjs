@@ -29,6 +29,11 @@ const pageTitles = {
   ru:"NetScope — Диагностика подключения к интернету",
   en:"NetScope — Understand your connection",
 };
+const appearanceWords = {
+  tg:["Намуд","Торик","Равшан","Мисли дастгоҳ"],
+  ru:["Оформление","Тёмное","Светлое","Как в системе"],
+  en:["Appearance","Dark","Light","System"],
+};
 const addressLabels = {tg:"Сомона ё суроға барои санҷиш", ru:"Сайт или адрес для проверки",
   en:"Website or host to diagnose"};
 const uiWords = {
@@ -107,6 +112,16 @@ try {
   mobilePage.on("pageerror", error => errors.push(error.message));
   await mobilePage.goto(fixtureOrigin + "/");
   assert.equal(await mobilePage.title(), pageTitles.tg, "first visit uses the Tajik title");
+  const mobileTheme = mobilePage.locator("#theme");
+  const expectTheme = async (page, preference, appearance) => {
+    await page.waitForFunction(value => document.documentElement.dataset.theme === value, appearance);
+    assert.equal(await page.locator("#theme").inputValue(), preference);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).colorScheme), appearance);
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute("content"),
+      appearance === "light" ? "#f7fbfe" : "#09111f");
+  };
+  assert.equal(await mobileTheme.count(), 1, "appearance is a native user control");
+  await expectTheme(mobilePage,"dark","dark");
   const mobileHost = mobilePage.locator("#target");
   assert.deepEqual(await mobileHost.evaluate(field => ({
     type:field.type, inputMode:field.inputMode, enterKeyHint:field.enterKeyHint,
@@ -123,6 +138,10 @@ try {
   ];
   for (const [i,{lang,host}] of mobileCases.entries()) {
     await mobilePage.locator("#language").selectOption(lang);
+    const [name,...options] = appearanceWords[lang];
+    assert.equal(await mobilePage.getByRole("combobox",{name,exact:true}).count(), 1);
+    assert.deepEqual(await mobileTheme.locator("option").allTextContents(), options);
+    assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth),360);
     await mobileHost.tap();
     await mobileHost.fill(" " + host + " ");
     assert.equal(mobileRequests.length, i, "editing an address never submits");
@@ -145,6 +164,37 @@ try {
     assert.equal(mobileRequests.length, i + 1, "opening technical details never resubmits");
   }
   assert.equal(mobileRequests.length, mobileCases.length, "no extra mobile requests");
+  const previousRaw = await mobilePage.locator("#raw").textContent();
+  await mobileTheme.selectOption("light");
+  await expectTheme(mobilePage,"light","light");
+  assert.equal(await mobilePage.locator("#raw").textContent(), previousRaw, "a theme change leaves results intact");
+  const contrast = await mobilePage.evaluate(() => {
+    const luminance = css => {
+      const [r,g,b] = css.match(/\d+/g).slice(0,3).map(Number).map(value => {
+        const v = value/255;
+        return v <= 0.04045 ? v/12.92 : ((v+0.055)/1.055)**2.4;
+      });
+      return 0.2126*r + 0.7152*g + 0.0722*b;
+    };
+    return ["#target","#theme","#resultTag",".notice"].map(selector => {
+      const style = getComputedStyle(document.querySelector(selector));
+      const fg = luminance(style.color), bg = luminance(style.backgroundColor);
+      return [selector,(Math.max(fg,bg)+0.05)/(Math.min(fg,bg)+0.05)];
+    });
+  });
+  for (const [selector,ratio] of contrast) assert.ok(ratio >= 4.5, `light-mode text contrast ${selector}: ${ratio}`);
+  await mobilePage.reload();
+  await expectTheme(mobilePage,"light","light");
+  await mobilePage.emulateMedia({colorScheme:"dark"});
+  await mobileTheme.selectOption("system");
+  await expectTheme(mobilePage,"system","dark");
+  await mobilePage.emulateMedia({colorScheme:"light"});
+  await expectTheme(mobilePage,"system","light");
+  await mobilePage.reload();
+  await expectTheme(mobilePage,"system","light");
+  await mobileTheme.selectOption("dark");
+  await expectTheme(mobilePage,"dark","dark");
+  assert.equal(mobileRequests.length,mobileCases.length,"appearance settings do not request data");
   await mobile.close();
 
   const context = await browser.newContext({serviceWorkers: "block"});
@@ -218,7 +268,7 @@ try {
       addressLabelCases += 1;
       const header = await page.evaluate(() => {
         const top = document.querySelector(".top");
-        const controls = [".brand", "#languageLabel", "#language", "#privacyPill"];
+        const controls = [".brand", "#languageLabel", "#language", "#themeLabel", "#theme", "#privacyPill"];
         const bounds = element => {
           const {left, right, top, bottom} = element.getBoundingClientRect();
           return {left, right, top, bottom};
@@ -563,7 +613,7 @@ try {
     assert.equal(idle.forced, true);
     assert.ok(idle.border >= 1 && idle.borderColor !== idle.background,
       `the main action should have a visible control boundary in forced-colors ${colorScheme}`);
-    for (let i=0;i<3;i++) await page.keyboard.press("Tab");
+    for (let i=0;i<4;i++) await page.keyboard.press("Tab");
     const focused = await getAppearance();
     assert.equal(focused.focus, true, "Tab follows the existing focus order");
     assert.ok(focused.outline >= 2 && focused.offset >= 2 && focused.outlineStyle === "solid",
@@ -620,6 +670,9 @@ try {
     assert.equal(await storagePage.locator("html").getAttribute("lang"), initial, mode + " initial language");
     assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords[initial].button);
     assert.equal(await storagePage.title(), pageTitles[initial], "initial title follows saved or default language");
+    await expectTheme(storagePage,"dark","dark");
+    await storagePage.locator("#theme").selectOption("light");
+    await expectTheme(storagePage,"light","light");
     await storagePage.locator("#language").selectOption("en");
     assert.equal(await storagePage.locator("html").getAttribute("lang"), "en", mode + " language switch");
     assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords.en.button);
@@ -633,6 +686,7 @@ try {
       mode === "normal" ? "en" : initial, mode + " reload language");
     assert.equal(await storagePage.title(), pageTitles[mode === "normal" ? "en" : initial],
       "reloaded title follows saved or default language");
+    await expectTheme(storagePage,mode === "normal" ? "light" : "dark",mode === "normal" ? "light" : "dark");
     assert.equal(storageRequests.length, 1, "reload never starts a diagnosis");
     await storagePage.close();
     storageCases += 1;
