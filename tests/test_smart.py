@@ -223,6 +223,11 @@ class SmartDiagnosisTests(unittest.TestCase):
             ("tg", 404): ("ҷавоби HTTP", "Суроға"),
             ("tg", 503): ("ҷавоби HTTP", "Баъдтар такрор кунед"),
         }
+        missing_page_messages = {
+            "en": ("could not find the page at this address", "known working page"),
+            "ru": ("страница по этому адресу не найдена", "которая точно работает"),
+            "tg": ("саҳифа дар ин суроға ёфт нашуд", "ки кор мекунад"),
+        }
         for (lang, code), (title, action) in expected.items():
             with (
                 self.subTest(lang=lang, code=code),
@@ -232,10 +237,12 @@ class SmartDiagnosisTests(unittest.TestCase):
                 patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
                 patch("netscope.smart.urlopen", side_effect=HTTPError(
                     "https://fixture.test/", code, "Fixture error", {}, None
-                )),
+                )) as fetch,
                 redirect_stdout(io.StringIO()) as out,
             ):
                 cli.main()
+                fetch.assert_called_once()
+                self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
                 result = json.loads(out.getvalue())
                 self.assertEqual(result["status"], "healthy")
                 self.assertTrue(result["checks"]["https"]["ok"])
@@ -244,6 +251,10 @@ class SmartDiagnosisTests(unittest.TestCase):
                 finding = result["findings"][1]
                 self.assertIn(f"{title} {code}", finding["title"])
                 self.assertTrue(finding["action"].startswith(action))
+                if code == 404:
+                    why, next_step = missing_page_messages[lang]
+                    self.assertIn(why, finding["why"])
+                    self.assertIn(next_step, finding["action"])
 
     def test_cli_explains_head_method_not_allowed_without_retrying_request(self):
         host = "fixture.test"
