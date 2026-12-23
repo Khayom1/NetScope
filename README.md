@@ -60,6 +60,21 @@ NetScope checks these signals separately, organizes the evidence, and explains w
 
 A failed ping is **not** treated as proof that the internet is down. Firewalls, carriers and destination servers can block ICMP while DNS, TCP and HTTPS continue to work. A ping summary with 100% packet loss is reported as no replies, separately from an unavailable ping command.
 
+### Read the status and findings together
+
+The headline summarizes that device's DNS and HTTPS checks for the entered
+host. It does not say that the whole site or internet connection is working.
+
+| Report status | Meaning |
+|---|---|
+| **Healthy** (`healthy`) | Both DNS and the HTTPS reachability check passed. A server may still return an HTTP error such as 404 or 503. Read the HTTP finding before concluding that a page works. |
+| **Limited** (`limited`) | Only one of DNS and HTTPS passed. The findings show which check did not pass; an HTTPS response does not cancel a local DNS failure. |
+| **Problem** (`problem`) | Neither DNS nor HTTPS passed. The separate TCP or ping checks can still report a reply without proving that HTTPS works. |
+
+In the web interface, expand **Technical details** to see each check. In a
+JSON report, look at `findings` and `checks.https.status_code` (if present),
+not just `status`. Missing ping results do not determine the headline.
+
 ## Quick start
 
 ### Requirements
