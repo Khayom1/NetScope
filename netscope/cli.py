@@ -191,7 +191,7 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> N
         path = Path(filename).expanduser()
     except RuntimeError as exc:
         raise OSError("use a full path; the home directory in --output could not be resolved.") from exc
-    if as_json or path.suffix.lower() == ".json":
+    if as_json or path.name.lower().endswith(".json"):
         content = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + json.dumps(
@@ -297,7 +297,7 @@ def main() -> None:
     output = getattr(args, "output", None)
     if output:
         try:
-            save_report(data, output, output.lower().endswith(".json"))
+            save_report(data, output)
         except OSError as exc:
             _print_terminal(f"Could not save report: {exc}", sys.stderr)
             raise SystemExit(1) from None

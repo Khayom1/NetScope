@@ -178,6 +178,26 @@ class CLIReportOutputTests(unittest.TestCase):
                     else:
                         self.assertEqual(saved, "NetScope Report\n" + "=" * 40 + "\n" + stdout)
 
+    def test_report_filename_selects_same_format_in_writer_and_cli(self):
+        cases = {".json": True, "summary.JSON": True, "summary.log": False,
+                 "summary": False, "summary.json.txt": False}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            direct = root / "direct"
+            invoked = root / "cli"
+            direct.mkdir()
+            invoked.mkdir()
+            for name, is_json in cases.items():
+                with self.subTest(name=name):
+                    cli.save_report(self.data, str(direct / name))
+                    stdout, stderr = self.run_report(invoked / name, "--json")
+                    self.assertEqual(json.loads(stdout), self.data)
+                    self.assertEqual(stderr, f"Saved report: {invoked / name}\n")
+                    prefix = "" if is_json else "NetScope Report\n" + "=" * 40 + "\n"
+                    expected = (prefix + stdout).encode("utf-8")
+                    self.assertEqual((invoked / name).read_bytes(), expected)
+                    self.assertEqual((direct / name).read_bytes(), expected)
+
     def test_saved_reports_use_lf_when_the_platform_default_is_crlf(self):
         open_path = Path.open
 
