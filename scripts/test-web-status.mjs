@@ -302,10 +302,12 @@ try {
       await expectDocumentTitle(nextLanguage);
       await expectTarget("first.example.invalid", nextLanguage, "pending after editing input");
       assert.equal(requests.length, firstCount + 1, "editing or changing language does not submit during success");
+      // A local diagnostic can quote an unbroken hostname or OS token.
+      const sourceFinding = {...localizedFinding[lang], why:localizedFinding[lang].why + " " + longTarget};
       const resultFixture = {
         host:"first.example.invalid", status:"healthy",
         checks:{dns:{ok:true}, ping:{ok:false, statistics:{packet_loss_percent:33.3}}},
-        findings:[localizedFinding[lang]],
+        findings:[sourceFinding],
       };
       await success.route.fulfill({json: {ok:true,result:resultFixture}});
       await expectBusy("false");
@@ -313,10 +315,18 @@ try {
       assert.equal(await get("checks").locator(".check").count(), 4);
       const finding = get("findings").locator(".finding");
       assert.equal(await finding.count(), 1);
+      const findingText = finding.locator("p").first();
+      assert.equal(await findingText.textContent(), sourceFinding.why, "keep the long finding intact");
+      const layout = await findingText.evaluate(el => ({
+        client:el.clientWidth, scroll:el.scrollWidth,
+        viewport:document.documentElement.clientWidth, page:document.documentElement.scrollWidth,
+      }));
+      assert.equal(layout.page, layout.viewport, `long finding must not widen the page: ${contextLabel}`);
+      assert.equal(layout.scroll, layout.client, "the complete finding wraps inside its own paragraph");
       const expectFindingLanguages = async (uiLanguage) => {
         assert.equal(await page.locator("html").getAttribute("lang"), uiLanguage);
         assert.equal(await finding.locator(`h3:lang(${lang})`).textContent({timeout: 1000}), localizedFinding[lang].title);
-        assert.equal(await finding.locator(`p:lang(${lang})`).first().textContent({timeout: 1000}), localizedFinding[lang].why);
+        assert.equal(await finding.locator(`p:lang(${lang})`).first().textContent({timeout: 1000}), sourceFinding.why);
         assert.equal(await finding.locator(`p:last-child span:lang(${lang})`).textContent({timeout: 1000}), localizedFinding[lang].action);
         assert.equal(await finding.locator(`p:last-child b:lang(${uiLanguage})`).textContent({timeout: 1000}), uiWords[uiLanguage].tryLabel);
         findingLanguageCases += 1;
