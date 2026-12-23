@@ -145,6 +145,18 @@ try {
   assert.equal(await mobileTheme.count(), 1, "appearance is a native user control");
   await expectTheme(mobilePage,"dark","dark");
   const mobileHost = mobilePage.locator("#target");
+  assert.equal(await mobileHost.inputValue(),"","first-time users must choose an address themselves");
+  assert.match(await mobileHost.getAttribute("placeholder"),/example\.com/,"example remains only a hint");
+  assert.equal(mobileRequests.length,0,"first visit does not diagnose");
+  for(const activation of ["tap","Enter"]){
+    if(activation==="tap")await mobilePage.locator("#diagnose").tap();
+    else await mobileHost.press(activation);
+    assert.equal(mobileRequests.length,0,"blank first-use activation never makes a request");
+    assert.equal(await mobileHost.evaluate(el=>el===document.activeElement),true);
+    assert.equal(await mobileHost.getAttribute("aria-invalid"),"true");
+    assert.equal(await mobilePage.locator("#targetError").textContent(),emptyHostWords.tg);
+    assert.equal(await mobilePage.locator("#result").isHidden(),true);
+  }
   assert.deepEqual(await mobileHost.evaluate(field => ({
     type:field.type, inputMode:field.inputMode, enterKeyHint:field.enterKeyHint,
     autoCapitalize:field.autocapitalize, spellcheck:field.spellcheck,
@@ -689,6 +701,8 @@ try {
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({forcedColors:"active", colorScheme});
     await page.goto(fixtureOrigin + "/");
+    await page.locator("#target").fill("focus-colors.example.invalid");
+    await page.locator(".brand").click();
     const button = page.locator("#diagnose");
     const getAppearance = () => button.evaluate(el => {
       const css = getComputedStyle(el);
@@ -821,6 +835,7 @@ try {
     await page.goto(fixtureOrigin + "/");
     await page.locator("#theme").selectOption(scheme);
     await page.reload();
+    await page.locator("#target").fill("keyboard-focus.example.invalid");
     await page.locator(".brand").click();
     const verifyFocus=async selector=>{
       const state=await page.locator(selector).evaluate(el=>{

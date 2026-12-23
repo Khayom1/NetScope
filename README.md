@@ -104,6 +104,8 @@ python -m netscope.cli diagnose example.com
 From the checkout, `python -m netscope` accepts the same commands and options as
 `python -m netscope.cli`. Try `python -m netscope --help` or
 `python -m netscope --version` to check the setup without sending any requests.
+Include one of those flags for an offline setup check: running the CLI with no
+arguments starts the default summary diagnostic rather than displaying help.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
@@ -154,6 +156,11 @@ When a diagnosis finishes, open **Technical details (JSON)** and choose
 **Download JSON**. This saves the displayed result without another network
 check. The suggested filename is `netscope-report.json`; it omits the entered
 address, but the JSON contents can still reveal it.
+
+The displayed result is held in the current page, not a saved report
+history. Reloading the page removes the displayed diagnosis, even when
+your language and appearance preferences are remembered. Download a report
+before reloading if you need to refer to those findings later.
 
 Your browser controls where this file is saved. The private file creation
 mode used by the command-line tool does not apply to browser downloads.

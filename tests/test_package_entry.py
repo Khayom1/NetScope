@@ -41,6 +41,17 @@ class PackageEntryTests(unittest.TestCase):
                     usage = result.stdout if status == 0 else result.stderr
                     self.assertTrue(usage.startswith(f"usage: {command} "), usage)
 
+    def test_bare_package_launcher_is_not_an_offline_help_shortcut(self):
+        stdout = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["netscope"]),
+            patch("netscope.cli.build_report", return_value={"note": "Ordinary mocked summary"}) as summary,
+            redirect_stdout(stdout),
+        ):
+            runpy.run_module("netscope", run_name="__main__", alter_sys=True)
+        summary.assert_called_once()
+        self.assertIn("Ordinary mocked summary", stdout.getvalue())
+
     def test_short_launcher_dispatches_command_and_serializes_mocked_result(self):
         data = {"host": "example.test", "addresses": [], "ok": False}
         stdout = io.StringIO()
