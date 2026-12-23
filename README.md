@@ -136,6 +136,17 @@ Your browser controls where this file is saved. The private file creation
 mode used by the command-line tool does not apply to browser downloads.
 Review the downloaded file and its access permissions before sharing it.
 
+### Print a report or save it as a PDF
+
+Use the browser's Print or Save as PDF action after the diagnosis finishes.
+The print layout removes controls and keeps the result readable on a white
+background, even when the screen uses a dark theme.
+
+Close **Technical details (JSON)** for a shorter printout, or leave it open
+to include the raw JSON. Closing it is not redaction: the report heading,
+entered address and findings still print. Review the preview for private
+information and check where the browser will save or send the document.
+
 ### Clear a result on a shared screen
 
 After a diagnosis finishes, **Clear result** removes its findings and raw
