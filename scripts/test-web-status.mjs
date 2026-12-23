@@ -53,11 +53,11 @@ const emptyHostWords = {
   en:"Enter a website or host to start the diagnosis.",
 };
 const serviceErrors = {
-  tg: {localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",
+  tg: {rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.", localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",
     invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед."},
-  ru: {localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",
+  ru: {rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.", localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",
     invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку."},
-  en: {localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",
+  en: {rateLimited:"Too many requests. Wait one minute.", localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",
     invalidReply:"Could not read the local NetScope service response. Reload the page and try again."},
 };
 const pingWords = {
@@ -431,6 +431,7 @@ try {
         ["invalidReply", route => route.fulfill({status:502, contentType:"text/html", body:"<h1>Bad gateway</h1>"})],
         ["invalidReply", route => route.fulfill({status:500, json:{ok:false}})],
         ["invalidReply", route => route.fulfill({json:{ok:true,result:{status:"healthy"}}})],
+        ["rateLimited", route => route.fulfill({status:429,json:{ok:false,error:"Too many requests. Wait one minute."}})],
       ]) {
         const beforeService = requests.length;
         const next = page.waitForRequest(fixtureOrigin + "/api/run");
@@ -565,13 +566,13 @@ try {
   assert.equal(emptyHostCases, 18);
   assert.equal(pendingFocusCases, 9);
   assert.equal(targetCases, 36);
-  assert.equal(serviceErrorCases, 36);
+  assert.equal(serviceErrorCases, 45);
   assert.equal(resultPlacementCases, 18);
   assert.equal(addressLabelCases, 9);
   assert.equal(compositionCases, 18);
   assert.equal(documentTitleCases, 18);
-  assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries, ${documentTitleCases}/18 localized document names, no external requests.`);
+  assert.equal(requests.length, 189, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries, ${documentTitleCases}/18 localized document names, no external requests.`);
 } finally {
   await browser.close();
 }
