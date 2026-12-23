@@ -94,6 +94,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
             "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
             "http_429_action": "Wait before trying again. Follow any retry guidance from the service.",
+            "http_503_why": "The site answered over HTTPS but reported that it is temporarily unable to handle the request.",
+            "http_503_action": "Retry later. Check the service status or follow its guidance on when to retry.",
             "http_504_why": "NetScope received an HTTPS response. The service says its gateway or proxy did not get a timely reply from another server.",
             "http_504_action": "Check the service's status and try again later.",
             "http_5xx": "Retry later or check the service's status.",
@@ -154,6 +156,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
             "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
             "http_429_action": "Подождите перед повторной попыткой. Если сервис указал время ожидания, соблюдайте его.",
+            "http_503_why": "Сайт ответил по HTTPS, но сообщил, что временно не может обработать запрос.",
+            "http_503_action": "Повторите попытку позже. Проверьте состояние сервиса или его рекомендации о том, когда повторить попытку.",
             "http_504_why": "NetScope получил ответ HTTPS. Сервис сообщил, что его шлюз или прокси не дождался ответа от другого сервера.",
             "http_504_action": "Проверьте состояние сервиса и повторите попытку позже.",
             "http_5xx": "Повторите попытку позже или проверьте состояние сервиса.",
@@ -214,6 +218,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
             "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
             "http_429_action": "Пеш аз такрори санҷиш каме интизор шавед. Агар хадамот вақти интизориро нишон диҳад, онро риоя кунед.",
+            "http_503_why": "Сомона тавассути HTTPS ҷавоб дод, аммо хабар дод, ки муваққатан дархостро иҷро карда наметавонад.",
+            "http_503_action": "Баъдтар такрор кунед. Ҳолати хидматро санҷед ё агар хидмат вақти такрорро гуфта бошад, то он вақт интизор шавед.",
             "http_504_why": "NetScope аз HTTPS ҷавоб гирифт. Хадамот хабар дод, ки дарвоза ё проксии он аз сервери дигар сари вақт ҷавоб нагирифт.",
             "http_504_action": "Вазъи хадамотро санҷед ва баъдтар такрор кунед.",
             "http_5xx": "Баъдтар такрор кунед ё ҳолати хадамотро санҷед.",
@@ -288,6 +294,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             why, action = "http_405_why", "http_405_action"
         elif code == 429:
             why, action = "http_429_why", "http_429_action"
+        elif code == 503:
+            why, action = "http_503_why", "http_503_action"
         elif code == 504:
             why, action = "http_504_why", "http_504_action"
         else:
