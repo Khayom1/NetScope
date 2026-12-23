@@ -125,6 +125,16 @@ The web server binds to loopback only. It is not a public website and is not exp
 
 <sub>Actual interface screenshot. The animated SVG above is a product capability illustration, not a live network dashboard.</sub>
 
+### Clear a result on a shared screen
+
+After a diagnosis finishes, **Clear result** removes its findings and raw
+JSON from the current tab without starting another check. It does not empty
+the address field. If the address is private, clear that field separately
+before sharing your screen or handing over the device.
+
+This does not delete any report files, screenshots or copies you saved
+elsewhere. Review those separately before sending them.
+
 ### When the browser cannot complete a diagnosis
 
 If the panel says it cannot reach the **local NetScope service**, check that
