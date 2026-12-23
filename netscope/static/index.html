@@ -19,7 +19,7 @@
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}.card{background:linear-gradient(155deg,#14243a,#101b2c);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.card h2{font-size:15px;margin:0 0 4px}.card p{color:var(--muted);font-size:12px;margin:0}
 .result{display:none;margin-top:22px}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:20px}.tag{padding:5px 10px;border-radius:99px;font-size:11px;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
 .result-target{margin:0 0 12px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.result-target bdi{color:var(--text)}
-.findings{display:grid;gap:10px;overflow-wrap:anywhere}.finding{border:1px solid var(--line);border-radius:11px;padding:12px;background:#122138}.finding h3{font-size:14px;margin:0 0 4px}.finding p{font-size:12px;color:var(--muted);margin:4px 0}.finding b{color:var(--text)}.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.check{background:#14243a;border:1px solid var(--line);border-radius:9px;padding:10px}.check small{display:block;color:var(--muted);font-size:10px}.check strong{font-size:13px}.raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace;margin-top:12px}
+.findings{display:grid;gap:10px;overflow-wrap:anywhere}.finding{border:1px solid var(--line);border-radius:11px;padding:12px;background:#122138}.finding h3{font-size:14px;margin:0 0 4px}.finding p{font-size:12px;color:var(--muted);margin:4px 0}.finding b{color:var(--text)}.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.check{background:#14243a;border:1px solid var(--line);border-radius:9px;padding:10px}.check dt{display:block;color:var(--muted);font-size:10px}.check dd{margin:0;font-size:13px;font-weight:700}.raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace;margin-top:12px}
 #details>summary{cursor:pointer;color:var(--muted);min-block-size:44px;padding-block:10px}
 .notice{border:1px solid #34455c;background:#111c2e;padding:12px 14px;border-radius:12px;color:var(--muted);font-size:12px;margin-top:18px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}.foot a{color:var(--mint);text-decoration:none}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -36,7 +36,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <section class="hero"><h1>Internet trouble?<br>Find out why.</h1><p>Free network checks with plain-language explanations. Your diagnostics stay on this device.</p>
 <label class="host-label" id="targetLabel" for="target">Website or host to diagnose</label><div class="hostrow"><input id="target" type="text" inputmode="url" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" value="example.com" aria-required="true" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div><p class="host-error" id="targetError" role="alert"></p></section>
 <div class="sr-only" id="diagnosisStatus" role="status"></div>
-<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary>Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
+<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary>Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <section class="grid">
 <article class="card"><h2>◎ Smart diagnosis</h2><p>Checks DNS, secure connection, HTTPS and ping, then explains the findings.</p></article>
 <article class="card"><h2>⌕ DNS lookup</h2><p>Find the IP addresses returned for a hostname.</p></article>
@@ -115,7 +115,7 @@ function showCompleted(t){
   title.textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
   badge.textContent=Object.prototype.hasOwnProperty.call(t.badge,status)?t.badge[status]:status.toUpperCase();
   badge.className="tag "+status;
-  const values=$("checks").querySelectorAll(".check strong");
+  const values=$("checks").querySelectorAll(".check dd");
   checkLabels.forEach(([key],i)=>{
    const value=data.checks[key]||{},good=key==="tcp_443"?value.open:value.ok;
    values[i].textContent=key==="ping"?pingStatus(value,t):good?t.passed:t.failed;
@@ -131,7 +131,7 @@ function sourceProse(tag,text,sourceLanguage){
 function render(data,sourceLanguage){
  const checks=$("checks");checks.replaceChildren();
  for(const [,label] of checkLabels){
-  const c=node("div","check");c.append(node("small","",label),node("strong",""));checks.append(c);
+  const c=node("div","check");c.append(node("dt","",label),node("dd",""));checks.append(c);
  }
  const findings=$("findings");findings.replaceChildren();
  (data.findings||[]).forEach(f=>{
