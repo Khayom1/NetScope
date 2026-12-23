@@ -26,7 +26,7 @@ class CLIReportHelpTests(unittest.TestCase):
                     help_text,
                 )
                 self.assertIn(
-                    "--save-format {json,text} override the saved file format; requires --output",
+                    "--save-format {json,text,markdown} override the saved file format; requires --output",
                     help_text,
                 )
 

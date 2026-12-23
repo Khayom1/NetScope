@@ -29,6 +29,11 @@ const pageTitles = {
   ru:"NetScope — Диагностика подключения к интернету",
   en:"NetScope — Understand your connection",
 };
+const clearWords = {
+  tg:["Пок кардани натиҷа","Натиҷа пок шуд."],
+  ru:["Очистить результат","Результат очищен."],
+  en:["Clear result","Result cleared."],
+};
 const appearanceWords = {
   tg:["Намуд","Торик","Равшан","Мисли дастгоҳ"],
   ru:["Оформление","Тёмное","Светлое","Как в системе"],
@@ -183,6 +188,11 @@ try {
     });
   });
   for (const [selector,ratio] of contrast) assert.ok(ratio >= 4.5, `light-mode text contrast ${selector}: ${ratio}`);
+  const mobileClear=mobilePage.getByRole("button",{name:clearWords.en[0],exact:true});
+  assert.equal(await mobileClear.isVisible(),true,"the completed mobile result has a clear action");
+  await mobileClear.tap();
+  assert.equal(await mobilePage.locator("#result").isHidden(), true, "touch can clear the report");
+  assert.equal(await mobilePage.locator("#raw").textContent(), "");
   await mobilePage.reload();
   await expectTheme(mobilePage,"light","light");
   await mobilePage.emulateMedia({colorScheme:"dark"});
@@ -227,6 +237,33 @@ try {
     await page.goto(fixtureOrigin + "/");
     const get = id => page.locator("#" + id);
     assert.equal(await get("resultTarget").isVisible(), false, "no target caption before submission");
+    assert.equal(await get("clearResult").count(), 1, "the completed report can be cleared");
+    assert.equal(await get("clearResult").isHidden(), true, "no clear action before the first result");
+    const exerciseClear = async (locale,otherLocale) => {
+      const before = requests.length;
+      const draft = "unsent-draft.example.invalid";
+      await get("target").fill(draft);
+      const clear = page.getByRole("button",{name:clearWords[locale][0],exact:true});
+      assert.equal(await clear.isVisible(), true);
+      await clear.press("Enter");
+      assert.equal(await get("result").isHidden(), true);
+      assert.equal(await get("clearResult").isHidden(), true);
+      assert.equal(await get("resultTargetHost").textContent(), "");
+      assert.equal(await get("resultTitle").textContent(), "");
+      assert.equal(await get("resultTag").textContent(), "");
+      assert.equal(await get("checks").textContent(), "");
+      assert.equal(await get("findings").textContent(), "");
+      assert.equal(await get("raw").textContent(), "");
+      assert.equal(await get("details").isHidden(), true);
+      assert.equal(await get("diagnose").evaluate(el => document.activeElement === el), true);
+      assert.equal(await get("diagnosisStatus").textContent(), clearWords[locale][1]);
+      assert.equal(await get("target").inputValue(), draft, "clear does not erase an unsent address");
+      await get("language").selectOption(otherLocale);
+      assert.equal(await get("result").isHidden(), true, "changing language cannot restore a cleared report");
+      assert.equal(await get("diagnosisStatus").textContent(), clearWords[otherLocale][1]);
+      await get("language").selectOption(locale);
+      assert.equal(requests.length,before,"clearing and changing language make no requests");
+    };
     const expectBusy = async (value, guidance = "") => {
       await page.waitForFunction((busy) => document.querySelector("#result")
         .getAttribute("aria-busy") === busy, value, {timeout: 3000});
@@ -242,6 +279,7 @@ try {
       assert.equal(await get("resultTag").textContent(), t.running, "pending badge follows language");
       assert.equal(await get("diagnose").textContent(), t.checking, "disabled button still says checking");
       assert.equal(await get("diagnose").isDisabled(), true);
+      assert.equal(await get("clearResult").isHidden(), true, "there is no clear action while pending");
       assert.equal(await get("resultTag").getAttribute("class"), "tag");
     };
     for (const lang of ["tg", "ru", "en"]) {
@@ -544,6 +582,7 @@ try {
         assert.equal(requests.length, beforeService + 1, "no implicit retry after a service failure");
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         await get("language").selectOption(lang);
+        if(errorKey === "rateLimited") await exerciseClear(lang,nextLanguage);
         serviceErrorCases += 1;
       }
       cases += 1;
@@ -578,7 +617,7 @@ try {
         const fixtureResult = {
           host:"second.example.invalid",
           ...(sourceStatus === undefined ? {} : {status:sourceStatus}),
-          checks:{}, findings:[],
+          checks:{}, findings:sourceStatus === undefined ? [localizedFinding[lang]] : [],
         };
         await requests.at(-1).route.fulfill({json: {ok:true, result:fixtureResult}});
         await expectBusy("false");
@@ -592,6 +631,7 @@ try {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         badgeCases += 1;
       }
+      await exerciseClear(lang,nextLanguage);
     }
   }
   let forcedColorCases = 0;

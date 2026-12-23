@@ -114,6 +114,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_inconclusive_action": "Review the recorded ping output. Use the DNS, TCP and HTTPS results to assess the connection.",
             "ping_title": "Ping was unavailable or blocked",
             "ping_why": "The ping command did not receive replies.",
+            "ping_missing_title": "Local ping command not found",
+            "ping_permission_title": "Device denied permission to run ping",
+            "ping_timeout_title": "Local ping command timed out",
             "ping_missing_why": "The local ping command was not found.",
             "ping_missing_action": "Use the DNS, TCP and HTTPS results. To test ping separately, check that the ping utility is installed.",
             "ping_permission_why": "Permission to start the local ping command was denied.",
@@ -184,6 +187,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_inconclusive_action": "Посмотрите вывод ping. Для оценки соединения используйте результаты DNS, TCP и HTTPS.",
             "ping_title": "Ping недоступен или заблокирован",
             "ping_why": "Команда ping не получила ответов.",
+            "ping_missing_title": "Команда ping не найдена",
+            "ping_permission_title": "Устройство не разрешило запустить ping",
+            "ping_timeout_title": "Время ожидания команды ping истекло",
             "ping_missing_why": "Локальная команда ping не найдена.",
             "ping_missing_action": "Используйте результаты DNS, TCP и HTTPS. Для отдельной проверки убедитесь, что утилита ping установлена.",
             "ping_permission_why": "Система запретила запуск локальной команды ping.",
@@ -254,6 +260,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_inconclusive_action": "Натиҷаи сабтшудаи ping-ро бинед. Барои арзёбии пайваст аз натиҷаҳои DNS, TCP ва HTTPS истифода баред.",
             "ping_title": "Ping дастнорас аст ё баста шудааст",
             "ping_why": "Фармони ping ҷавоб нагирифт.",
+            "ping_missing_title": "Фармони ping ёфт нашуд",
+            "ping_permission_title": "Дастгоҳ ба иҷрои ping иҷозат надод",
+            "ping_timeout_title": "Муҳлати иҷрои фармони ping ба охир расид",
             "ping_missing_why": "Фармони маҳаллии ping ёфт нашуд.",
             "ping_missing_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед. Барои санҷиши ҷудогона бубинед, ки барномаи ping насб шудааст ё не.",
             "ping_permission_why": "Система ба иҷрои фармони маҳаллии ping иҷозат надод.",
@@ -379,7 +388,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         }.get(error)
         why = messages[f"{localized}_why"] if localized else ping.get("error", messages["ping_why"])
         action = messages[f"{localized}_action"] if localized else messages["ping_action"]
-        findings.append({"title": messages["ping_title"], "why": why, "action": action})
+        title = messages[f"{localized}_title"] if localized else messages["ping_title"]
+        findings.append({"title": title, "why": why, "action": action})
 
     return {
         "tool": "NetScope",

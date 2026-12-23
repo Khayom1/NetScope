@@ -16,6 +16,9 @@ from typing import Any, TextIO
 from . import __version__ as VERSION
 
 
+SAVED_REPORT_FORMATS = ("json", "text", "markdown")
+
+
 def get_local_ip() -> str:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
@@ -205,19 +208,27 @@ class _SingleReportOutput(argparse.Action):
 
 def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
                 *, save_format: str | None = None) -> None:
-    if save_format not in (None, "json", "text"):
-        raise ValueError("save_format must be json or text")
+    if save_format is not None and save_format not in SAVED_REPORT_FORMATS:
+        raise ValueError("save_format must be json, text or markdown")
     try:
         path = Path(filename).expanduser()
     except RuntimeError as exc:
         raise OSError("use a full path; the home directory in --output could not be resolved.") from exc
     if save_format is None:
         save_format = "json" if as_json or path.name.lower().endswith(".json") else "text"
+    payload = json.dumps(data, indent=2, ensure_ascii=False)
     if save_format == "json":
-        content = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        content = payload + "\n"
+    elif save_format == "markdown":
+        literal = "\n".join("    " + line for line in payload.split("\n"))
+        content = (
+            "# NetScope Report\n\n"
+            "Review before sharing: this report can contain hostnames, addresses and error details. "
+            "It is not redacted.\n\n"
+            + literal + "\n"
+        )
     else:
-        content = "NetScope Report\n" + "=" * 40 + "\n" + json.dumps(
-            data, indent=2, ensure_ascii=False) + "\n"
+        content = "NetScope Report\n" + "=" * 40 + "\n" + payload + "\n"
     # Keep the same report bytes when exchanging files between operating systems.
     path.write_text(content, encoding="utf-8", newline="\n")
 
@@ -298,7 +309,7 @@ def main() -> None:
                             help="write JSON to stdout; if saving, confirm on stderr")
         report.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
                             help="save one UTF-8 file (.json for JSON, otherwise text)")
-        report.add_argument("--save-format", choices=("json", "text"),
+        report.add_argument("--save-format", choices=SAVED_REPORT_FORMATS,
                             help="override the saved file format; requires --output")
 
     args = parser.parse_args()
