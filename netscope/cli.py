@@ -210,7 +210,8 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> N
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + json.dumps(
             data, indent=2, ensure_ascii=False) + "\n"
-    path.write_text(content, encoding="utf-8")
+    # Keep the same report bytes when exchanging files between operating systems.
+    path.write_text(content, encoding="utf-8", newline="\n")
 
 
 def _print_terminal(text: str, stream: TextIO) -> None:

@@ -217,16 +217,24 @@ class SmartDiagnosisTests(unittest.TestCase):
         # All network-dependent calls are mocked; .test never goes on the wire.
         expected = {
             ("en", 404): ("returned HTTP", "Check the URL"),
+            ("en", 500): ("returned HTTP", "Retry later"),
             ("en", 503): ("returned HTTP", "Retry later"),
             ("ru", 404): ("ответ HTTP", "Проверьте URL"),
+            ("ru", 500): ("ответ HTTP", "Повторите попытку позже"),
             ("ru", 503): ("ответ HTTP", "Повторите попытку позже"),
             ("tg", 404): ("ҷавоби HTTP", "Суроға"),
+            ("tg", 500): ("ҷавоби HTTP", "Баъдтар такрор кунед"),
             ("tg", 503): ("ҷавоби HTTP", "Баъдтар такрор кунед"),
         }
         missing_page_messages = {
             "en": ("could not find the page at this address", "known working page"),
             "ru": ("страница по этому адресу не найдена", "которая точно работает"),
             "tg": ("саҳифа дар ин суроға ёфт нашуд", "ки кор мекунад"),
+        }
+        unavailable_messages = {
+            "en": ("temporarily unable to handle the request", "when to retry"),
+            "ru": ("временно не может обработать запрос", "когда повторить попытку"),
+            "tg": ("муваққатан дархостро иҷро карда наметавонад", "вақти такрорро"),
         }
         for (lang, code), (title, action) in expected.items():
             with (
@@ -236,7 +244,8 @@ class SmartDiagnosisTests(unittest.TestCase):
                 patch("netscope.smart.cli.check_port", return_value={"open": True}),
                 patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
                 patch("netscope.smart.urlopen", side_effect=HTTPError(
-                    "https://fixture.test/", code, "Fixture error", {}, None
+                    "https://fixture.test/", code, "Fixture error",
+                    {"Retry-After": "60"} if code == 503 else {}, None
                 )) as fetch,
                 redirect_stdout(io.StringIO()) as out,
             ):
@@ -255,6 +264,14 @@ class SmartDiagnosisTests(unittest.TestCase):
                     why, next_step = missing_page_messages[lang]
                     self.assertIn(why, finding["why"])
                     self.assertIn(next_step, finding["action"])
+                elif code == 503:
+                    why, next_step = unavailable_messages[lang]
+                    self.assertIn(why, finding["why"])
+                    self.assertIn(next_step, finding["action"])
+                else:
+                    why, next_step = unavailable_messages[lang]
+                    self.assertNotIn(why, finding["why"])
+                    self.assertNotIn(next_step, finding["action"])
 
     def test_cli_explains_head_method_not_allowed_without_retrying_request(self):
         host = "fixture.test"
