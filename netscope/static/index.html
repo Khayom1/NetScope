@@ -6,7 +6,7 @@
 <meta name="description" content="Free, private network diagnostics that explain what went wrong and what to try next.">
 <title>NetScope — Understand your connection</title>
 <style>
-:root{color-scheme:dark;--bg:#09111f;--panel:#111f32;--line:#263a52;--text:#edf5ff;--muted:#9aacc1;--mint:#5de0c5;--blue:#6cb8ff;--red:#ff8791;--amber:#ffd27a}
+:root{color-scheme:dark;--bg:#09111f;--panel:#111f32;--line:#263a52;--text:#edf5ff;--muted:#9aacc1;--mint:#5de0c5;--blue:#6cb8ff;--red:#ff8791;--amber:#ffd27a;--focus:#bdefff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#15334c 0,transparent 40%),var(--bg);color:var(--text);overflow-wrap:anywhere;font:.9375rem/1.55 system-ui,sans-serif}
 .wrap{max-width:1050px;margin:auto;padding:22px 16px 48px}.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:36px}
 .top-tools{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0;max-width:100%}.top-tools label{color:var(--muted);font-size:0.75rem}.top-tools select{max-width:100%;background:#0b1728;border:1px solid #30465f;border-radius:9px;color:var(--text);padding:8px;font-family:inherit;font-size:.833333rem}.top-tools .pill{max-width:100%;overflow-wrap:anywhere}
@@ -29,7 +29,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 .top-choice{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;max-width:100%}
 .top-choice select{min-width:0}
 :root[data-theme="light"]{
- color-scheme:light;--bg:#f7fbfe;--line:#acc2d7;--text:#14243a;--muted:#395168;--mint:#075e50;--blue:#195f99;--red:#982139;--amber:#684500;
+ color-scheme:light;--bg:#f7fbfe;--line:#acc2d7;--text:#14243a;--muted:#395168;--mint:#075e50;--blue:#195f99;--red:#982139;--amber:#684500;--focus:#0a2b45;
 }
 [data-theme="light"] body{background:radial-gradient(ellipse at 15% 0%,#e2f2ff 0,transparent 40%),var(--bg)}
 [data-theme="light"] :is(.top-tools select,input){background:#fff;border-color:#7289a1}
@@ -44,9 +44,10 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 [data-theme="light"] .tag.limited{background:#f7ebce}
 [data-theme="light"] :is(.finding,.check,.notice){background:#eaf3fb}
 [data-theme="light"] .notice{border-color:var(--line)}
+:where(button,input,select,summary,a):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media(forced-colors:active){
  .primary{border:1px solid ButtonText}
- .primary:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+ :where(button,input,select,summary,a):focus-visible{outline:2px solid Highlight;outline-offset:2px}
  .primary[aria-disabled="true"]{border-color:GrayText;color:GrayText;opacity:1}
 }
 @media print{

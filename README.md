@@ -117,7 +117,19 @@ python -m netscope.web
 
 Open **http://127.0.0.1:8765** in a browser on the same device.
 
-The web server binds to loopback only. It is not a public website and is not exposed as a LAN service. The browser interface supports Tajik, Russian and English; the selected language is stored in that browser.
+The web server binds to loopback only. It is not a public website and is not exposed as a LAN service.
+
+### Language and appearance
+
+Choose Tajik, Russian or English in **Language**. The interface changes
+immediately, but an existing diagnosis keeps the language selected when that
+check began. Changing language does not translate the old findings or send
+another request.
+
+Choose Dark, Light or System in **Appearance**. System follows the device's
+color preference. NetScope remembers these display settings in the browser
+when local storage is available; otherwise they apply to the current page.
+Changing appearance does not run a new diagnosis.
 
 <p align="center">
   <img src="assets/netscope-preview.png" alt="Screenshot of the actual NetScope mobile web interface" width="100%">

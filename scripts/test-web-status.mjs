@@ -792,6 +792,60 @@ try {
     largeTextCases++;
   }
   await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
+  let visibleFocusCases = 0;
+  for(const scheme of ["dark","light"]){
+    await page.emulateMedia({media:"screen",forcedColors:"none"});
+    await page.setViewportSize({width:360,height:800});
+    await page.goto(fixtureOrigin + "/");
+    await page.locator("#theme").selectOption(scheme);
+    await page.reload();
+    await page.locator(".brand").click();
+    const verifyFocus=async selector=>{
+      const state=await page.locator(selector).evaluate(el=>{
+        const css=getComputedStyle(el),rgb=value=>value.match(/[\d.]+/g).map(Number);
+        let backdrop;
+        for(let parent=el.parentElement;parent;parent=parent.parentElement){
+          const channels=rgb(getComputedStyle(parent).backgroundColor);
+          if(channels.length===3||channels[3]===1){backdrop=channels.slice(0,3);break}
+        }
+        const ring=rgb(css.outlineColor).slice(0,3),opacity=Number(css.opacity);
+        const visible=ring.map((channel,i)=>channel*opacity+backdrop[i]*(1-opacity));
+        const luminance=channels=>{
+          const [r,g,b]=channels.map(channel=>{
+            const v=channel/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+          });
+          return .2126*r+.7152*g+.0722*b;
+        };
+        const a=luminance(visible),b=luminance(backdrop);
+        return {focus:document.activeElement===el&&el.matches(":focus-visible"),width:parseFloat(css.outlineWidth),
+          offset:parseFloat(css.outlineOffset),style:css.outlineStyle,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+      });
+      assert.equal(state.focus,true,"keyboard focus order: "+selector);
+      assert.ok(state.width>=3&&state.offset>=2&&state.style==="solid"&&state.contrast>=3,
+        `visible focus for ${scheme} ${selector}: ${JSON.stringify(state)}`);
+      visibleFocusCases++;
+    };
+    for(const selector of ["#language","#theme","#target","#diagnose"]){
+      await page.keyboard.press("Tab");
+      await verifyFocus(selector);
+    }
+    const before=requests.length;
+    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    await page.keyboard.press("Enter");
+    await next;
+    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="true");
+    await verifyFocus("#diagnose");
+    await requests.at(-1).route.fulfill({json:{ok:true,result:{status:"healthy",checks:{},findings:[]}}});
+    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    await page.keyboard.press("Tab");
+    await verifyFocus("#details summary");
+    await page.keyboard.press("Enter");
+    for(const selector of ["#downloadReport","#clearResult",".foot a:first-of-type",".foot a:last-of-type"]){
+      await page.keyboard.press("Tab");
+      await verifyFocus(selector);
+    }
+    assert.equal(requests.length,before+1,"focus traversal does not issue requests");
+  }
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -870,8 +924,9 @@ try {
   assert.equal(forcedColorCases, 2);
   assert.equal(printCases,2);
   assert.equal(largeTextCases,3);
-  assert.equal(requests.length, 214, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, no external requests.`);
+  assert.equal(visibleFocusCases,20);
+  assert.equal(requests.length, 216, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/20 visible keyboard focus states, no external requests.`);
 } finally {
   await browser.close();
 }
