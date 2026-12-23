@@ -192,7 +192,10 @@ $("language").addEventListener("change",e=>{
  applyLanguage();
 });
 $("diagnose").addEventListener("click",diagnose);
-$("target").addEventListener("keydown",e=>{if(e.key==="Enter")diagnose()});
+$("target").addEventListener("keydown",e=>{
+ // Enter can commit a keyboard suggestion. Some IMEs mark only keyCode 229.
+ if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229)diagnose();
+});
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError()});
 applyLanguage();
 </script></body></html>
