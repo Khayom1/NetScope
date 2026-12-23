@@ -286,7 +286,7 @@ def _add_version_option(parser: argparse.ArgumentParser) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="netscope", description="Privacy-first network diagnostics. No root required.",
+        prog="python -m netscope", description="Privacy-first network diagnostics. No root required.",
         epilog="Run python -m netscope COMMAND --help for report options.")
     _add_version_option(parser)
     sub = parser.add_subparsers(dest="command")

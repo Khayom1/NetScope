@@ -41,6 +41,13 @@ const clearWords = {
   ru:["Очистить результат","Результат очищен."],
   en:["Clear result","Result cleared."],
 };
+const cardGlyphs=["◎","⌕","⇄","⌁","◇","⌖"];
+const cardNames={
+  tg:["Ташхиси ҳушманд","Санҷиши DNS","Санҷиши порти TCP","Ping","Санҷиши IPv6","Traceroute"],
+  ru:["Умная диагностика","Проверка DNS","Проверка TCP-порта","Ping","Проверка IPv6","Traceroute"],
+  en:["Smart diagnosis","DNS lookup","TCP port check","Ping","IPv6 check","Traceroute"],
+};
+const actionName=lang=>uiWords[lang].button.replace(/ ↗$/,"");
 const appearanceWords = {
   tg:["Намуд","Торик","Равшан","Мисли дастгоҳ"],
   ru:["Оформление","Тёмное","Светлое","Как в системе"],
@@ -307,6 +314,7 @@ try {
       assert.equal(await get("diagnosisStatus").textContent(), t.checking, "live status follows language");
       assert.equal(await get("resultTag").textContent(), t.running, "pending badge follows language");
       assert.equal(await get("diagnose").textContent(), t.checking, "disabled button still says checking");
+      assert.equal(await page.getByRole("button",{name:t.checking,exact:true}).count(),1);
       assert.equal(await get("diagnose").isDisabled(), true);
       assert.equal(await get("clearResult").isHidden(), true, "there is no clear action while pending");
       assert.equal(await get("resultTag").getAttribute("class"), "tag");
@@ -314,6 +322,18 @@ try {
     for (const lang of ["tg", "ru", "en"]) {
       await get("language").selectOption(lang);
       await expectDocumentTitle(lang);
+      const firstAX=await cdp.send("DOM.getDocument");
+      const {nodeId:actionID}=await cdp.send("DOM.querySelector",{nodeId:firstAX.root.nodeId,selector:"#diagnose"});
+      const actionAX=await cdp.send("Accessibility.getPartialAXTree",{nodeId:actionID,fetchRelatives:false});
+      assert.equal(actionAX.nodes[0].name?.value,actionName(lang),"Diagnose's spoken name omits the decorative arrow");
+      assert.equal(await get("diagnose").textContent(),uiWords[lang].button,"visual action label and arrow are unchanged");
+      for(const [i,name] of cardNames[lang].entries()){
+        const heading=page.locator(".card h2").nth(i);
+        assert.equal(await page.locator(".card").nth(i).getByRole("heading",{name,exact:true}).count(),1);
+        assert.equal(await heading.textContent(),cardGlyphs[i]+" "+name,"keep the visible heading glyph");
+      }
+      assert.equal(await page.locator(".logo").getAttribute("aria-hidden"),"true");
+      assert.equal(await get("privacyPill").locator('[aria-hidden="true"]').textContent(),"● ");
       const languageName = languageNames[lang];
       assert.equal(await get("languageLabel").textContent(), languageName);
       const namedLanguage = page.getByRole("combobox", {name: languageName, exact: true});
@@ -473,6 +493,7 @@ try {
       assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].healthy);
       await expectTarget("first.example.invalid", nextLanguage, "completed success after editing input");
       assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
+      assert.equal(await page.getByRole("button",{name:actionName(nextLanguage),exact:true}).count(),1);
       pendingLanguageCases += 1;
       const originalFinding = await get("findings").locator(".finding").elementHandle();
       assert.ok(originalFinding);
@@ -539,6 +560,7 @@ try {
       assert.equal(await get("result").getAttribute("aria-live"), null);
       assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].error);
       assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
+      assert.equal(await page.getByRole("button",{name:actionName(nextLanguage),exact:true}).count(),1);
       pendingLanguageCases += 1;
       await get("language").selectOption(lang);
       await expectBusy("false");

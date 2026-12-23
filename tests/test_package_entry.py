@@ -24,6 +24,23 @@ class PackageEntryTests(unittest.TestCase):
                 self.assertEqual(results[0].stdout, results[1].stdout)
                 self.assertEqual(results[0].stderr, results[1].stderr)
 
+    def test_help_and_usage_errors_show_the_runnable_source_launcher(self):
+        for module in ("netscope", "netscope.cli"):
+            for flags, status, command in (
+                (["--help"], 0, "python -m netscope"),
+                (["diagnose", "--help"], 0, "python -m netscope diagnose"),
+                (["dns", "--help"], 0, "python -m netscope dns"),
+                (["unknown-command"], 2, "python -m netscope"),
+            ):
+                with self.subTest(module=module, flags=flags):
+                    result = subprocess.run(
+                        [sys.executable, "-m", module, *flags],
+                        check=False, capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(result.returncode, status, result.stderr)
+                    usage = result.stdout if status == 0 else result.stderr
+                    self.assertTrue(usage.startswith(f"usage: {command} "), usage)
+
     def test_short_launcher_dispatches_command_and_serializes_mocked_result(self):
         data = {"host": "example.test", "addresses": [], "ok": False}
         stdout = io.StringIO()

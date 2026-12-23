@@ -137,6 +137,17 @@ Changing appearance does not run a new diagnosis.
 
 <sub>Actual interface screenshot. The animated SVG above is a product capability illustration, not a live network dashboard.</sub>
 
+### Use the interface with a keyboard
+
+Use Tab and Shift+Tab to move between the controls. A visible outline marks
+the current keyboard focus in either light or dark mode.
+Enter or Space activates a focused button or the **Technical details**
+disclosure.
+
+After clearing a completed result, focus returns to **Diagnose connection**.
+NetScope also follows the browser's text-size preference. You can enlarge
+text through your browser's display settings.
+
 ### Save JSON from the browser
 
 When a diagnosis finishes, open **Technical details (JSON)** and choose
