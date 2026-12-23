@@ -151,6 +151,11 @@ When a diagnosis finishes, open **Technical details (JSON)** and choose
 check. The suggested filename is `netscope-report.json`; it omits the entered
 address, but the JSON contents can still reveal it.
 
+The displayed result is held in the current page, not a saved report
+history. Reloading the page removes the displayed diagnosis, even when
+your language and appearance preferences are remembered. Download a report
+before reloading if you need to refer to those findings later.
+
 Your browser controls where this file is saved. The private file creation
 mode used by the command-line tool does not apply to browser downloads.
 Review the downloaded file and its access permissions before sharing it.
