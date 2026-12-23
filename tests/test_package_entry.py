@@ -1,0 +1,38 @@
+"""Offline checks for the package-level CLI launcher."""
+
+import io
+import json
+import runpy
+import subprocess
+import sys
+import unittest
+from contextlib import redirect_stdout
+from unittest.mock import patch
+
+
+class PackageEntryTests(unittest.TestCase):
+    def test_short_launcher_matches_existing_cli_without_diagnostics(self):
+        for flags in (["--help"], ["--version"], ["diagnose", "--help"], ["unknown-command"]):
+            with self.subTest(flags=flags):
+                results = [
+                    subprocess.run([sys.executable, "-m", module, *flags],
+                                   check=False, capture_output=True, timeout=15)
+                    for module in ("netscope", "netscope.cli")
+                ]
+                for result in results:
+                    self.assertEqual(result.returncode, 2 if flags == ["unknown-command"] else 0)
+                self.assertEqual(results[0].stdout, results[1].stdout)
+                self.assertEqual(results[0].stderr, results[1].stderr)
+
+    def test_short_launcher_dispatches_command_and_serializes_mocked_result(self):
+        data = {"host": "example.test", "addresses": [], "ok": False}
+        stdout = io.StringIO()
+        with (
+            patch.object(sys, "argv", ["netscope", "dns", "example.test", "--json"]),
+            patch("netscope.cli.dns_lookup", return_value=data) as lookup,
+            redirect_stdout(stdout),
+        ):
+            runpy.run_module("netscope", run_name="__main__", alter_sys=True)
+        self.assertEqual(lookup.call_count, 1)
+        self.assertEqual(lookup.call_args.args[0], "example.test")
+        self.assertEqual(json.loads(stdout.getvalue()), data)
