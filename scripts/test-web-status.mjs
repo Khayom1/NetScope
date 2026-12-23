@@ -522,6 +522,46 @@ try {
       }
     }
   }
+  let forcedColorCases = 0;
+  for (const colorScheme of ["light", "dark"]) {
+    await page.emulateMedia({forcedColors:"active", colorScheme});
+    await page.goto(fixtureOrigin + "/");
+    const button = page.locator("#diagnose");
+    const getAppearance = () => button.evaluate(el => {
+      const css = getComputedStyle(el);
+      return {
+        forced:matchMedia("(forced-colors: active)").matches,
+        border:parseFloat(css.borderTopWidth), borderColor:css.borderTopColor,
+        background:css.backgroundColor, opacity:css.opacity,
+        focus:el.matches(":focus-visible"), outline:parseFloat(css.outlineWidth),
+        outlineStyle:css.outlineStyle, offset:parseFloat(css.outlineOffset),
+      };
+    });
+    const idle = await getAppearance();
+    assert.equal(idle.forced, true);
+    assert.ok(idle.border >= 1 && idle.borderColor !== idle.background,
+      `the main action should have a visible control boundary in forced-colors ${colorScheme}`);
+    for (let i=0;i<3;i++) await page.keyboard.press("Tab");
+    const focused = await getAppearance();
+    assert.equal(focused.focus, true, "Tab follows the existing focus order");
+    assert.ok(focused.outline >= 2 && focused.offset >= 2 && focused.outlineStyle === "solid",
+      "the focused action has a distinct outline separated from its border");
+    const before = requests.length;
+    const next = page.waitForRequest(fixtureOrigin + "/api/run");
+    await page.keyboard.press("Enter");
+    await next;
+    await page.waitForFunction(() => document.querySelector("#result").getAttribute("aria-busy") === "true");
+    const pending = await getAppearance();
+    assert.equal(await button.isDisabled(), true);
+    assert.ok(pending.focus && pending.outline >= 2, "keyboard focus is visible while waiting");
+    assert.equal(pending.opacity, "1", "pending control does not fade the system focus outline");
+    assert.equal(requests.length, before + 1);
+    await requests.at(-1).route.fulfill({json:{ok:true,result:{status:"healthy",checks:{},findings:[]}}});
+    await page.waitForFunction(() => document.querySelector("#result").getAttribute("aria-busy") === "false");
+    assert.equal(await button.isEnabled(), true);
+    forcedColorCases++;
+  }
+  await page.emulateMedia({forcedColors:null, colorScheme:null});
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -593,8 +633,9 @@ try {
   assert.equal(addressLabelCases, 9);
   assert.equal(compositionCases, 18);
   assert.equal(documentTitleCases, 18);
-  assert.equal(requests.length, 189, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, no external requests.`);
+  assert.equal(forcedColorCases, 2);
+  assert.equal(requests.length, 191, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, no external requests.`);
 } finally {
   await browser.close();
 }

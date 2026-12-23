@@ -60,6 +60,21 @@ NetScope checks these signals separately, organizes the evidence, and explains w
 
 A failed ping is **not** treated as proof that the internet is down. Firewalls, carriers and destination servers can block ICMP while DNS, TCP and HTTPS continue to work. A ping summary with 100% packet loss is reported as no replies, separately from an unavailable ping command.
 
+### Read the status and findings together
+
+The headline summarizes that device's DNS and HTTPS checks for the entered
+host. It does not say that the whole site or internet connection is working.
+
+| Report status | Meaning |
+|---|---|
+| **Healthy** (`healthy`) | Both DNS and the HTTPS reachability check passed. A server may still return an HTTP error such as 404 or 503. Read the HTTP finding before concluding that a page works. |
+| **Limited** (`limited`) | Only one of DNS and HTTPS passed. The findings show which check did not pass; an HTTPS response does not cancel a local DNS failure. |
+| **Problem** (`problem`) | Neither DNS nor HTTPS passed. The separate TCP or ping checks can still report a reply without proving that HTTPS works. |
+
+In the web interface, expand **Technical details** to see each check. In a
+JSON report, look at `findings` and `checks.https.status_code` (if present),
+not just `status`. Missing ping results do not determine the headline.
+
 ## Quick start
 
 ### Requirements
@@ -156,6 +171,8 @@ python -m netscope.cli dns localhost --json --output report.txt
 - **Terminal:** `--json` puts one JSON document on stdout. With `--output`, the save confirmation goes to stderr. Without `--json`, the confirmation stays on stdout. If the terminal encoding cannot represent some characters, JSON uses Unicode escapes to preserve its values. Readable reports and save messages also escape characters the terminal cannot display; saved files stay in UTF-8. If a pipe closes before diagnostic output can be delivered, the CLI exits with code `1` without a Python traceback.
 - **File:** A `.json` filename saves JSON; a `.txt` filename saves a readable report, even when terminal output is JSON. Report files use UTF-8 with LF line endings on all platforms. Use different paths if you also redirect stdout to a file. Specify `--output` at most once, or omit it if you do not want a file. A repeated option, an explicitly empty path, or a directory-style path (such as `reports/`, `reports/.`, or `reports/..`) is a usage error (exit `2`) before diagnostics run. To save into an existing folder, include a filename, for example `--output reports/diagnosis.json`.
 - **Exit status:** If saving fails (for example, the destination is a directory or its parent does not exist), NetScope prints a save error to stderr and exits with code `1`. If a quoted `~` path cannot be expanded, use a full path. The diagnostic result already printed on stdout is still usable. A successful exit does not mean connectivity passed; examine the result fields. Pressing Ctrl+C cancels with exit code `130` and a short message on stderr.
+
+The [example summary report](report.example.json) shows the output of `summary --json` with synthetic addresses and timings. Its `https_1_1_1_1.open` field reports TCP reachability, not a successful HTTPS response.
 
 Review reports before sharing them. They may contain hostnames, IP addresses, timing information, and diagnostic error messages.
 

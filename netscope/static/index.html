@@ -24,6 +24,11 @@
 .notice{border:1px solid #34455c;background:#111c2e;padding:12px 14px;border-radius:12px;color:var(--muted);font-size:12px;margin-top:18px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}.foot a{color:var(--mint);text-decoration:none}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.top-tools{width:100%}.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
+@media(forced-colors:active){
+ .primary{border:1px solid ButtonText}
+ .primary:focus-visible{outline:2px solid Highlight;outline-offset:2px}
+ .primary[aria-disabled="true"]{border-color:GrayText;color:GrayText;opacity:1}
+}
 </style>
 </head>
 <body><main class="wrap">
