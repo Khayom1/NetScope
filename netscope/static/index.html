@@ -95,7 +95,11 @@ function pingStatus(value,t){
  const loss=value.statistics?.packet_loss_percent;
  if(Number.isFinite(loss)){
   if(loss===100)return t.noReply;
-  if(loss>0&&loss<100)return t.partialLoss;
+  if(loss>0&&loss<100){
+   const percent=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2}).format(loss/100);
+   // Keep the Tajik decimal comma even in browsers without Tajik locale data.
+   return t.partialLoss+" ("+(lang==="tg"?percent.replace(".",","):percent)+")";
+  }
  }
  return value.ok?t.passed:t.noReply;
 }
