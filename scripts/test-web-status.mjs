@@ -18,10 +18,12 @@ const pingFixtures = [
   ["passed", {ok:true, returncode:0, statistics:{packet_loss_percent:0}}],
   ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:100}}],
   ["noReply", {ok:true, returncode:0, statistics:{packet_loss_percent:100}}],
-  ["noReply", {ok:false, returncode:1, statistics:{}}],
-  ["noReply", {ok:false, error:"ping command not found"}],
-  ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:"33.3"}}],
-  ["passed", {ok:true, returncode:0, statistics:{}}],
+  ["unavailable", {ok:false, returncode:1, statistics:{}}],
+  ["unavailable", {ok:false, error:"ping command not found"}],
+  ["unavailable", {ok:false, returncode:1, statistics:{packet_loss_percent:"33.3"}}],
+  ["unavailable", {ok:true, returncode:0, statistics:{}}],
+  ["unavailable", undefined],
+  ["unavailable", {ok:false, statistics:{packet_loss_percent:0}}],
 ];
 const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
 const pageTitles = {
@@ -76,9 +78,9 @@ const serviceErrors = {
     invalidReply:"Could not read the local NetScope service response. Reload the page and try again."},
 };
 const pingWords = {
-  en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
-  ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
-  tg: {partialLoss:"Талафи қисмӣ", passed:"Муваффақ", noReply:"Ҷавоб нест"},
+  en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply", unavailable:"Result unavailable"},
+  ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа", unavailable:"Результат недоступен"},
+  tg: {partialLoss:"Талафи қисмӣ", passed:"Муваффақ", noReply:"Ҷавоб нест", unavailable:"Натиҷа дастрас нест"},
 };
 const partialPercent = {
   tg:{25:"25%",33.3:"33,3%"},
@@ -762,7 +764,7 @@ try {
   await context.close();
   assert.deepEqual(errors, [], "no page errors");
   assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
-  assert.equal(pingCases, 81);
+  assert.equal(pingCases, 99);
   assert.equal(languageCases, 9);
   assert.equal(badgeCases, 45);
   assert.equal(pendingLanguageCases, 18);
@@ -777,8 +779,8 @@ try {
   assert.equal(compositionCases, 18);
   assert.equal(documentTitleCases, 18);
   assert.equal(forcedColorCases, 2);
-  assert.equal(requests.length, 191, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, no external requests.`);
+  assert.equal(requests.length, 209, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, no external requests.`);
 } finally {
   await browser.close();
 }

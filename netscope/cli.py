@@ -310,11 +310,14 @@ def main() -> None:
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         _add_version_option(command)
-        report = command.add_argument_group("report options")
+        report = command.add_argument_group(
+            "report options",
+            "Saved reports are not redacted. Review hostnames, addresses and error details before sharing.",
+        )
         report.add_argument("--json", action="store_true",
                             help="write JSON to stdout; if saving, confirm on stderr")
         report.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
-                            help="save one UTF-8 file (.json for JSON, otherwise text)")
+                            help="save one UTF-8 file (.json for JSON, otherwise text); overwrites existing files")
         report.add_argument("--save-format", choices=SAVED_REPORT_FORMATS,
                             help="override the saved file format; requires --output")
 

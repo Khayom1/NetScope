@@ -799,6 +799,43 @@ class SmartDiagnosisTests(unittest.TestCase):
             )
             return json.loads(out.getvalue())
 
+    def test_cli_healthy_does_not_claim_website_safety_or_full_page_load(self):
+        expected = {
+            "en": ("does not establish that the website is safe", "full page loads"),
+            "ru": ("не доказывает безопасность сайта", "страница загружается полностью"),
+            "tg": ("бехатарии сомона", "пурра бор шудани саҳифаро тасдиқ намекунад"),
+        }
+        host = "fixture.test"
+        for lang, (safety, page) in expected.items():
+            for code in (200, 404):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)) as resolve,
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen") as request,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    if code == 200:
+                        request.return_value.__enter__.return_value.status = code
+                    else:
+                        request.side_effect = HTTPError(f"https://{host}/", code, "fixture response", {}, None)
+                    cli.main()
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertTrue(result["checks"]["https"]["ok"])
+                    self.assertEqual(result["checks"]["https"]["status_code"], code)
+                    self.assertEqual(len(result["findings"]), 1 if code == 200 else 2)
+                    explanation = result["findings"][0]["why"]
+                    self.assertIn(safety, explanation)
+                    self.assertIn(page, explanation)
+                    resolve.assert_called_once_with(host)
+                    tcp.assert_called_once_with(host, 443, 3.0)
+                    ping.assert_called_once_with(host, count=3, timeout=3)
+                    request.assert_called_once()
+                    self.assertEqual(request.call_args.args[0].get_method(), "HEAD")
+
     def test_successful_https_response_has_no_http_error_finding(self):
         with (
             patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),

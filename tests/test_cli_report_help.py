@@ -41,3 +41,18 @@ class CLIReportHelpTests(unittest.TestCase):
             "Run python -m netscope COMMAND --help for report options.",
             " ".join(result.stdout.split()),
         )
+
+    def test_report_help_warns_about_overwrites_and_unredacted_content(self):
+        for module in ("netscope", "netscope.cli"):
+            for command in ("summary", "dns", "port", "ping", "ipv6", "trace", "diagnose"):
+                with self.subTest(module=module, command=command):
+                    result = subprocess.run(
+                        [sys.executable, "-m", module, command, "--help"],
+                        check=False, capture_output=True, text=True, timeout=15,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    help_text = " ".join(result.stdout.split())
+                    self.assertIn("Saved reports are not redacted.", help_text)
+                    self.assertIn("Review hostnames, addresses and error details before sharing.", help_text)
+                    self.assertIn("overwrites existing files", help_text)
