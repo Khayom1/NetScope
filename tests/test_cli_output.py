@@ -89,6 +89,32 @@ class CLIReportOutputTests(unittest.TestCase):
                             self.assertEqual(list(root.iterdir()), [existing])
                             self.assertEqual(existing.read_bytes(), b"keep this file\n")
 
+    def test_parent_directory_marker_is_rejected_before_diagnostics(self):
+        with tempfile.TemporaryDirectory() as folder:
+            local = Path(folder) / "nested"
+            local.mkdir()
+            for target in ("..", "." + os.sep + "..", str(local) + os.sep + ".."):
+                for options in (["--output", target], [f"--output={target}"]):
+                    with self.subTest(options=options):
+                        stdout = io.StringIO()
+                        stderr = io.StringIO()
+                        args = ["netscope", "dns", "fixture.test", "--json", *options]
+                        with (
+                            patch.object(sys, "argv", args),
+                            patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+                            patch.object(cli, "save_report") as save,
+                            redirect_stdout(stdout),
+                            redirect_stderr(stderr),
+                        ):
+                            with self.assertRaises(SystemExit) as exit_context:
+                                cli.main()
+                        self.assertEqual(exit_context.exception.code, 2)
+                        lookup.assert_not_called()
+                        save.assert_not_called()
+                        self.assertEqual(stdout.getvalue(), "")
+                        self.assertIn("provide a report filename, not a directory-style path",
+                                      stderr.getvalue())
+
     def test_repeated_output_is_rejected_before_diagnostics_or_writes(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
