@@ -745,6 +745,53 @@ try {
     assert.equal(requests.length,before+1,"printing never re-diagnoses");
     printCases++;
   }
+  let largeTextCases = 0;
+  for (const lang of ["tg","ru","en"]) {
+    await page.setViewportSize({width:320,height:900});
+    await page.goto(fixtureOrigin + "/");
+    await cdp.send("Page.setFontSizes",{fontSizes:{standard:32,fixed:32}});
+    await page.locator("#language").selectOption(lang);
+    const sizes=await page.evaluate(() => Object.fromEntries(
+      ["html","body","#target","#targetLabel","#resultTitle",".primary",".top-tools select"].map(selector=>
+        [selector,parseFloat(getComputedStyle(document.querySelector(selector)).fontSize)])));
+    assert.equal(sizes.html,32,"actual browser default font setting doubled");
+    assert.equal(sizes.body,30,"body follows the browser’s 200% text preference");
+    assert.equal(sizes["#target"],30,"address field text doubles");
+    assert.equal(sizes["#targetLabel"],28,"visible address label doubles");
+    assert.equal(sizes["#resultTitle"],40,"report title doubles");
+    assert.ok(sizes[".primary"]>=26 && sizes[".top-tools select"]>=26,"action and selection controls scale");
+    const assertReflow = async () => {
+      const dimensions=await page.evaluate(()=>({page:document.documentElement.scrollWidth,
+        viewport:document.documentElement.clientWidth,
+        rootFont:getComputedStyle(document.documentElement).fontSize,
+        clipped:[...document.querySelectorAll(".hero h1,.host-label,.primary,.statusline h2,.tag,.check dd,#raw,.clear-result,.download-report")]
+          .filter(el=>el.getClientRects().length && el.scrollWidth>el.clientWidth)
+          .map(el=>el.textContent)}));
+      assert.equal(dimensions.rootFont,"32px","the large-text preference stays active during each reflow check");
+      assert.equal(dimensions.page,dimensions.viewport,"large text must not create horizontal page scrolling");
+      assert.deepEqual(dimensions.clipped,[],"large text wraps within the readable report and controls");
+    };
+    await assertReflow();
+    const before=requests.length;
+    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    await page.locator("#target").fill("text-size.example.invalid");
+    await page.locator("#diagnose").click();
+    await next;
+    await requests.at(-1).route.fulfill({json:{ok:true,result:{
+      host:"text-size.example.invalid",status:"limited",
+      checks:{ping:{ok:true,statistics:{packet_loss_percent:33.3}}},
+      findings:[localizedFinding[lang]],
+    }}});
+    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    await assertReflow();
+    await page.locator("#details summary").click();
+    await assertReflow();
+    assert.equal(await page.getByRole("button",{name:downloadWords[lang][0],exact:true}).isVisible(),true);
+    assert.equal(await page.getByRole("button",{name:clearWords[lang][0],exact:true}).isVisible(),true);
+    assert.equal(requests.length,before+1);
+    largeTextCases++;
+  }
+  await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -822,8 +869,9 @@ try {
   assert.equal(documentTitleCases, 18);
   assert.equal(forcedColorCases, 2);
   assert.equal(printCases,2);
-  assert.equal(requests.length, 211, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, no external requests.`);
+  assert.equal(largeTextCases,3);
+  assert.equal(requests.length, 214, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, no external requests.`);
 } finally {
   await browser.close();
 }
