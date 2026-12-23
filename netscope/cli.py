@@ -304,7 +304,10 @@ def main() -> None:
         try:
             save_report(data, output)
         except OSError as exc:
-            _print_terminal(f"Could not save report: {exc}", sys.stderr)
+            message = f"Could not save report: {exc}"
+            if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+                message += " (Use a report path in an existing folder.)"
+            _print_terminal(message, sys.stderr)
             raise SystemExit(1) from None
         _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
 

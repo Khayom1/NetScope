@@ -324,6 +324,27 @@ class CLIReportOutputTests(unittest.TestCase):
                     self.assertNotIn("Saved report:", stderr)
                     self.assertEqual(set(root.iterdir()), before)
 
+    def test_missing_output_folder_explains_the_next_step_without_losing_json(self):
+        with tempfile.TemporaryDirectory() as directory:
+            parent = Path(directory) / "reports not yet created"
+            report = parent / "local.json"
+            stdout, stderr = self.run_report(report, "--json", expected_exit=1)
+            self.assertEqual(json.loads(stdout), self.data)
+            self.assertIn("Use a report path in an existing folder.", stderr)
+            self.assertEqual(len(stderr.splitlines()), 1)
+            self.assertFalse(parent.exists())
+
+    def test_non_directory_parent_gets_the_same_output_folder_hint(self):
+        with (
+            patch.object(cli, "save_report", side_effect=NotADirectoryError("not a directory")),
+            tempfile.TemporaryDirectory() as directory,
+        ):
+            report = Path(directory) / "local.json"
+            stdout, stderr = self.run_report(report, "--json", expected_exit=1)
+            self.assertEqual(json.loads(stdout), self.data)
+            self.assertIn("Use a report path in an existing folder.", stderr)
+            self.assertFalse(report.exists())
+
     def test_unresolvable_home_keeps_json_and_suggests_a_full_path(self):
         report = "~missing-home/net-report.json"
         with (
