@@ -75,6 +75,54 @@ const errors = [], unexpected = [];
 let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
 let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0, resultPlacementCases = 0, addressLabelCases = 0, compositionCases = 0;
 try {
+  const mobile = await browser.newContext({
+    serviceWorkers:"block", isMobile:true, hasTouch:true,
+    viewport:{width:360,height:800}, deviceScaleFactor:2,
+  });
+  const mobileRequests = [];
+  await mobile.route("**/*", async route => {
+    const request = route.request();
+    if (request.url() === fixtureOrigin + "/" && request.method() === "GET") {
+      await route.fulfill({contentType:"text/html; charset=utf-8",body:html});
+    } else if (request.url() === fixtureOrigin + "/api/run" && request.method() === "POST") {
+      mobileRequests.push(request.postDataJSON());
+      await route.fulfill({json:{ok:true,result:{status:"healthy",checks:{},findings:[]}}});
+    } else {
+      unexpected.push(request.url());
+      await route.abort();
+    }
+  });
+  const mobilePage = await mobile.newPage();
+  mobilePage.on("pageerror", error => errors.push(error.message));
+  await mobilePage.goto(fixtureOrigin + "/");
+  const mobileHost = mobilePage.locator("#target");
+  assert.deepEqual(await mobileHost.evaluate(field => ({
+    type:field.type, inputMode:field.inputMode, enterKeyHint:field.enterKeyHint,
+    autoCapitalize:field.autocapitalize, spellcheck:field.spellcheck,
+    autocorrect:field.getAttribute("autocorrect"),
+  })), {
+    type:"text", inputMode:"url", enterKeyHint:"go",
+    autoCapitalize:"none", spellcheck:false, autocorrect:"off",
+  }, "hint an address keyboard without requiring a URL scheme or rewriting the user’s text");
+  const mobileCases = [
+    {lang:"tg",host:"camera.example.invalid"},
+    {lang:"ru",host:"192.0.2.41"},
+    {lang:"en",host:"2001:db8::41"},
+  ];
+  for (const [i,{lang,host}] of mobileCases.entries()) {
+    await mobilePage.locator("#language").selectOption(lang);
+    await mobileHost.tap();
+    await mobileHost.fill(" " + host + " ");
+    assert.equal(mobileRequests.length, i, "editing an address never submits");
+    if (i === 0) await mobilePage.locator("#diagnose").tap();
+    else await mobileHost.press("Enter");
+    await mobilePage.getByRole("heading", {name:uiWords[lang].healthy,exact:true}).waitFor();
+    assert.deepEqual(mobileRequests.at(-1), {action:"diagnose",host,lang});
+    assert.equal(await mobilePage.locator("#resultTargetHost").textContent(), host);
+  }
+  assert.equal(mobileRequests.length, mobileCases.length, "no extra mobile requests");
+  await mobile.close();
+
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
   await context.route("**/*", async route => {
@@ -502,7 +550,7 @@ try {
   assert.equal(addressLabelCases, 9);
   assert.equal(compositionCases, 18);
   assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries, no external requests.`);
 } finally {
   await browser.close();
 }
