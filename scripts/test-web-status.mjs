@@ -314,6 +314,17 @@ try {
       await expectBusy("false");
       await expectResultPlacement("completed");
       assert.equal(await get("checks").locator(".check").count(), 4);
+      const tiles = get("checks").locator(".check");
+      assert.equal(await get("checks").evaluate(el => el.tagName), "DL", "native description list");
+      const expectedChecks = ["DNS","TCP 443","HTTPS","PING"];
+      const expectedStates = [pingWords[nextLanguage].passed,
+        uiWords[nextLanguage].failed, uiWords[nextLanguage].failed, pingWords[nextLanguage].partialLoss];
+      for (let i=0;i<expectedChecks.length;i++) {
+        const tile = tiles.nth(i);
+        assert.deepEqual(await tile.getByRole("term").allTextContents(), [expectedChecks[i]]);
+        assert.deepEqual(await tile.getByRole("definition").allTextContents(), [expectedStates[i]],
+          "each accessible check definition contains only that check’s current result");
+      }
       const finding = get("findings").locator(".finding");
       assert.equal(await finding.count(), 1);
       const findingText = finding.locator("p").first();
@@ -348,7 +359,7 @@ try {
       assert.equal(await get("resultTitle").textContent(), uiWords[lang].healthy, "completed heading follows language");
       assert.equal(await get("resultTag").textContent(), badgeWords[lang].healthy);
       assert.equal(await get("resultTag").getAttribute("class"), "tag healthy");
-      assert.deepEqual(await get("checks").locator(".check strong").allTextContents(),
+      assert.deepEqual(await get("checks").getByRole("definition").allTextContents(),
         [pingWords[lang].passed, uiWords[lang].failed, uiWords[lang].failed, pingWords[lang].partialLoss]);
       assert.equal(await get("findings").locator("h3").textContent(), resultFixture.findings[0].title);
       assert.equal(await get("findings").locator("p").first().textContent(), resultFixture.findings[0].why);
@@ -494,7 +505,7 @@ try {
         const pingTile = get("checks").locator(".check").filter({
           has: page.getByText("PING", {exact:true}),
         });
-        assert.equal(await pingTile.locator("strong").textContent(), pingWords[lang][key],
+        assert.equal(await pingTile.getByRole("definition").textContent(), pingWords[lang][key],
           `ping state for ${contextLabel}, fixture ${JSON.stringify(ping)}`);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
         assert.deepEqual(JSON.parse(await get("raw").textContent()).checks.ping, ping,

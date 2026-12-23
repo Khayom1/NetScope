@@ -174,6 +174,20 @@ python -m netscope.cli dns localhost --json --output report.txt
 
 The [example summary report](report.example.json) shows the output of `summary --json` with synthetic addresses and timings. Its `https_1_1_1_1.open` field reports TCP reachability, not a successful HTTPS response.
 
+### Read report timings
+
+These numbers measure different things. In a smart diagnosis JSON report:
+
+| Field | What it measures |
+|---|---|
+| `duration_ms` | Total time spent on the diagnosis, including all checks and any timeouts. |
+| `checks.dns.elapsed_ms` and `checks.tcp_443.elapsed_ms` | Time spent on each individual DNS lookup or TCP connection attempt, including a failed attempt. |
+| `checks.ping.statistics.avg_ms` | Average ping round-trip time, if the local command reports it. A missing value is not zero latency. |
+
+A slow ping or timeout can make the diagnosis take longer. None of these
+figures measures how long a page takes to load: the HTTPS check asks for
+response headers, not the full page.
+
 ### Share only what is needed
 
 For a support message, start with the relevant finding or HTTP code rather
