@@ -215,6 +215,21 @@ class CLIReportOutputTests(unittest.TestCase):
                 ("NetScope Report\n" + "=" * 40 + "\n" + stdout).encode("utf-8"),
             )
 
+    def test_markdown_export_warns_about_sharing_and_keeps_data_as_code(self):
+        self.data = {**self.data, "note": "Санҷиш ````\n<label> & spaces\u2028next"}
+        with tempfile.TemporaryDirectory() as directory:
+            report = Path(directory) / "for review.md"
+            stdout, stderr = self.run_report(report, "--json", "--save-format", "markdown")
+            self.assertEqual(json.loads(stdout), self.data)
+            self.assertEqual(stderr, f"Saved report: {report}\n")
+            heading, guidance, block = report.read_text(encoding="utf-8").split("\n\n", 2)
+            self.assertEqual(heading, "# NetScope Report")
+            self.assertIn("Review before sharing", guidance)
+            self.assertIn("not redacted", guidance)
+            lines = block.rstrip("\n").split("\n")
+            self.assertTrue(all(line.startswith("    ") for line in lines))
+            self.assertEqual(json.loads("\n".join(line[4:] for line in lines)), self.data)
+
     def test_save_format_without_output_is_rejected_before_diagnostics(self):
         stdout = io.StringIO()
         stderr = io.StringIO()
