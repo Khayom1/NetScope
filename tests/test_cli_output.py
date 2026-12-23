@@ -198,6 +198,42 @@ class CLIReportOutputTests(unittest.TestCase):
                     self.assertEqual((invoked / name).read_bytes(), expected)
                     self.assertEqual((direct / name).read_bytes(), expected)
 
+    def test_save_format_overrides_filename_independently_of_terminal_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            text_file = Path(directory) / "structured.log"
+            stdout, stderr = self.run_report(text_file, "--save-format", "json")
+            self.assertIn("NetScope — Network Diagnostics", stdout)
+            self.assertEqual(stderr, "")
+            self.assertEqual(json.loads(text_file.read_bytes()), self.data)
+
+            json_file = Path(directory) / "readable.json"
+            stdout, stderr = self.run_report(json_file, "--json", "--save-format=text")
+            self.assertEqual(json.loads(stdout), self.data)
+            self.assertEqual(stderr, f"Saved report: {json_file}\n")
+            self.assertEqual(
+                json_file.read_bytes(),
+                ("NetScope Report\n" + "=" * 40 + "\n" + stdout).encode("utf-8"),
+            )
+
+    def test_save_format_without_output_is_rejected_before_diagnostics(self):
+        stdout = io.StringIO()
+        stderr = io.StringIO()
+        args = ["netscope", "dns", "fixture.test", "--json", "--save-format=json"]
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(cli, "dns_lookup", return_value=self.data) as lookup,
+            patch.object(cli, "save_report") as save,
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
+            self.assertRaises(SystemExit) as exit_context,
+        ):
+            cli.main()
+        self.assertEqual(exit_context.exception.code, 2)
+        lookup.assert_not_called()
+        save.assert_not_called()
+        self.assertEqual(stdout.getvalue(), "")
+        self.assertIn("--save-format requires --output PATH", stderr.getvalue())
+
     def test_saved_reports_use_lf_when_the_platform_default_is_crlf(self):
         open_path = Path.open
 

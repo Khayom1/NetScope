@@ -25,6 +25,10 @@ class CLIReportHelpTests(unittest.TestCase):
                     "--output PATH save one UTF-8 file (.json for JSON, otherwise text)",
                     help_text,
                 )
+                self.assertIn(
+                    "--save-format {json,text} override the saved file format; requires --output",
+                    help_text,
+                )
 
     def test_top_level_help_points_to_command_help(self):
         result = subprocess.run(
