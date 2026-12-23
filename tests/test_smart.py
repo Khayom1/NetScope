@@ -130,6 +130,41 @@ class SmartDiagnosisTests(unittest.TestCase):
                     if i:
                         self.assertIn(retry.lower(), finding["action"].lower())
 
+    @unittest.skipUnless(hasattr(socket, "EAI_FAIL"), "platform does not expose EAI_FAIL")
+    def test_cli_distinguishes_resolver_failure_from_a_missing_name(self):
+        markers = {
+            "en": ("system resolver reported a failure", "does not show that the hostname is wrong"),
+            "ru": ("ошибка системной службы DNS", "не означает, что имя хоста неверно"),
+            "tg": ("ҳалкунандаи номҳо хато дод", "маънои нодуруст будани номи сомонаро надорад"),
+        }
+        host = "fixture.test"
+        failure = socket.gaierror(socket.EAI_FAIL, "synthetic resolver output")
+        for lang, (title, why) in markers.items():
+            with (
+                self.subTest(lang=lang),
+                patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                patch("netscope.cli.socket.getaddrinfo", side_effect=failure) as resolve,
+                patch("netscope.smart.cli.check_port", return_value={"open": False}) as connect,
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                patch("netscope.smart.urlopen", side_effect=OSError("fixture unavailable")) as fetch,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                cli.main()
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["status"], "problem")
+                dns = report["checks"]["dns"]
+                self.assertEqual(set(dns), {"host", "ok", "error", "elapsed_ms"})
+                self.assertFalse(dns["ok"])
+                self.assertEqual(dns["error"], str(failure))
+                self.assertEqual(len(report["findings"]), 1)
+                self.assertIn(title, report["findings"][0]["title"])
+                self.assertIn(why, report["findings"][0]["why"])
+                resolve.assert_called_once_with(host, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+                connect.assert_called_once_with(host, 443, 3.0)
+                ping.assert_called_once_with(host, count=3, timeout=3)
+                fetch.assert_called_once()
+                self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+
     def test_cli_reports_mixed_dns_and_https_results(self):
         markers = {
             "en": ("HTTPS responded", "could not be resolved"),

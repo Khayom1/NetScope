@@ -43,8 +43,11 @@ def _dns_lookup_with_reason(
         reason = None
         if isinstance(exc, TimeoutError):
             reason = "dns_timeout"
-        elif isinstance(exc, socket.gaierror) and exc.errno == socket.EAI_AGAIN:
-            reason = "dns_temporary"
+        elif isinstance(exc, socket.gaierror):
+            if exc.errno == socket.EAI_AGAIN:
+                reason = "dns_temporary"
+            elif exc.errno is not None and exc.errno == getattr(socket, "EAI_FAIL", None):
+                reason = "dns_resolver_failure"
         return {"host": host, "ok": False, "error": str(exc),
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, reason
 
