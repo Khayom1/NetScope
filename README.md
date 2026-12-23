@@ -22,6 +22,13 @@
 ## The problem, made understandable
 
 A connection can fail at several different layers. DNS may resolve while TCP is blocked. TCP may connect while HTTPS fails. Ping may time out even though the website is healthy.
+If the local DNS check fails but HTTPS receives an HTTP response, smart diagnosis marks the result as limited and explains both observations. A response shows reachability for that request, even when the HTTP status is an error.
+When DNS resolves and HTTPS receives a response even though the separate direct TCP/443 check failed, the explanation reports both facts. The HTTPS reachability result and raw TCP result stay separate.
+When the direct TCP check connects but the HTTPS library reports a timeout, smart diagnosis names the timeout and suggests retrying rather than treating it as an unspecified failure.
+If the HTTPS check returns HTTP 405, NetScope explains that the resource refused its HEAD request. It does not request the page a second time or assume a normal browser load will fail.
+If the HTTPS check returns [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), NetScope explains that the service limited requests and suggests waiting. It does not retry automatically or treat the response as a connection failure.
+When the HTTPS check ends on a [redirect status (301, 302, 303, 307 or 308)](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4), the report distinguishes the received response from a confirmed final page. This explanation does not change how the check handles redirects.
+[HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5) is a received HTTPS response: the service reports that its gateway did not get a timely reply from another server. This is different from NetScope waiting for a response and timing out.
 
 NetScope checks these signals separately, organizes the evidence, and explains what the results suggest — with practical next steps instead of an unexplained green or red light.
 
@@ -51,7 +58,7 @@ NetScope checks these signals separately, organizes the evidence, and explains w
 <li><strong>Interpretation</strong> — combine the evidence into a bounded diagnosis and suggested next steps.</li>
 </ol>
 
-A failed ping is **not** treated as proof that the internet is down. Firewalls, carriers and destination servers can block ICMP while DNS, TCP and HTTPS continue to work.
+A failed ping is **not** treated as proof that the internet is down. Firewalls, carriers and destination servers can block ICMP while DNS, TCP and HTTPS continue to work. A ping summary with 100% packet loss is reported as no replies, separately from an unavailable ping command.
 
 ## Quick start
 
@@ -134,11 +141,17 @@ python -m netscope.cli ipv6
 python -m netscope.cli trace github.com
 ```
 
-Add `--json` for structured terminal output or `--output report.json` / `--output report.txt` to save a local report.
+Add `--json` for structured terminal output or `--output PATH` to save a local report. See [Reports and evidence](#reports-and-evidence) for using both flags in scripts.
 
 ## Reports and evidence
 
-NetScope can produce machine-readable JSON and human-readable TXT output. Reports are generated on the device and saved only to the path you choose.
+```bash
+python -m netscope.cli dns localhost --json --output report.txt
+```
+
+- **Terminal:** `--json` puts one JSON document on stdout. With `--output`, the save confirmation goes to stderr. Without `--json`, the confirmation stays on stdout. If the terminal encoding cannot represent some characters, JSON uses Unicode escapes to preserve its values. Readable reports and save messages also escape characters the terminal cannot display; saved files stay in UTF-8. If a pipe closes before diagnostic output can be delivered, the CLI exits with code `1` without a Python traceback.
+- **File:** A `.json` filename saves JSON; a `.txt` filename saves a readable report, even when terminal output is JSON. Report files are written in UTF-8. Use different paths if you also redirect stdout to a file. Specify `--output` at most once, or omit it if you do not want a file. A repeated option, an explicitly empty path, or a directory-style path (such as `reports/` or `reports/.`) is a usage error (exit `2`) before diagnostics run. To save into an existing folder, include a filename, for example `--output reports/diagnosis.json`.
+- **Exit status:** If saving fails (for example, the destination is a directory or its parent does not exist), NetScope prints a save error to stderr and exits with code `1`. If a quoted `~` path cannot be expanded, use a full path. The diagnostic result already printed on stdout is still usable. A successful exit does not mean connectivity passed; examine the result fields. Pressing Ctrl+C cancels with exit code `130` and a short message on stderr.
 
 Review reports before sharing them. They may contain hostnames, IP addresses, timing information, and diagnostic error messages.
 

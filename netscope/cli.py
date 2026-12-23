@@ -2,16 +2,18 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import re
 import shutil
 import socket
 import subprocess
+import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
-VERSION = "0.3.0"
+from . import __version__ as VERSION
 
 
 def get_local_ip() -> str:
@@ -26,15 +28,27 @@ def get_local_ip() -> str:
 
 
 def dns_lookup(host: str, family: int = socket.AF_UNSPEC) -> dict[str, Any]:
+    return _dns_lookup_with_reason(host, family)[0]
+
+
+def _dns_lookup_with_reason(
+    host: str, family: int = socket.AF_UNSPEC,
+) -> tuple[dict[str, Any], str | None]:
+    """Resolve once and keep the optional diagnostic reason out of raw reports."""
     started = time.perf_counter()
     try:
         results = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM)
         addresses = sorted({item[4][0] for item in results})
         return {"host": host, "ok": bool(addresses), "addresses": addresses,
-                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
-    except (socket.gaierror, OSError) as exc:
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, None
+    except OSError as exc:
+        reason = None
+        if isinstance(exc, TimeoutError):
+            reason = "dns_timeout"
+        elif isinstance(exc, socket.gaierror) and exc.errno == socket.EAI_AGAIN:
+            reason = "dns_temporary"
         return {"host": host, "ok": False, "error": str(exc),
-                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, reason
 
 
 def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
@@ -106,6 +120,8 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
                 "statistics": parse_ping_output(output), "output": output}
     except FileNotFoundError:
         return {"host": host, "ok": False, "error": "ping command not found"}
+    except PermissionError:
+        return {"host": host, "ok": False, "error": "ping command permission denied"}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "ping command timed out"}
 
@@ -165,8 +181,30 @@ def build_report(host: str = "example.com") -> dict[str, Any]:
             "https_1_1_1_1": check_port("1.1.1.1", 443)}
 
 
+def _report_path(value: str) -> str:
+    if value == "":
+        raise argparse.ArgumentTypeError("provide a non-empty report path or omit --output")
+    # Path normalizes away trailing directory markers, even after an ordinary file.
+    if os.path.basename(value) in ("", "."):
+        raise argparse.ArgumentTypeError("provide a report filename, not a directory-style path")
+    return value
+
+
+class _SingleReportOutput(argparse.Action):
+    """Reject an ambiguous output before running diagnostics."""
+
+    def __call__(self, parser: argparse.ArgumentParser, namespace: argparse.Namespace,
+                 values: str, option_string: str | None = None) -> None:
+        if getattr(namespace, self.dest, None) is not None:
+            raise argparse.ArgumentError(self, "choose a single report destination")
+        setattr(namespace, self.dest, values)
+
+
 def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> None:
-    path = Path(filename).expanduser()
+    try:
+        path = Path(filename).expanduser()
+    except RuntimeError as exc:
+        raise OSError("use a full path; the home directory in --output could not be resolved.") from exc
     if as_json or path.suffix.lower() == ".json":
         content = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     else:
@@ -175,24 +213,45 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> N
     path.write_text(content, encoding="utf-8")
 
 
+def _print_terminal(text: str, stream: TextIO) -> None:
+    encoding = getattr(stream, "encoding", None)
+    if encoding:
+        try:
+            text.encode(encoding, "strict")
+        except UnicodeEncodeError:
+            text = text.encode(encoding, "backslashreplace").decode(encoding)
+    print(text, file=stream)
+
+
 def print_result(data: dict[str, Any], as_json: bool = False) -> None:
     if as_json:
-        print(json.dumps(data, indent=2, ensure_ascii=False))
+        content = json.dumps(data, indent=2, ensure_ascii=False)
+        encoding = getattr(sys.stdout, "encoding", None)
+        if encoding:
+            try:
+                content.encode(encoding, "strict")
+            except UnicodeEncodeError:
+                # Keep JSON lossless even when the output stream replaces bad characters.
+                content = json.dumps(data, indent=2, ensure_ascii=True)
+        print(content)
         return
-    print("\nNetScope — Network Diagnostics\n" + "=" * 34)
+    lines = ["\nNetScope — Network Diagnostics\n" + "=" * 34]
     for key, value in data.items():
-        print(f"\n{key.upper()}:")
+        lines.append(f"\n{key.upper()}:")
         if isinstance(value, dict):
             for subkey, subvalue in value.items():
-                print(f"  {subkey}: {subvalue}")
+                lines.append(f"  {subkey}: {subvalue}")
         else:
-            print(f"  {value}")
-    print()
+            lines.append(f"  {value}")
+    lines.append("")
+    _print_terminal("\n".join(lines), sys.stdout)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="netscope", description="Privacy-first network diagnostics. No root required.")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}",
+                        help="show the NetScope version and exit without diagnostics")
     sub = parser.add_subparsers(dest="command")
     summary = sub.add_parser("summary", help="show a quick network report")
     summary.add_argument("--host", default="example.com")
@@ -220,7 +279,8 @@ def main() -> None:
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         command.add_argument("--json", action="store_true")
-        command.add_argument("--output", help="save report to a JSON or TXT file")
+        command.add_argument("--output", type=_report_path, action=_SingleReportOutput,
+                             help="save report to one JSON or TXT file")
 
     args = parser.parse_args()
     if args.command in (None, "summary"):
@@ -242,12 +302,34 @@ def main() -> None:
         parser.print_help()
         return
 
-    print_result(data, getattr(args, "json", False))
+    as_json = getattr(args, "json", False)
+    print_result(data, as_json)
     output = getattr(args, "output", None)
     if output:
-        save_report(data, output, output.lower().endswith(".json"))
-        print(f"Saved report: {output}")
+        try:
+            save_report(data, output, output.lower().endswith(".json"))
+        except OSError as exc:
+            _print_terminal(f"Could not save report: {exc}", sys.stderr)
+            raise SystemExit(1) from None
+        _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
+
+
+def _run_cli() -> None:
+    try:
+        try:
+            main()
+        finally:
+            # Catch buffered writes before Python's interpreter shutdown.
+            sys.stdout.flush()
+    except BrokenPipeError:
+        # Prevent the interpreter from retrying the failed stdout flush on exit.
+        with open(os.devnull, "wb") as sink:
+            os.dup2(sink.fileno(), sys.stdout.fileno())
+        raise SystemExit(1) from None
+    except KeyboardInterrupt:
+        _print_terminal("NetScope interrupted.", sys.stderr)
+        raise SystemExit(130) from None
 
 
 if __name__ == "__main__":
-    main()
+    _run_cli()

@@ -1,0 +1,494 @@
+// Optional browser regression. App requests are fulfilled locally with fixtures.
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import {createRequire} from "node:module";
+import path from "node:path";
+
+const dependencyRoot = process.env.NETSCOPE_PLAYWRIGHT_DIR;
+if (!dependencyRoot) throw new Error("Set NETSCOPE_PLAYWRIGHT_DIR to a local Playwright installation.");
+const require = createRequire(path.resolve(dependencyRoot, "package.json"));
+const {chromium} = require("playwright");
+const html = await fs.readFile(process.env.NETSCOPE_FIXTURE_HTML ??
+  new URL("../netscope/static/index.html", import.meta.url), "utf8");
+const fixtureOrigin = "http://netscope-fixture.invalid";
+// Statistics are returned by the existing ping JSON contract, even on nonzero exit.
+const pingFixtures = [
+  ["partialLoss", {ok:false, returncode:1, statistics:{packet_loss_percent:33.3}}],
+  ["partialLoss", {ok:true, returncode:0, statistics:{packet_loss_percent:25}}],
+  ["passed", {ok:true, returncode:0, statistics:{packet_loss_percent:0}}],
+  ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:100}}],
+  ["noReply", {ok:true, returncode:0, statistics:{packet_loss_percent:100}}],
+  ["noReply", {ok:false, returncode:1, statistics:{}}],
+  ["noReply", {ok:false, error:"ping command not found"}],
+  ["noReply", {ok:false, returncode:1, statistics:{packet_loss_percent:"33.3"}}],
+  ["passed", {ok:true, returncode:0, statistics:{}}],
+];
+const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
+const addressLabels = {tg:"Сомона ё суроға барои санҷиш", ru:"Сайт или адрес для проверки",
+  en:"Website or host to diagnose"};
+const uiWords = {
+  tg: {checking:"Санҷиш…", running:"САНҶИШ", button:"Пайвастро санҷед ↗",
+    healthy:"Пайвасти бехатар дастрас аст", error:"Санҷиш анҷом наёфт", failed:"Ноком", tryLabel:"Чӣ кор кунед: "},
+  ru: {checking:"Проверка…", running:"ПРОВЕРКА", button:"Проверить соединение ↗",
+    healthy:"Защищённое соединение доступно", error:"Не удалось завершить проверку", failed:"Ошибка", tryLabel:"Что сделать: "},
+  en: {checking:"Checking…", running:"RUNNING", button:"Diagnose connection ↗",
+    healthy:"Your secure connection is reachable", error:"Could not complete diagnosis", failed:"Failed", tryLabel:"Try this: "},
+};
+const switchTo = {tg:"ru", ru:"en", en:"tg"};
+const localizedFinding = {
+  tg:{title:"Пайваст дастрас аст", why:"Ҷавоб гирифта шуд.", action:"Баъдтар санҷед."},
+  ru:{title:"Соединение доступно", why:"Получен ответ.", action:"Проверьте позже."},
+  en:{title:"Connection is reachable", why:"A response was received.", action:"Check again later."},
+};
+const targetLabelWords = {tg:"Суроғаи санҷиш:", ru:"Проверяемый адрес:", en:"Diagnosis target:"};
+const longTarget = "a".repeat(63) + "." + "b".repeat(63) + "." + "c".repeat(63) + ".example.invalid";
+const emptyHostWords = {
+  tg:"Номи сомона ё суроғаи онро ворид кунед.",
+  ru:"Введите адрес сайта или имя узла.",
+  en:"Enter a website or host to start the diagnosis.",
+};
+const serviceErrors = {
+  tg: {localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",
+    invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед."},
+  ru: {localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",
+    invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку."},
+  en: {localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",
+    invalidReply:"Could not read the local NetScope service response. Reload the page and try again."},
+};
+const pingWords = {
+  en: {partialLoss:"Partial loss", passed:"Passed", noReply:"No reply"},
+  ru: {partialLoss:"Частичная потеря", passed:"Успешно", noReply:"Нет ответа"},
+  tg: {partialLoss:"Талафи қисмӣ", passed:"Муваффақ", noReply:"Ҷавоб нест"},
+};
+const badgeWords = {
+  en: {healthy:"HEALTHY", limited:"LIMITED", problem:"PROBLEM"},
+  ru: {healthy:"ДОСТУПНО", limited:"ЧАСТИЧНО ДОСТУПНО", problem:"ПРОБЛЕМА"},
+  tg: {healthy:"ДАСТРАС", limited:"ҚИСМАН ДАСТРАС", problem:"МУШКИЛ"},
+};
+const badgeCasesByStatus = ["healthy", "limited", "problem", "fixture-status", undefined];
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.NETSCOPE_CHROMIUM,
+  args: ["--disable-background-networking", "--host-resolver-rules=MAP * ~NOTFOUND"],
+});
+const errors = [], unexpected = [];
+let cases = 0, pingCases = 0, languageCases = 0, badgeCases = 0, pendingLanguageCases = 0, completedLanguageCases = 0, findingLanguageCases = 0, emptyHostCases = 0;
+let pendingFocusCases = 0, targetCases = 0, serviceErrorCases = 0, resultPlacementCases = 0, addressLabelCases = 0;
+try {
+  const context = await browser.newContext({serviceWorkers: "block"});
+  const requests = [];
+  await context.route("**/*", async route => {
+    const request = route.request();
+    if (request.url() === fixtureOrigin + "/" && request.method() === "GET") {
+      await route.fulfill({contentType: "text/html; charset=utf-8", body: html});
+    } else if (request.url() === fixtureOrigin + "/api/run" && request.method() === "POST") {
+      requests.push({route, body: request.postDataJSON()});
+    } else {
+      unexpected.push(request.url());
+      await route.abort();
+    }
+  });
+  const page = await context.newPage();
+  const cdp = await context.newCDPSession(page);
+  page.on("pageerror", error => errors.push(error.message));
+  for (const width of [320, 360, 1280]) {
+    await page.setViewportSize({width, height: 800});
+    await page.goto(fixtureOrigin + "/");
+    const get = id => page.locator("#" + id);
+    assert.equal(await get("resultTarget").isVisible(), false, "no target caption before submission");
+    const expectBusy = async (value) => {
+      await page.waitForFunction((busy) => document.querySelector("#result")
+        .getAttribute("aria-busy") === busy, value, {timeout: 3000});
+      assert.equal(await get("diagnosisStatus").textContent(),
+        await get("resultTitle").textContent(), "announce only the current status");
+    };
+    const expectPendingLanguage = async (lang) => {
+      await expectBusy("true");
+      const t = uiWords[lang];
+      assert.equal(await get("resultTitle").textContent(), t.checking, "pending heading follows language");
+      assert.equal(await get("diagnosisStatus").textContent(), t.checking, "live status follows language");
+      assert.equal(await get("resultTag").textContent(), t.running, "pending badge follows language");
+      assert.equal(await get("diagnose").textContent(), t.checking, "disabled button still says checking");
+      assert.equal(await get("diagnose").isDisabled(), true);
+      assert.equal(await get("resultTag").getAttribute("class"), "tag");
+    };
+    for (const lang of ["tg", "ru", "en"]) {
+      await get("language").selectOption(lang);
+      const languageName = languageNames[lang];
+      assert.equal(await get("languageLabel").textContent(), languageName);
+      const namedLanguage = page.getByRole("combobox", {name: languageName, exact: true});
+      assert.equal(await namedLanguage.count(), 1, `localized combobox name: ${lang} @ ${width}px`);
+      assert.equal(await namedLanguage.inputValue(), lang);
+      languageCases += 1;
+      const fieldLabel = page.locator('label[for="target"]');
+      const address = page.getByRole("textbox", {name: addressLabels[lang], exact:true});
+      const beforeLabel = requests.length;
+      await address.fill("label.example.invalid");
+      assert.equal(await fieldLabel.isVisible(), true, "address label remains visible with a filled field");
+      assert.equal(await fieldLabel.textContent(), addressLabels[lang]);
+      assert.equal(await address.evaluate(el => el.labels?.length), 1, "native label association");
+      await page.locator("#diagnose").focus();
+      await fieldLabel.click();
+      assert.equal(await address.evaluate(el => document.activeElement === el), true, "clicking the label focuses the field");
+      assert.equal(await address.inputValue(), "label.example.invalid", "label does not change the address");
+      assert.equal(requests.length, beforeLabel, "label never submits a diagnosis");
+      addressLabelCases += 1;
+      const header = await page.evaluate(() => {
+        const top = document.querySelector(".top");
+        const controls = [".brand", "#languageLabel", "#language", "#privacyPill"];
+        const bounds = element => {
+          const {left, right, top, bottom} = element.getBoundingClientRect();
+          return {left, right, top, bottom};
+        };
+        return {top: bounds(top), controls: controls.map(s => bounds(top.querySelector(s))),
+          documentWidth: document.documentElement.scrollWidth};
+      });
+      const contextLabel = `${lang} @ ${width}px`;
+      assert.equal(header.documentWidth, width, `horizontal page overflow: ${contextLabel}`);
+      for (const control of header.controls) {
+        assert.ok(control.left >= header.top.left && control.right <= header.top.right,
+          `header control outside content bounds: ${contextLabel} ${JSON.stringify(control)}`);
+      }
+      const [brand, languageLabel] = header.controls;
+      if (width === 320) assert.ok(brand.bottom <= languageLabel.top,
+        `brand and controls should stack at 320px: ${contextLabel}`);
+      if (width === 1280) assert.ok(brand.top < languageLabel.bottom &&
+        languageLabel.top < brand.bottom, `desktop header should stay on one row: ${contextLabel}`);
+      const nextLanguage = switchTo[lang];
+      const expectTarget = async (host, uiLanguage, phase) => {
+        const caption = get("resultTarget");
+        assert.equal(await caption.isVisible(), true, "visible diagnosis target: " + phase + " " + contextLabel);
+        assert.equal(await caption.locator("span").textContent(), targetLabelWords[uiLanguage]);
+        assert.equal(await caption.locator("bdi").textContent(), host);
+        assert.equal(await caption.locator("bdi").getAttribute("dir"), "auto");
+        assert.equal(await get("result").getAttribute("aria-describedby"), "resultTarget");
+        const {root} = await cdp.send("DOM.getDocument");
+        const {nodeId} = await cdp.send("DOM.querySelector", {nodeId:root.nodeId,selector:"#result"});
+        const {nodes} = await cdp.send("Accessibility.getPartialAXTree", {nodeId,fetchRelatives:false});
+        assert.equal(nodes[0].description?.value, targetLabelWords[uiLanguage] + " " + host);
+        const fits = await caption.evaluate(el => el.scrollWidth <= el.clientWidth);
+        assert.equal(fits, true, "long target fits within result caption");
+        targetCases += 1;
+      };
+      const expectResultPlacement = async (phase) => {
+        const placement = await page.evaluate(() => {
+          const button = document.querySelector("#diagnose").getBoundingClientRect();
+          const result = document.querySelector("#result").getBoundingClientRect();
+          const title = document.querySelector("#resultTitle").getBoundingClientRect();
+          const cards = document.querySelector(".grid").getBoundingClientRect();
+          return {buttonBottom:button.bottom, resultTop:result.top, resultBottom:result.bottom,
+            titleTop:title.top, titleBottom:title.bottom, cardsTop:cards.top, viewport:window.innerHeight};
+        });
+        const label = `${phase}, ${contextLabel}: ${JSON.stringify(placement)}`;
+        assert.ok(placement.buttonBottom <= placement.resultTop &&
+          placement.resultTop - placement.buttonBottom < 80, "diagnosis stays near its button: " + label);
+        assert.ok(placement.resultBottom <= placement.cardsTop, "diagnosis appears before feature cards: " + label);
+        assert.ok(placement.titleTop >= 0 && placement.titleBottom <= placement.viewport,
+          "diagnosis heading is visible without scrolling: " + label);
+        resultPlacementCases += 1;
+      };
+      const firstCount = requests.length;
+      const first = page.waitForRequest(fixtureOrigin + "/api/run");
+      await get("target").fill("first.example.invalid");
+      if (width === 360) {
+        await get("diagnose").focus();
+        await page.keyboard.press("Enter");
+      } else {
+        await get("diagnose").click();
+      }
+      await first;
+      await expectPendingLanguage(lang);
+      await expectResultPlacement("pending");
+      const button = get("diagnose");
+      assert.equal(await button.evaluate(el => el === document.activeElement), true,
+        `diagnose retains focus while pending: ${contextLabel}`);
+      const {root: focusRoot} = await cdp.send("DOM.getDocument");
+      const {nodeId: buttonId} = await cdp.send("DOM.querySelector",
+        {nodeId:focusRoot.nodeId, selector:"#diagnose"});
+      const {nodes: focusNodes} = await cdp.send("Accessibility.getPartialAXTree",
+        {nodeId:buttonId, fetchRelatives:false});
+      assert.equal(focusNodes[0].properties.find(p => p.name === "disabled")?.value.value, true);
+      assert.equal(focusNodes[0].properties.find(p => p.name === "focused")?.value.value, true);
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Space");
+      await button.evaluate(el => el.click());
+      assert.equal(requests.length, firstCount + 1, "activation of the unavailable button does not submit");
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await get("target").evaluate(el => el === document.activeElement), true);
+      await page.keyboard.press("Tab");
+      assert.equal(await button.evaluate(el => el === document.activeElement), true, "button remains in tab order");
+      pendingFocusCases += 1;
+      const success = requests.at(-1);
+      assert.deepEqual(success.body, {action:"diagnose",host:"first.example.invalid",lang});
+      await get("target").fill("draft.example.invalid");
+      await get("language").selectOption(nextLanguage);
+      await expectPendingLanguage(nextLanguage);
+      await expectTarget("first.example.invalid", nextLanguage, "pending after editing input");
+      assert.equal(requests.length, firstCount + 1, "editing or changing language does not submit during success");
+      const resultFixture = {
+        host:"first.example.invalid", status:"healthy",
+        checks:{dns:{ok:true}, ping:{ok:false, statistics:{packet_loss_percent:33.3}}},
+        findings:[localizedFinding[lang]],
+      };
+      await success.route.fulfill({json: {ok:true,result:resultFixture}});
+      await expectBusy("false");
+      await expectResultPlacement("completed");
+      assert.equal(await get("checks").locator(".check").count(), 4);
+      const finding = get("findings").locator(".finding");
+      assert.equal(await finding.count(), 1);
+      const expectFindingLanguages = async (uiLanguage) => {
+        assert.equal(await page.locator("html").getAttribute("lang"), uiLanguage);
+        assert.equal(await finding.locator(`h3:lang(${lang})`).textContent({timeout: 1000}), localizedFinding[lang].title);
+        assert.equal(await finding.locator(`p:lang(${lang})`).first().textContent({timeout: 1000}), localizedFinding[lang].why);
+        assert.equal(await finding.locator(`p:last-child span:lang(${lang})`).textContent({timeout: 1000}), localizedFinding[lang].action);
+        assert.equal(await finding.locator(`p:last-child b:lang(${uiLanguage})`).textContent({timeout: 1000}), uiWords[uiLanguage].tryLabel);
+        findingLanguageCases += 1;
+      };
+      await expectFindingLanguages(nextLanguage);
+      assert.equal(await get("details").isVisible(), true);
+      await get("details").locator("summary").click();
+      assert.match(await get("raw").innerText(), /first\.example\.invalid/);
+      assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].healthy);
+      await expectTarget("first.example.invalid", nextLanguage, "completed success after editing input");
+      assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
+      pendingLanguageCases += 1;
+      const originalFinding = await get("findings").locator(".finding").elementHandle();
+      assert.ok(originalFinding);
+      const originalRaw = await get("raw").textContent();
+      await get("language").selectOption(lang);
+      await expectBusy("false");
+      assert.equal(await get("resultTitle").textContent(), uiWords[lang].healthy, "completed heading follows language");
+      assert.equal(await get("resultTag").textContent(), badgeWords[lang].healthy);
+      assert.equal(await get("resultTag").getAttribute("class"), "tag healthy");
+      assert.deepEqual(await get("checks").locator(".check strong").allTextContents(),
+        [pingWords[lang].passed, uiWords[lang].failed, uiWords[lang].failed, pingWords[lang].partialLoss]);
+      assert.equal(await get("findings").locator("h3").textContent(), resultFixture.findings[0].title);
+      assert.equal(await get("findings").locator("p").first().textContent(), resultFixture.findings[0].why);
+      assert.equal(await get("findings").locator("p").last().textContent(),
+        uiWords[lang].tryLabel + resultFixture.findings[0].action);
+      await expectFindingLanguages(lang);
+      assert.equal(await originalFinding.evaluate(el => el.isConnected), true, "preserve server prose nodes");
+      await originalFinding.dispose();
+      assert.deepEqual(JSON.parse(originalRaw), resultFixture);
+      assert.equal(await get("raw").textContent(), originalRaw, "changing language leaves raw JSON unchanged");
+      assert.equal(await get("details").evaluate(el => el.open), true, "changing language keeps open details open");
+      assert.equal(requests.length, firstCount + 1, "changing language does not resubmit a completed result");
+      completedLanguageCases += 1;
+
+      const before = requests.length;
+      const second = page.waitForRequest(fixtureOrigin + "/api/run");
+      await get("target").fill("  " + longTarget + "  ");
+      await get("target").press("Enter");
+      await second;
+      await get("language").selectOption(nextLanguage);
+      await expectPendingLanguage(nextLanguage);
+      await get("target").fill("another-draft.example.invalid");
+      await get("target").press("Enter");
+      await expectTarget(longTarget, nextLanguage, "pending longer target");
+      assert.equal(await get("checks").locator(".check").count(), 0, "old check tiles cleared");
+      assert.equal(await get("findings").locator(".finding").count(), 0, "old findings cleared");
+      assert.equal(await get("raw").textContent(), "", "old JSON cleared");
+      assert.equal(await get("details").isHidden(), true, "no details while waiting");
+      assert.equal(await get("resultTag").getAttribute("class"), "tag", "no stale color");
+      assert.equal(requests.length, before + 1, "no duplicate submit while waiting");
+
+      const failure = requests.at(-1);
+      assert.deepEqual(failure.body, {action:"diagnose",host:longTarget,lang});
+      await failure.route.fulfill({status:400,json:{ok:false,error:"Fixture error"}});
+      await expectBusy("false");
+      assert.equal(await get("diagnose").isEnabled(), true);
+      assert.equal(await get("findings").innerText(), "Fixture error");
+      assert.equal(await get("checks").locator(".check").count(), 0);
+      assert.equal(await get("details").isHidden(), true);
+      assert.equal(await get("diagnosisStatus").getAttribute("role"), "status");
+      assert.equal(await get("result").getAttribute("aria-live"), null);
+      assert.equal(await get("resultTitle").textContent(), uiWords[nextLanguage].error);
+      assert.equal(await get("diagnose").textContent(), uiWords[nextLanguage].button);
+      pendingLanguageCases += 1;
+      await get("language").selectOption(lang);
+      await expectBusy("false");
+      assert.equal(await get("resultTitle").textContent(), uiWords[lang].error, "completed error heading follows language");
+      await expectTarget(longTarget, lang, "completed error and locale switch");
+      assert.equal(await get("resultTag").textContent(), uiWords[lang].failed);
+      assert.equal(await get("resultTag").getAttribute("class"), "tag problem");
+      assert.equal(await get("findings").innerText(), "Fixture error", "preserve the server error unchanged");
+      assert.equal(await get("raw").textContent(), "");
+      assert.equal(await get("details").isHidden(), true);
+      assert.equal(requests.length, before + 1, "changing language does not retry a failed request");
+      completedLanguageCases += 1;
+
+      const preservedTitle = await get("resultTitle").textContent();
+      for (const [value, trigger] of [["", "click"], ["   ", "Enter"]]) {
+        await get("target").fill(value);
+        if (trigger === "click") await get("diagnose").click();
+        else await get("target").press(trigger);
+        assert.equal(await get("target").evaluate(el => el === document.activeElement), true);
+        assert.equal(await get("target").getAttribute("aria-invalid"), "true",
+          "empty host is marked invalid (" + trigger + ", " + contextLabel + ")");
+        assert.equal(await get("target").getAttribute("aria-describedby"), "targetError");
+        const message = get("targetError");
+        assert.equal(await message.isVisible(), true);
+        assert.equal(await message.getAttribute("role"), "alert");
+        assert.equal(await message.textContent(), emptyHostWords[lang]);
+        const {root} = await cdp.send("DOM.getDocument");
+        const {nodeId} = await cdp.send("DOM.querySelector", {nodeId:root.nodeId,selector:"#target"});
+        const {nodes} = await cdp.send("Accessibility.getPartialAXTree", {nodeId,fetchRelatives:false});
+        assert.equal(nodes[0].description?.value, emptyHostWords[lang]);
+        assert.equal(await get("resultTitle").textContent(), preservedTitle, "keep previous result visible");
+        assert.equal(requests.length, before + 1, "empty host never submits");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await get("language").selectOption(nextLanguage);
+        assert.equal(await message.textContent(), emptyHostWords[nextLanguage], "open error follows interface language");
+        assert.equal(requests.length, before + 1, "switching language does not submit");
+        await get("language").selectOption(lang);
+        await get("target").fill("  still-correcting.example.invalid  ");
+        assert.equal(await message.isVisible(), false, "correction clears the error");
+        assert.equal(await get("target").getAttribute("aria-invalid"), null);
+        assert.equal(await get("target").getAttribute("aria-describedby"), null);
+        assert.equal(requests.length, before + 1, "typing a correction does not submit");
+        emptyHostCases += 1;
+      }
+      for (const [errorKey, completeRequest] of [
+        ["localUnavailable", route => route.abort("failed")],
+        ["invalidReply", route => route.fulfill({status:502, contentType:"text/html", body:"<h1>Bad gateway</h1>"})],
+        ["invalidReply", route => route.fulfill({status:500, json:{ok:false}})],
+        ["invalidReply", route => route.fulfill({json:{ok:true,result:{status:"healthy"}}})],
+      ]) {
+        const beforeService = requests.length;
+        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        await get("diagnose").click();
+        await next;
+        await expectBusy("true");
+        await completeRequest(requests.at(-1).route);
+        await expectBusy("false");
+        assert.equal(await get("diagnose").isEnabled(), true);
+        assert.equal(await get("findings").innerText(), serviceErrors[lang][errorKey],
+          `localized service failure: ${errorKey}, ${contextLabel}`);
+        assert.equal(await get("checks").locator(".check").count(), 0);
+        assert.equal(await get("details").isHidden(), true);
+        assert.equal(await get("raw").textContent(), "");
+        await get("language").selectOption(nextLanguage);
+        assert.equal(await get("findings").innerText(), serviceErrors[nextLanguage][errorKey],
+          "a previously displayed service failure follows the current interface language");
+        assert.equal(requests.length, beforeService + 1, "no implicit retry after a service failure");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        await get("language").selectOption(lang);
+        serviceErrorCases += 1;
+      }
+      cases += 1;
+      for (const [key, ping] of pingFixtures) {
+        const beforePing = requests.length;
+        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        await get("diagnose").click();
+        await next;
+        await expectBusy("true");
+        assert.equal(requests.length, beforePing + 1);
+        await requests.at(-1).route.fulfill({json: {ok:true,result:{
+          host:"second.example.invalid", status:"healthy", checks:{ping}, findings:[],
+        }}});
+        await expectBusy("false");
+        const pingTile = get("checks").locator(".check").filter({
+          has: page.getByText("PING", {exact:true}),
+        });
+        assert.equal(await pingTile.locator("strong").textContent(), pingWords[lang][key],
+          `ping state for ${contextLabel}, fixture ${JSON.stringify(ping)}`);
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        assert.deepEqual(JSON.parse(await get("raw").textContent()).checks.ping, ping,
+          "technical details preserve the source ping result");
+        pingCases += 1;
+      }
+      for (const sourceStatus of badgeCasesByStatus) {
+        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        await get("diagnose").click();
+        await next;
+        await expectBusy("true");
+        const fixtureResult = {
+          host:"second.example.invalid",
+          ...(sourceStatus === undefined ? {} : {status:sourceStatus}),
+          checks:{}, findings:[],
+        };
+        await requests.at(-1).route.fulfill({json: {ok:true, result:fixtureResult}});
+        await expectBusy("false");
+        const status = sourceStatus ?? "limited";
+        assert.equal(await get("resultTag").textContent(),
+          badgeWords[lang][status] ?? "FIXTURE-STATUS", `badge text for ${contextLabel}: ${status}`);
+        assert.equal(await get("resultTag").getAttribute("class"), "tag " + status,
+          "keep the canonical status class");
+        assert.deepEqual(JSON.parse(await get("raw").textContent()), fixtureResult,
+          "technical details preserve the canonical result");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+        badgeCases += 1;
+      }
+    }
+  }
+  const storageOrigin = "http://netscope-storage.invalid";
+  let storageCases = 0;
+  for (const mode of ["blocked", "quota", "normal"]) {
+    const storageRequests = [];
+    const storagePage = await context.newPage();
+    await storagePage.addInitScript(mode => {
+      if (mode === "blocked") {
+        Object.defineProperty(window, "localStorage", {get() {
+          throw new DOMException("Storage access denied", "SecurityError");
+        }});
+      } else if (mode === "quota") {
+        localStorage.setItem("netscope-language", "ru");
+        Storage.prototype.setItem = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
+      } else if (!sessionStorage.getItem("storage-test-started")) {
+        localStorage.removeItem("netscope-language");
+        sessionStorage.setItem("storage-test-started", "true");
+      }
+    }, mode);
+    await storagePage.route("**/*", async route => {
+      const req = route.request();
+      if (req.url() === storageOrigin + "/" && req.method() === "GET") {
+        await route.fulfill({contentType: "text/html; charset=utf-8", body: html});
+      } else if (req.url() === storageOrigin + "/api/run" && req.method() === "POST") {
+        storageRequests.push(req.postDataJSON());
+        await route.fulfill({json:{ok:true,result:{status:"healthy",checks:{},findings:[]}}});
+      } else {
+        unexpected.push(req.url());
+        await route.abort();
+      }
+    });
+    storagePage.on("pageerror", error => errors.push(error.message));
+    await storagePage.goto(storageOrigin + "/");
+    const initial = mode === "quota" ? "ru" : "tg";
+    assert.equal(await storagePage.locator("html").getAttribute("lang"), initial, mode + " initial language");
+    assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords[initial].button);
+    await storagePage.locator("#language").selectOption("en");
+    assert.equal(await storagePage.locator("html").getAttribute("lang"), "en", mode + " language switch");
+    assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords.en.button);
+    assert.deepEqual(storageRequests, [], "language selection never starts a diagnosis");
+    await storagePage.locator("#target").fill("storage.example.invalid");
+    await storagePage.locator("#diagnose").click();
+    await storagePage.getByRole("heading", {name: uiWords.en.healthy, exact:true}).waitFor();
+    assert.deepEqual(storageRequests, [{action:"diagnose",host:"storage.example.invalid",lang:"en"}]);
+    await storagePage.reload();
+    assert.equal(await storagePage.locator("html").getAttribute("lang"),
+      mode === "normal" ? "en" : initial, mode + " reload language");
+    assert.equal(storageRequests.length, 1, "reload never starts a diagnosis");
+    await storagePage.close();
+    storageCases += 1;
+  }
+  assert.equal(storageCases, 3);
+  await context.close();
+  assert.deepEqual(errors, [], "no page errors");
+  assert.deepEqual(unexpected, [], "no external requests (all unrecognized requests are blocked)");
+  assert.equal(pingCases, 81);
+  assert.equal(languageCases, 9);
+  assert.equal(badgeCases, 45);
+  assert.equal(pendingLanguageCases, 18);
+  assert.equal(completedLanguageCases, 18);
+  assert.equal(findingLanguageCases, 18);
+  assert.equal(emptyHostCases, 18);
+  assert.equal(pendingFocusCases, 9);
+  assert.equal(targetCases, 36);
+  assert.equal(serviceErrorCases, 36);
+  assert.equal(resultPlacementCases, 18);
+  assert.equal(addressLabelCases, 9);
+  assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${storageCases}/3 language storage states, no external requests.`);
+} finally {
+  await browser.close();
+}

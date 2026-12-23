@@ -19,9 +19,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         raise ValueError("lang must be en, ru or tg")
 
     started = time.perf_counter()
-    dns = cli.dns_lookup(host)
+    dns, dns_reason = cli._dns_lookup_with_reason(host)
     tcp = cli.check_port(host, 443, timeout)
     https: dict[str, Any] = {"checked": True, "ok": False}
+    https_timed_out = False
     try:
         request = Request("https://" + host + "/", method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
@@ -33,7 +34,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         https.update({"ok": True, "status_code": exc.code,
                       "note": "The server returned an HTTP error status."})
     except (URLError, OSError, TimeoutError) as exc:
-        https["error"] = str(getattr(exc, "reason", exc))[:240]
+        detail = getattr(exc, "reason", exc)
+        https["error"] = str(detail)[:240]
+        https_timed_out = isinstance(detail, TimeoutError)
 
     ping = cli.ping_host(host, count=3, timeout=max(1, int(timeout)))
     checks = {"dns": dns, "tcp_443": tcp, "https": https, "ping": ping}
@@ -44,17 +47,55 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: the hostname could not be resolved",
             "dns_why": "DNS did not return an address for this host.",
             "dns_action": "Check the hostname, try another network, or compare DNS settings.",
-            "secure_title": "The secure connection could not be established",
-            "secure_why": "DNS worked, but TCP port 443 or the HTTPS request failed.",
-            "secure_action": "Check firewall, VPN, captive portal, carrier restrictions, and whether the host is online.",
+            "dns_temporary_title": "DNS: temporary resolution failure",
+            "dns_temporary_why": "The system resolver reported a temporary error while looking up the hostname.",
+            "dns_retry_action": "Try again. If it persists, check the network connection and DNS settings.",
+            "dns_timeout_title": "DNS: the lookup timed out",
+            "dns_timeout_why": "The system reported a timeout while looking up the hostname.",
+            "dns_https_title": "HTTPS responded despite a local DNS failure",
+            "dns_https_why": "The local DNS check failed, but the HTTPS request received an HTTP response. The checks can use different paths.",
+            "dns_https_action": "Use the HTTP status to assess the request. If the DNS failure repeats, review local DNS and proxy settings.",
+
+            "https_failed_title": "TCP port 443 was reachable, but HTTPS failed",
+            "https_failed_why": "DNS resolved the host and the TCP check connected, but the HTTPS request did not succeed.",
+            "https_failed_action": "Check the device's date and time, HTTPS proxy settings, and whether the service is working.",
+            "https_timeout_title": "TCP port 443 was reachable, but the HTTPS request timed out",
+            "https_timeout_why": "The separate TCP check connected, but the HTTPS request reached its time limit.",
+            "https_timeout_action": "Try again. If only this service keeps timing out, check its status.",
+            "tcp_failed_title": "NetScope could not reach TCP port 443",
+            "tcp_failed_why": "DNS resolved the host, but the TCP check could not connect and the HTTPS request did not succeed.",
+            "tcp_failed_action": "Check if the service is online and whether your network, firewall, or VPN allows the connection.",
+            "tcp_https_title": "HTTPS responded, but the direct TCP check failed",
+            "tcp_https_why": "The direct check could not connect to TCP port 443, but the separate HTTPS request received an HTTP response. The checks can use different paths.",
+            "tcp_https_action": "Use the HTTP status to assess the request. If an app needs a direct connection, review its network and HTTPS proxy settings.",
             "healthy_title": "The secure connection is reachable",
             "healthy_why": "NetScope resolved the host and received a successful HTTPS response or HTTP status.",
             "healthy_action": "If an app still fails, check that app's own server, account, proxy, or configuration.",
+            "http_title": "The HTTPS request returned HTTP {code}",
+            "http_why": "An HTTP error response is not proof that the connection failed, but the request did not succeed.",
+            "http_redirect_why": "The check ended on a redirect and did not receive a final response from the destination.",
+            "http_redirect_action": "Open the original address in a browser to check whether the final page loads.",
+            "http_4xx": "Check the URL and whether the service requires access or sign-in.",
+            "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
+            "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
+            "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
+            "http_429_action": "Wait before trying again. Follow any retry guidance from the service.",
+            "http_504_why": "NetScope received an HTTPS response. The service says its gateway or proxy did not get a timely reply from another server.",
+            "http_504_action": "Check the service's status and try again later.",
+            "http_5xx": "Retry later or check the service's status.",
             "loss_title": "Packet loss was reported by ping",
             "loss_why": "{loss}% packet loss can cause delays or interruptions.",
             "loss_action": "Repeat the test; compare Wi-Fi/mobile data and move closer to the access point.",
+            "ping_no_replies_title": "Ping reported no replies",
+            "ping_no_replies_why": "The ping summary reported 100% packet loss for this check.",
             "ping_title": "Ping was unavailable or blocked",
             "ping_why": "The ping command did not receive replies.",
+            "ping_missing_why": "The local ping command was not found.",
+            "ping_missing_action": "Use the DNS, TCP and HTTPS results. To test ping separately, check that the ping utility is installed.",
+            "ping_permission_why": "Permission to start the local ping command was denied.",
+            "ping_permission_action": "Use the DNS, TCP and HTTPS results. If ping is necessary, ask the device administrator whether it is allowed.",
+            "ping_timeout_why": "The local ping command reached its time limit.",
+            "ping_timeout_action": "Repeat the ping check or use the DNS, TCP and HTTPS results.",
             "ping_action": "This alone does not mean the internet is down; some networks block ICMP. Use the DNS, TCP and HTTPS results.",
             "latency_title": "Ping latency is high",
             "latency_why": "Average round-trip time was {avg} ms.",
@@ -64,17 +105,55 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: не удалось определить IP-адрес сайта",
             "dns_why": "DNS не вернул IP-адрес для этого имени хоста.",
             "dns_action": "Проверьте адрес сайта, попробуйте другую сеть или сравните настройки DNS.",
-            "secure_title": "Не удалось установить защищённое соединение",
-            "secure_why": "DNS работает, но подключение к TCP-порту 443 или запрос HTTPS завершились ошибкой.",
-            "secure_action": "Проверьте брандмауэр, VPN, страницу авторизации Wi-Fi, ограничения оператора и доступность сайта.",
+            "dns_temporary_title": "DNS: временная ошибка при определении адреса",
+            "dns_temporary_why": "Системная служба DNS сообщила о временной ошибке при поиске IP-адреса.",
+            "dns_retry_action": "Повторите проверку. Если ошибка повторяется, проверьте подключение и настройки DNS.",
+            "dns_timeout_title": "DNS: истекло время ожидания",
+            "dns_timeout_why": "Система сообщила, что время ожидания при поиске IP-адреса истекло.",
+            "dns_https_title": "HTTPS ответил, несмотря на ошибку локального DNS",
+            "dns_https_why": "Локальная проверка DNS не удалась, но запрос HTTPS получил ответ HTTP. Проверки могут выполняться по разным путям.",
+            "dns_https_action": "Оцените запрос по коду HTTP. Если ошибка DNS повторяется, проверьте локальные настройки DNS и прокси.",
+
+            "https_failed_title": "TCP-порт 443 доступен, но запрос HTTPS завершился ошибкой",
+            "https_failed_why": "DNS определил адрес, и проверка TCP подключилась к серверу, но запрос HTTPS не удался.",
+            "https_failed_action": "Проверьте дату и время на устройстве, настройки HTTPS-прокси и состояние сервиса.",
+            "https_timeout_title": "TCP-порт 443 доступен, но истекло время ожидания запроса HTTPS",
+            "https_timeout_why": "Отдельная проверка TCP установила соединение, но время ожидания запроса HTTPS истекло.",
+            "https_timeout_action": "Повторите попытку. Если время ожидания истекает только у этого сервиса, проверьте его состояние.",
+            "tcp_failed_title": "Соединиться с TCP-портом 443 не удалось",
+            "tcp_failed_why": "DNS определил адрес, но проверка TCP не смогла подключиться, а запрос HTTPS не удался.",
+            "tcp_failed_action": "Проверьте, работает ли сервис и разрешено ли подключение в настройках сети, брандмауэра или VPN.",
+            "tcp_https_title": "HTTPS ответил, но прямая проверка TCP не удалась",
+            "tcp_https_why": "Прямое подключение к TCP-порту 443 не удалось, но отдельный запрос HTTPS получил ответ HTTP. Проверки могут выполняться по разным путям.",
+            "tcp_https_action": "Оцените запрос по коду HTTP. Если приложению нужно прямое подключение, проверьте его настройки сети и HTTPS-прокси.",
             "healthy_title": "Защищённое соединение доступно",
             "healthy_why": "NetScope определил адрес сайта и получил ответ HTTPS или HTTP.",
             "healthy_action": "Если приложение всё ещё не работает, проверьте его сервер, учётную запись, прокси и настройки.",
+            "http_title": "На запрос HTTPS получен ответ HTTP {code}",
+            "http_why": "Код ошибки HTTP не означает, что соединение не установилось, но запрос не выполнен успешно.",
+            "http_redirect_why": "Проверка завершилась перенаправлением: NetScope не получил итогового ответа от целевого адреса.",
+            "http_redirect_action": "Откройте исходный адрес в браузере и проверьте, загружается ли конечная страница.",
+            "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
+            "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
+            "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
+            "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
+            "http_429_action": "Подождите перед повторной попыткой. Если сервис указал время ожидания, соблюдайте его.",
+            "http_504_why": "NetScope получил ответ HTTPS. Сервис сообщил, что его шлюз или прокси не дождался ответа от другого сервера.",
+            "http_504_action": "Проверьте состояние сервиса и повторите попытку позже.",
+            "http_5xx": "Повторите попытку позже или проверьте состояние сервиса.",
             "loss_title": "Ping обнаружил потерю пакетов",
             "loss_why": "Потеря пакетов {loss}% может вызывать задержки и обрывы.",
             "loss_action": "Повторите проверку, сравните Wi-Fi и мобильную сеть, приблизьтесь к роутеру.",
+            "ping_no_replies_title": "Ping сообщил, что ответов не было",
+            "ping_no_replies_why": "По результатам этой проверки ping потеряно 100% пакетов.",
             "ping_title": "Ping недоступен или заблокирован",
             "ping_why": "Команда ping не получила ответов.",
+            "ping_missing_why": "Локальная команда ping не найдена.",
+            "ping_missing_action": "Используйте результаты DNS, TCP и HTTPS. Для отдельной проверки убедитесь, что утилита ping установлена.",
+            "ping_permission_why": "Система запретила запуск локальной команды ping.",
+            "ping_permission_action": "Используйте результаты DNS, TCP и HTTPS. Если нужен ping, уточните у администратора устройства, разрешён ли он.",
+            "ping_timeout_why": "У команды ping истекло время ожидания.",
+            "ping_timeout_action": "Повторите проверку ping или используйте результаты DNS, TCP и HTTPS.",
             "ping_action": "Это не доказывает отсутствие интернета: некоторые сети блокируют ICMP. Ориентируйтесь также на DNS, TCP и HTTPS.",
             "latency_title": "Высокая задержка Ping",
             "latency_why": "Среднее время ответа составило {avg} мс.",
@@ -84,17 +163,55 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: суроғаи IP-и сомона ёфт нашуд",
             "dns_why": "DNS барои ин номи сомона суроғаи IP барнагардонд.",
             "dns_action": "Номи сомонаро санҷед, шабакаи дигарро истифода баред ё танзимоти DNS-ро муқоиса кунед.",
-            "secure_title": "Пайвасти бехатар барқарор нашуд",
-            "secure_why": "DNS кор кард, аммо пайвастшавӣ ба TCP-порти 443 ё дархости HTTPS ноком шуд.",
-            "secure_action": "Сипар, VPN, саҳифаи воридшавии Wi-Fi, маҳдудияти оператор ва дастрасии сомонаро санҷед.",
+            "dns_temporary_title": "DNS: хатои муваққатӣ ҳангоми ёфтани суроға",
+            "dns_temporary_why": "Система ҳангоми ҷустуҷӯи суроғаи IP аз хатои муваққатӣ хабар дод.",
+            "dns_retry_action": "Санҷишро такрор кунед. Агар хато такрор шавад, пайвасти шабака ва танзимоти DNS-ро санҷед.",
+            "dns_timeout_title": "DNS: муҳлати интизорӣ ба охир расид",
+            "dns_timeout_why": "Система хабар дод, ки муҳлати интизорӣ ҳангоми ҷустуҷӯи суроғаи IP ба охир расид.",
+            "dns_https_title": "HTTPS ҷавоб дод, гарчанде DNS-и маҳаллӣ ноком шуд",
+            "dns_https_why": "Санҷиши DNS-и маҳаллӣ ноком шуд, вале дархости HTTPS ҷавоби HTTP гирифт. Ин санҷишҳо метавонанд бо роҳҳои гуногун гузаранд.",
+            "dns_https_action": "Рамзи HTTP-ро бинед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS ва проксиро санҷед.",
+
+            "https_failed_title": "TCP-порти 443 дастрас буд, аммо дархости HTTPS ноком шуд",
+            "https_failed_why": "DNS суроғаи сомонаро ёфт ва санҷиши TCP пайваст шуд, вале дархости HTTPS муваффақ нашуд.",
+            "https_failed_action": "Сана ва вақти дастгоҳ, танзимоти проксии HTTPS ва ҳолати хадамотро санҷед.",
+            "https_timeout_title": "TCP-порти 443 дастрас буд, аммо муҳлати интизории дархости HTTPS ба охир расид",
+            "https_timeout_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо муҳлати интизории дархости HTTPS ба охир расид.",
+            "https_timeout_action": "Санҷишро такрор кунед. Агар ин ҳолат танҳо барои ҳамин хадамот такрор шавад, вазъи онро санҷед.",
+            "tcp_failed_title": "Пайвастшавӣ ба TCP-порти 443 муваффақ нашуд",
+            "tcp_failed_why": "DNS суроғаи сомонаро ёфт, аммо санҷиши TCP пайваст нашуд ва дархости HTTPS ноком шуд.",
+            "tcp_failed_action": "Санҷед, ки хадамот кор мекунад ва шабака, сипар ё VPN пайвастшавиро иҷозат медиҳад.",
+            "tcp_https_title": "HTTPS ҷавоб дод, аммо санҷиши мустақими TCP ноком шуд",
+            "tcp_https_why": "Санҷиши мустақим ба порти TCP 443 пайваст нашуд, вале дархости ҷудогонаи HTTPS ҷавоби HTTP гирифт. Санҷишҳо метавонанд бо роҳҳои гуногун гузаранд.",
+            "tcp_https_action": "Рамзи HTTP-ро бинед. Агар барнома ба пайвасти мустақим ниёз дошта бошад, танзимоти шабака ва проксии HTTPS-и онро санҷед.",
             "healthy_title": "Пайвасти бехатар дастрас аст",
             "healthy_why": "NetScope суроғаи сомонаро ёфт ва аз HTTPS ё HTTP ҷавоб гирифт.",
             "healthy_action": "Агар барнома ҳанӯз кор накунад, сервер, ҳисоб, прокси ва танзимоти худи барномаро санҷед.",
+            "http_title": "Дархости HTTPS ҷавоби HTTP {code} гирифт",
+            "http_why": "Рамзи хатои HTTP маънои қатъ будани пайвастро надорад, аммо дархост муваффақ нашуд.",
+            "http_redirect_why": "Санҷиш бо ҷавоби равонакунӣ анҷом ёфт; NetScope ҷавоби ниҳоӣ нагирифт.",
+            "http_redirect_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифаи ниҳоӣ бор мешавад ё не.",
+            "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
+            "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
+            "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
+            "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
+            "http_429_action": "Пеш аз такрори санҷиш каме интизор шавед. Агар хадамот вақти интизориро нишон диҳад, онро риоя кунед.",
+            "http_504_why": "NetScope аз HTTPS ҷавоб гирифт. Хадамот хабар дод, ки дарвоза ё проксии он аз сервери дигар сари вақт ҷавоб нагирифт.",
+            "http_504_action": "Вазъи хадамотро санҷед ва баъдтар такрор кунед.",
+            "http_5xx": "Баъдтар такрор кунед ё ҳолати хадамотро санҷед.",
             "loss_title": "Ping талафи бастаҳои маълумотро нишон дод",
             "loss_why": "Талафи {loss}% бастаҳо метавонад таъхир ё қатъшавиро ба вуҷуд орад.",
             "loss_action": "Санҷишро такрор кунед, Wi-Fi ва интернети мобилиро муқоиса кунед ва ба роутер наздиктар шавед.",
+            "ping_no_replies_title": "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт",
+            "ping_no_replies_why": "Натиҷаи ин санҷиши ping талафи 100% бастаҳои маълумотро нишон дод.",
             "ping_title": "Ping дастнорас аст ё баста шудааст",
             "ping_why": "Фармони ping ҷавоб нагирифт.",
+            "ping_missing_why": "Фармони маҳаллии ping ёфт нашуд.",
+            "ping_missing_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед. Барои санҷиши ҷудогона бубинед, ки барномаи ping насб шудааст ё не.",
+            "ping_permission_why": "Система ба иҷрои фармони маҳаллии ping иҷозат надод.",
+            "ping_permission_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед. Агар ping лозим бошад, аз мудири дастгоҳ пурсед, ки истифодаи он иҷозат аст ё не.",
+            "ping_timeout_why": "Муҳлати интизории фармони ping ба охир расид.",
+            "ping_timeout_action": "Санҷиши ping-ро такрор кунед ё натиҷаҳои DNS, TCP ва HTTPS-ро бинед.",
             "ping_action": "Ин танҳо маънои қатъ будани интернетро надорад: баъзе шабакаҳо ICMP-ро мебанданд. Натиҷаҳои DNS, TCP ва HTTPS-ро низ бинед.",
             "latency_title": "Таъхири Ping баланд аст",
             "latency_why": "Вақти миёнаи ҷавоб {avg} мс буд.",
@@ -103,30 +220,78 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     }[lang]
 
     if not dns.get("ok"):
-        status = "problem"
+        status = "limited" if https.get("ok") else "problem"
+        if https.get("ok"):
+            findings.append({
+                "title": messages["dns_https_title"],
+                "why": messages["dns_https_why"],
+                "action": messages["dns_https_action"],
+            })
+        reason = dns_reason or "dns"
         findings.append({
-            "title": messages["dns_title"],
-            "why": messages["dns_why"],
-            "action": messages["dns_action"]
+            "title": messages[f"{reason}_title"],
+            "why": messages[f"{reason}_why"],
+            "action": messages["dns_retry_action" if dns_reason else "dns_action"]
         })
     elif not https.get("ok"):
         status = "limited"
+        if not tcp.get("open"):
+            reason = "tcp_failed"
+        else:
+            reason = "https_timeout" if https_timed_out else "https_failed"
         findings.append({
-            "title": messages["secure_title"],
-            "why": messages["secure_why"],
-            "action": messages["secure_action"]
+            "title": messages[f"{reason}_title"],
+            "why": messages[f"{reason}_why"],
+            "action": messages[f"{reason}_action"]
         })
     else:
         status = "healthy"
+        # A response does not imply that the separate direct TCP check worked.
+        reason = "tcp_https" if tcp.get("open") is False else "healthy"
         findings.append({
-            "title": messages["healthy_title"],
-            "why": messages["healthy_why"],
-            "action": messages["healthy_action"]
+            "title": messages[f"{reason}_title"],
+            "why": messages[f"{reason}_why"],
+            "action": messages[f"{reason}_action"]
         })
 
-    if ping.get("ok"):
-        stats = ping.get("statistics", {})
-        loss = stats.get("packet_loss_percent")
+    # Interpret the reported response only; do not change redirect handling.
+    code = https.get("status_code")
+    if code in (301, 302, 303, 307, 308):
+        findings.append({
+            "title": messages["http_title"].format(code=code),
+            "why": messages["http_redirect_why"],
+            "action": messages["http_redirect_action"],
+        })
+    elif isinstance(code, int) and 400 <= code < 600:
+        # The check uses HEAD; a 405 does not tell us whether a regular page load works.
+        if code == 405:
+            why, action = "http_405_why", "http_405_action"
+        elif code == 429:
+            why, action = "http_429_why", "http_429_action"
+        elif code == 504:
+            why, action = "http_504_why", "http_504_action"
+        else:
+            why = "http_why"
+            action = "http_4xx" if code < 500 else "http_5xx"
+        findings.append({
+            "title": messages["http_title"].format(code=code),
+            "why": messages[why],
+            "action": messages[action],
+        })
+
+    stats = ping.get("statistics", {})
+    loss = stats.get("packet_loss_percent")
+    # A partial-loss summary proves some replies even if the command failed.
+    partial_reply = loss is not None and 0 < loss < 100
+    # A measured no-reply result is different from an unavailable command.
+    # Use the summary even when the platform's command reports a zero exit.
+    if loss == 100:
+        findings.append({
+            "title": messages["ping_no_replies_title"],
+            "why": messages["ping_no_replies_why"],
+            "action": messages["ping_action"],
+        })
+    elif ping.get("ok") or partial_reply:
         avg = stats.get("avg_ms")
         if loss is not None and loss > 0:
             findings.append({
@@ -141,11 +306,15 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                 "action": messages["latency_action"]
             })
     else:
-        findings.append({
-            "title": messages["ping_title"],
-            "why": ping.get("error", messages["ping_why"]),
-            "action": messages["ping_action"]
-        })
+        error = ping.get("error")
+        localized = {
+            "ping command not found": "ping_missing",
+            "ping command permission denied": "ping_permission",
+            "ping command timed out": "ping_timeout",
+        }.get(error)
+        why = messages[f"{localized}_why"] if localized else ping.get("error", messages["ping_why"])
+        action = messages[f"{localized}_action"] if localized else messages["ping_action"]
+        findings.append({"title": messages["ping_title"], "why": why, "action": action})
 
     return {
         "tool": "NetScope",

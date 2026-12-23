@@ -114,9 +114,11 @@ class NetScopeTests(unittest.TestCase):
             save_report({"ok": True}, str(target))
             self.assertIn('"ok": true', target.read_text())
 
-    def test_traceroute_missing_is_explained(self):
-        with patch("netscope.cli.shutil.which", return_value=None):
-            result = traceroute_host("example.com")
+    @patch("netscope.cli.platform.system", return_value="Linux")
+    @patch("netscope.cli.shutil.which", return_value=None)
+    def test_traceroute_missing_is_explained(self, which, _system):
+        result = traceroute_host("example.test")
+        which.assert_called_once_with("traceroute")
         self.assertFalse(result["ok"])
         self.assertIn("pkg install traceroute", result["error"])
 
@@ -192,7 +194,8 @@ class NetScopeTests(unittest.TestCase):
         self.assertFalse(result["ok"])
         self.assertIn("permission denied", result["error"])
 
-    def test_traceroute_uses_icmp_flag(self):
+    @patch("netscope.cli.platform.system", return_value="Linux")
+    def test_traceroute_uses_icmp_flag(self, _system):
         from types import SimpleNamespace
 
         completed = SimpleNamespace(
@@ -201,15 +204,19 @@ class NetScopeTests(unittest.TestCase):
             stderr=""
         )
 
-        with patch("netscope.cli.shutil.which", return_value="/usr/bin/traceroute"), patch(
-            "netscope.cli.subprocess.run",
-            return_value=completed
-        ) as run:
-            result = traceroute_host("example.test", 12, 2)
+        with (
+            patch("netscope.cli.shutil.which", return_value="/usr/bin/traceroute") as which,
+            patch("netscope.cli.subprocess.run", return_value=completed) as run,
+        ):
+            result = traceroute_host("example.test", max_hops=12, timeout=2)
 
-        command = run.call_args[0][0]
-        self.assertIn("-I", command)
-        self.assertEqual(command[command.index("-m") + 1], "12")
+        which.assert_called_once_with("traceroute")
+        run.assert_called_once_with(
+            ["/usr/bin/traceroute", "-I", "-m", "12", "-w", "2", "example.test"],
+            capture_output=True,
+            text=True,
+            timeout=29,
+        )
         self.assertTrue(result["ok"])
 
 

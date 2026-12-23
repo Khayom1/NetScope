@@ -8,24 +8,29 @@
 <style>
 :root{color-scheme:dark;--bg:#09111f;--panel:#111f32;--line:#263a52;--text:#edf5ff;--muted:#9aacc1;--mint:#5de0c5;--blue:#6cb8ff;--red:#ff8791;--amber:#ffd27a}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#15334c 0,transparent 40%),var(--bg);color:var(--text);font:15px/1.55 system-ui,sans-serif}
-.wrap{max-width:1050px;margin:auto;padding:22px 16px 48px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:36px}
+.wrap{max-width:1050px;margin:auto;padding:22px 16px 48px}.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:36px}
+.top-tools{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0;max-width:100%}.top-tools label{color:var(--muted);font-size:12px}.top-tools select{max-width:100%;background:#0b1728;border:1px solid #30465f;border-radius:9px;color:var(--text);padding:8px}.top-tools .pill{max-width:100%;overflow-wrap:anywhere}
 .brand{display:flex;align-items:center;gap:11px;font-size:22px;font-weight:850}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--mint),var(--blue));display:grid;place-items:center;color:#06131d;font-size:23px}
 .pill{border:1px solid #286154;color:var(--mint);padding:5px 10px;border-radius:99px;font-size:11px}
 .hero{max-width:720px;margin-bottom:24px}.hero h1{font-size:clamp(32px,6vw,54px);line-height:1.05;letter-spacing:-1.7px;margin:0 0 13px}.hero p{color:var(--muted);font-size:16px;margin:0 0 18px}
 .primary{background:linear-gradient(100deg,var(--mint),var(--blue));border:0;color:#06151e;font-weight:850;border-radius:11px;padding:13px 18px;cursor:pointer}
 .field{margin:15px 0}.field label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}input{width:100%;background:#0b1728;border:1px solid #30465f;border-radius:9px;color:var(--text);padding:12px;font:inherit}
-.hostrow{display:flex;gap:9px;max-width:620px}.hostrow input{flex:1;min-width:0}.hostrow button{white-space:nowrap}
+.host-label{display:block;margin-bottom:6px;color:var(--text);font-size:14px;font-weight:650}.hostrow{display:flex;gap:9px;max-width:620px}.hostrow input{flex:1;min-width:0}.hostrow button{white-space:nowrap}.hostrow input[aria-invalid="true"]{border-color:var(--red)}.hero .host-error{margin:8px 0 0;color:var(--red);font-size:14px}.hero .host-error:empty{margin:0}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}.card{background:linear-gradient(155deg,#14243a,#101b2c);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.card h2{font-size:15px;margin:0 0 4px}.card p{color:var(--muted);font-size:12px;margin:0}
 .result{display:none;margin-top:22px}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:20px}.tag{padding:5px 10px;border-radius:99px;font-size:11px;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
+.result-target{margin:0 0 12px;color:var(--muted);font-size:13px;overflow-wrap:anywhere}.result-target bdi{color:var(--text)}
 .findings{display:grid;gap:10px}.finding{border:1px solid var(--line);border-radius:11px;padding:12px;background:#122138}.finding h3{font-size:14px;margin:0 0 4px}.finding p{font-size:12px;color:var(--muted);margin:4px 0}.finding b{color:var(--text)}.checks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.check{background:#14243a;border:1px solid var(--line);border-radius:9px;padding:10px}.check small{display:block;color:var(--muted);font-size:10px}.check strong{font-size:13px}.raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font:11px ui-monospace,monospace;margin-top:12px}
 .notice{border:1px solid #34455c;background:#111c2e;padding:12px 14px;border-radius:12px;color:var(--muted);font-size:12px;margin-top:18px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}.foot a{color:var(--mint);text-decoration:none}
-button:disabled{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.top-tools{width:100%}.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
 </style>
 </head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="logo">⌁</div>NetScope</div><div style="display:flex;align-items:center;gap:9px"><label for="language" id="languageLabel" style="color:var(--muted);font-size:12px">Language</label><select id="language" aria-label="Language" style="background:#0b1728;border:1px solid #30465f;border-radius:9px;color:var(--text);padding:8px"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select><span class="pill" id="privacyPill">● PRIVATE · LOCAL</span></div></header>
+<header class="top"><div class="brand"><div class="logo">⌁</div>NetScope</div><div class="top-tools"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select><span class="pill" id="privacyPill">● PRIVATE · LOCAL</span></div></header>
 <section class="hero"><h1>Internet trouble?<br>Find out why.</h1><p>Free network checks with plain-language explanations. Your diagnostics stay on this device.</p>
-<div class="hostrow"><input id="target" value="example.com" aria-label="Website or host to diagnose" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div></section>
+<label class="host-label" id="targetLabel" for="target">Website or host to diagnose</label><div class="hostrow"><input id="target" value="example.com" aria-required="true" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div><p class="host-error" id="targetError" role="alert"></p></section>
+<div class="sr-only" id="diagnosisStatus" role="status"></div>
+<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <section class="grid">
 <article class="card"><h2>◎ Smart diagnosis</h2><p>Checks DNS, secure connection, HTTPS and ping, then explains the findings.</p></article>
 <article class="card"><h2>⌕ DNS lookup</h2><p>Find the IP addresses returned for a hostname.</p></article>
@@ -34,54 +39,160 @@ button:disabled{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-templ
 <article class="card"><h2>◇ IPv6 check</h2><p>Separate IPv6 DNS records from actual connectivity.</p></article>
 <article class="card"><h2>⌖ Traceroute</h2><p>Inspect responding hops towards a destination.</p></article>
 </section>
-<section class="result" id="result" aria-live="polite"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><div class="checks" id="checks"></div><div class="findings" id="findings"></div><details style="margin-top:14px"><summary style="cursor:pointer;color:var(--muted)">Technical details (JSON)</summary><pre class="raw" id="raw"></pre></details></div></section>
 <div class="notice">Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.</div>
 <footer class="foot">Built by <a href="https://github.com/Khayom1" target="_blank" rel="noopener">Khayom1</a> · <a href="https://github.com/Khayom1/NetScope" target="_blank" rel="noopener">Open source on GitHub</a> · MIT License</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id);
 const words={
-en:{language:"Language",pill:"● PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection ↗",checking:"Checking…",cards:[["◎ Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["⌕ DNS lookup","Find the IP addresses returned for a hostname."],["⇄ TCP port check","Test whether a selected host and port can be reached."],["⌁ Ping","Measure packet loss and round-trip delay when ICMP is available."],["◇ IPv6 check","Separate IPv6 DNS records from actual connectivity."],["⌖ Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
-ru:{language:"Язык",pill:"● ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",placeholder:"Введите сайт, например example.com",button:"Проверить соединение ↗",checking:"Проверка…",cards:[["◎ Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["⌕ Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["⇄ Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["⌁ Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["◇ Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["⌖ Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
-tg:{language:"Забон",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед ↗",checking:"Санҷиш…",cards:[["◎ Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["⌕ Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["⇄ Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["⌁ Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["◇ Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["⌖ Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"}
+en:{localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"● PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection ↗",checking:"Checking…",cards:[["◎ Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["⌕ DNS lookup","Find the IP addresses returned for a hostname."],["⇄ TCP port check","Test whether a selected host and port can be reached."],["⌁ Ping","Measure packet loss and round-trip delay when ICMP is available."],["◇ IPv6 check","Separate IPv6 DNS records from actual connectivity."],["⌖ Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
+ru:{localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"● ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение ↗",checking:"Проверка…",cards:[["◎ Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["⌕ Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["⇄ Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["⌁ Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["◇ Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["⌖ Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
+tg:{localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед ↗",checking:"Санҷиш…",cards:[["◎ Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["⌕ Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["⇄ Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["⌁ Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["◇ Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["⌖ Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"}
 };
-let lang=localStorage.getItem("netscope-language")||"tg";
-if(!["tg","ru","en"].includes(lang))lang="tg";
+let lang="tg";
+try{
+ const saved=localStorage.getItem("netscope-language");
+ if(["tg","ru","en"].includes(saved))lang=saved;
+}catch{
+ // The page also works when the browser disables storage.
+}
+const checkLabels=[["dns","DNS"],["tcp_443","TCP 443"],["https","HTTPS"],["ping","PING"]];
+let completed=null;
+function showChecking(t){
+ $("diagnose").textContent=t.checking;
+ $("resultTitle").textContent=t.checking;
+ $("resultTag").textContent=t.running;
+ $("diagnosisStatus").textContent=t.checking;
+}
 function applyLanguage(){
  const t=words[lang];document.documentElement.lang=lang;$("language").value=lang;
+ $("resultTargetLabel").textContent=t.targetCaption;
  $("languageLabel").textContent=t.language;$("privacyPill").textContent=t.pill;
  document.querySelector(".hero h1").innerHTML=t.headline;
  document.querySelector(".hero>p").textContent=t.intro;
- $("target").setAttribute("aria-label",t.hostLabel);$("target").placeholder=t.placeholder;
- $("diagnose").textContent=t.button;
+ $("targetLabel").textContent=t.hostLabel;$("target").placeholder=t.placeholder;
+ if($("target").getAttribute("aria-invalid")==="true")showHostError(t);
+ if($("result").getAttribute("aria-busy")==="true")showChecking(t);
+ else{
+  $("diagnose").textContent=t.button;
+  showCompleted(t);
+ }
  document.querySelectorAll(".card").forEach((card,i)=>{card.querySelector("h2").textContent=t.cards[i][0];card.querySelector("p").textContent=t.cards[i][1]});
  document.querySelector(".notice").textContent=t.privacy;
  document.querySelector("summary").textContent=t.technical;
  document.querySelector(".foot").innerHTML=t.footer+' <a href="https://github.com/Khayom1" target="_blank" rel="noopener">Khayom1</a> · <a href="https://github.com/Khayom1/NetScope" target="_blank" rel="noopener">'+t.openSource+'</a> · MIT License';
 }
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n}
-function render(data){
- const t=words[lang],status=data.status||"limited";
- $("resultTitle").textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
- $("resultTag").textContent=status.toUpperCase();$("resultTag").className="tag "+status;
+function pingStatus(value,t){
+ const loss=value.statistics?.packet_loss_percent;
+ if(Number.isFinite(loss)){
+  if(loss===100)return t.noReply;
+  if(loss>0&&loss<100)return t.partialLoss;
+ }
+ return value.ok?t.passed:t.noReply;
+}
+function showCompleted(t){
+ if(!completed)return;
+ const title=$("resultTitle"),badge=$("resultTag"),live=$("diagnosisStatus");
+ if(completed.kind==="error"){
+  title.textContent=t.errorTitle;
+  badge.textContent=t.failed;
+  badge.className="tag problem";
+  completed.messageNode.textContent=completed.detail||t[completed.reason];
+ }else{
+  const data=completed.data,status=data.status||"limited";
+  title.textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
+  badge.textContent=Object.prototype.hasOwnProperty.call(t.badge,status)?t.badge[status]:status.toUpperCase();
+  badge.className="tag "+status;
+  const values=$("checks").querySelectorAll(".check strong");
+  checkLabels.forEach(([key],i)=>{
+   const value=data.checks[key]||{},good=key==="tcp_443"?value.open:value.ok;
+   values[i].textContent=key==="ping"?pingStatus(value,t):good?t.passed:t.failed;
+  });
+  $("findings").querySelectorAll(".finding b").forEach(label=>{label.textContent=t.try});
+ }
+ if(live.textContent!==title.textContent)live.textContent=title.textContent;
+}
+function sourceProse(tag,text,sourceLanguage){
+ const n=node(tag,"",text);n.lang=sourceLanguage;return n;
+}
+function render(data,sourceLanguage){
  const checks=$("checks");checks.replaceChildren();
- for(const [key,label] of [["dns","DNS"],["tcp_443","TCP 443"],["https","HTTPS"],["ping","PING"]]){
-  const value=data.checks[key]||{},good=key==="dns"?value.ok:key==="tcp_443"?value.open:value.ok;
-  const c=node("div","check");c.append(node("small","",label));c.append(node("strong","",good?t.passed:key==="ping"?t.noReply:t.failed));checks.append(c);
+ for(const [,label] of checkLabels){
+  const c=node("div","check");c.append(node("small","",label),node("strong",""));checks.append(c);
  }
  const findings=$("findings");findings.replaceChildren();
- (data.findings||[]).forEach(f=>{const item=node("article","finding");item.append(node("h3","",f.title));item.append(node("p","",f.why));const action=node("p","");action.append(node("b","",t.try));action.append(document.createTextNode(f.action));item.append(action);findings.append(item)});
+ (data.findings||[]).forEach(f=>{
+  const item=node("article","finding"),action=node("p","");
+  action.append(node("b",""),sourceProse("span",f.action,sourceLanguage));
+  item.append(sourceProse("h3",f.title,sourceLanguage),sourceProse("p",f.why,sourceLanguage),action);
+  findings.append(item);
+ });
+ completed={kind:"result",data};
+ showCompleted(words[lang]);
  $("raw").textContent=JSON.stringify(data,null,2);
+ $("details").hidden=false;
+}
+function showHostError(t){
+ const target=$("target"),error=$("targetError");
+ target.setAttribute("aria-invalid","true");
+ target.setAttribute("aria-describedby",error.id);
+ if(error.textContent!==t.emptyHost)error.textContent=t.emptyHost;
+}
+function clearHostError(){
+ const target=$("target");
+ if(!target.hasAttribute("aria-invalid"))return;
+ target.removeAttribute("aria-invalid");
+ target.removeAttribute("aria-describedby");
+ $("targetError").textContent="";
 }
 async function diagnose(){
- const host=$("target").value.trim();if(!host){$("target").focus();return}
- const button=$("diagnose"),t=words[lang];button.disabled=true;button.textContent=t.checking;
- $("result").style.display="block";$("resultTitle").textContent=t.checking;$("resultTag").textContent=t.running;
- try{const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang})});const body=await response.json();if(!response.ok||!body.ok)throw new Error(body.error||"Request failed");render(body.result)}
- catch(error){$("resultTitle").textContent=t.errorTitle;$("resultTag").textContent="ERROR";$("findings").replaceChildren(node("p","",error.message))}
- finally{button.disabled=false;button.textContent=t.button}
+ const button=$("diagnose"),result=$("result"),details=$("details"),target=$("target");
+ if(button.getAttribute("aria-disabled")==="true")return;
+ const host=target.value.trim();
+ if(!host){showHostError(words[lang]);target.focus();return}
+ clearHostError();
+ const requestLanguage=lang;
+ $("resultTargetHost").textContent=host;
+ button.setAttribute("aria-disabled","true");completed=null;
+ result.setAttribute("aria-busy","true");result.style.display="block";
+ $("resultTag").className="tag";
+ $("checks").replaceChildren();$("findings").replaceChildren();$("raw").textContent="";
+ details.open=false;details.hidden=true;
+ showChecking(words[lang]);
+ let reason="localUnavailable",detail="",succeeded=false;
+ try{
+  const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang:requestLanguage})});
+  reason="invalidReply";
+  const body=await response.json();
+  if(!response.ok||!body?.ok){
+   if(typeof body?.error==="string"&&body.error.trim())detail=body.error;
+  }else{
+   render(body.result,requestLanguage);
+   succeeded=true;
+  }
+ }catch{
+  // Transport and parsing failures use local guidance, not browser exception text.
+ }finally{
+  if(!succeeded){
+   const messageNode=node("p","");
+   $("checks").replaceChildren();
+   $("findings").replaceChildren(messageNode);
+   completed={kind:"error",messageNode,reason,detail};
+   showCompleted(words[lang]);
+  }
+  result.setAttribute("aria-busy","false");button.removeAttribute("aria-disabled");button.textContent=words[lang].button;
+ }
 }
-$("language").addEventListener("change",e=>{lang=e.target.value;localStorage.setItem("netscope-language",lang);applyLanguage()});
-$("diagnose").addEventListener("click",diagnose);$("target").addEventListener("keydown",e=>{if(e.key==="Enter")diagnose()});
+$("language").addEventListener("change",e=>{
+ lang=e.target.value;
+ try{localStorage.setItem("netscope-language",lang)}catch{
+  // When saving is unavailable, keep the preference for this page only.
+ }
+ applyLanguage();
+});
+$("diagnose").addEventListener("click",diagnose);
+$("target").addEventListener("keydown",e=>{if(e.key==="Enter")diagnose()});
+$("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError()});
 applyLanguage();
 </script></body></html>

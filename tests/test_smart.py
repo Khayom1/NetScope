@@ -1,6 +1,15 @@
+import errno
+import io
+import json
+import socket
+import subprocess
 import unittest
+from contextlib import redirect_stdout
+from types import SimpleNamespace
+from urllib.error import HTTPError, URLError
 from unittest.mock import patch
 
+from netscope import cli
 from netscope.smart import diagnose
 
 
@@ -8,7 +17,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen")
     @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True, "addresses": ["192.0.2.1"]}, None))
     def test_healthy_https_even_when_ping_blocked(self, dns, port, urlopen, ping):
         response = urlopen.return_value.__enter__.return_value
         response.status = 200
@@ -20,7 +29,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen", side_effect=OSError("offline"))
     @patch("netscope.smart.cli.check_port", return_value={"open": False})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": False, "error": "no dns"})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": False, "error": "no dns"}, None))
     def test_dns_failure_is_explained(self, dns, port, urlopen, ping):
         result = diagnose("bad.invalid")
         self.assertEqual(result["status"], "problem")
@@ -34,7 +43,7 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen", side_effect=OSError("offline"))
     @patch("netscope.smart.cli.check_port", return_value={"open": False})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": False, "error": "no dns"})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": False, "error": "no dns"}, None))
     def test_diagnosis_supports_three_languages(self, dns, port, urlopen, ping):
         tajik = diagnose("bad.invalid", lang="tg")
         russian = diagnose("bad.invalid", lang="ru")
@@ -42,6 +51,104 @@ class SmartDiagnosisTests(unittest.TestCase):
         self.assertIn("суроғаи IP", tajik["findings"][0]["title"])
         self.assertIn("не удалось", russian["findings"][0]["title"])
         self.assertIn("could not be resolved", english["findings"][0]["title"])
+
+    def test_cli_distinguishes_temporary_dns_failure_and_timeout(self):
+        expected = {
+            "en": ("could not be resolved", "temporary resolution failure", "timed out",
+                   "Try again"),
+            "ru": ("не удалось", "временная ошибка", "истекло время ожидания",
+                   "Повторите"),
+            "tg": ("ёфт нашуд", "хатои муваққатӣ", "ба охир расид",
+                   "такрор кунед"),
+        }
+        fixture_detail = "synthetic resolver failure"
+        cases = (
+            socket.gaierror(socket.EAI_NONAME, fixture_detail),
+            socket.gaierror(socket.EAI_AGAIN, fixture_detail),
+            TimeoutError(fixture_detail),
+        )
+        for lang, (generic, temporary, timeout, retry) in expected.items():
+            for i, (failure, title) in enumerate(zip(cases, (generic, temporary, timeout))):
+                with (
+                    self.subTest(lang=lang, failure=failure),
+                    patch("sys.argv", [
+                        "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
+                    ]),
+                    patch("netscope.cli.socket.getaddrinfo", side_effect=failure) as resolver,
+                    patch("netscope.smart.cli.check_port", return_value={"open": False}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=OSError("fixture unavailable")),
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    resolver.assert_called_once_with(
+                        "fixture.test", None, socket.AF_UNSPEC, socket.SOCK_STREAM,
+                    )
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "problem")
+                    dns = report["checks"]["dns"]
+                    self.assertEqual(set(dns), {"host", "ok", "error", "elapsed_ms"})
+                    self.assertFalse(dns["ok"])
+                    self.assertEqual(dns["error"], str(failure))
+                    self.assertEqual(len(report["findings"]), 1)
+                    finding = report["findings"][0]
+                    self.assertIn(title, finding["title"])
+                    self.assertNotIn(fixture_detail, finding["why"])
+                    if i:
+                        self.assertIn(retry.lower(), finding["action"].lower())
+
+    def test_cli_reports_mixed_dns_and_https_results(self):
+        markers = {
+            "en": ("HTTPS responded", "could not be resolved"),
+            "ru": ("HTTPS ответил", "не удалось"),
+            "tg": ("HTTPS ҷавоб дод", "ёфт нашуд"),
+        }
+        host = "fixture.test"
+        dns = {"host": host, "ok": False, "error": "synthetic DNS failure"}
+        tcp = {"host": host, "port": 443, "open": False}
+        for lang, (mixed_title, dns_title) in markers.items():
+            for code in (200, 403):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=(dns, None)) as resolve,
+                    patch("netscope.smart.cli.check_port", return_value=tcp) as connect,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen") as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    if code == 200:
+                        fetch.return_value.__enter__.return_value.status = code
+                    else:
+                        fetch.side_effect = HTTPError("https://fixture.test/", code, "Fixture", {}, None)
+                    cli.main()
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "limited")
+                    self.assertEqual(report["checks"]["dns"], dns)
+                    self.assertEqual(report["checks"]["tcp_443"], tcp)
+                    self.assertTrue(report["checks"]["https"]["ok"])
+                    self.assertEqual(report["checks"]["https"]["status_code"], code)
+                    self.assertIn(mixed_title, report["findings"][0]["title"])
+                    self.assertIn(dns_title, report["findings"][1]["title"])
+                    self.assertEqual(len(report["findings"]), 2 if code == 200 else 3)
+                    if code == 403:
+                        self.assertIn("403", report["findings"][2]["title"])
+                    for check in (resolve, connect, fetch, ping):
+                        check.assert_called_once()
+
+    def test_cli_dns_keeps_original_raw_result_for_temporary_failure(self):
+        failure = socket.gaierror(socket.EAI_AGAIN, "synthetic resolver failure")
+        with (
+            patch("sys.argv", ["netscope", "dns", "fixture.test", "--json"]),
+            patch("netscope.cli.socket.getaddrinfo", side_effect=failure),
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            cli.main()
+        report = json.loads(out.getvalue())
+        self.assertEqual(report["host"], "fixture.test")
+        self.assertFalse(report["ok"])
+        self.assertEqual(report["error"], str(failure))
+        self.assertEqual(set(report), {"host", "ok", "error", "elapsed_ms"})
 
     def test_diagnosis_rejects_unsupported_language(self):
         with self.assertRaises(ValueError):
@@ -51,22 +158,20 @@ class SmartDiagnosisTests(unittest.TestCase):
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen", side_effect=OSError("TLS handshake failed"))
     @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True, "addresses": ["192.0.2.1"]}, None))
     def test_open_tcp_port_does_not_mask_failed_https(self, dns, port, urlopen, ping):
         result = diagnose("example.com")
         self.assertEqual(result["status"], "limited")
         self.assertTrue(result["checks"]["tcp_443"]["open"])
         self.assertFalse(result["checks"]["https"]["ok"])
-        self.assertIn("secure connection could not be established",
-                      result["findings"][0]["title"].lower())
+        self.assertIn("TCP port 443 was reachable, but HTTPS failed",
+                      result["findings"][0]["title"])
 
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen")
     @patch("netscope.smart.cli.check_port", return_value={"open": False, "port": 443})
-    @patch("netscope.smart.cli.dns_lookup", return_value={"ok": True, "addresses": ["192.0.2.1"]})
+    @patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True, "addresses": ["192.0.2.1"]}, None))
     def test_http_error_response_still_confirms_https_transport(self, dns, port, urlopen, ping):
-        from urllib.error import HTTPError
-
         urlopen.side_effect = HTTPError(
             "https://example.com/", 503, "Unavailable", {}, None
         )
@@ -75,6 +180,475 @@ class SmartDiagnosisTests(unittest.TestCase):
         self.assertTrue(result["checks"]["https"]["ok"])
 
 
+    def test_cli_explains_http_errors_without_marking_https_unreachable(self):
+        # All network-dependent calls are mocked; .test never goes on the wire.
+        expected = {
+            ("en", 404): ("returned HTTP", "Check the URL"),
+            ("en", 503): ("returned HTTP", "Retry later"),
+            ("ru", 404): ("ответ HTTP", "Проверьте URL"),
+            ("ru", 503): ("ответ HTTP", "Повторите попытку позже"),
+            ("tg", 404): ("ҷавоби HTTP", "Суроға"),
+            ("tg", 503): ("ҷавоби HTTP", "Баъдтар такрор кунед"),
+        }
+        for (lang, code), (title, action) in expected.items():
+            with (
+                self.subTest(lang=lang, code=code),
+                patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", lang, "--json"]),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                patch("netscope.smart.urlopen", side_effect=HTTPError(
+                    "https://fixture.test/", code, "Fixture error", {}, None
+                )),
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                cli.main()
+                result = json.loads(out.getvalue())
+                self.assertEqual(result["status"], "healthy")
+                self.assertTrue(result["checks"]["https"]["ok"])
+                self.assertEqual(result["checks"]["https"]["status_code"], code)
+                self.assertEqual(len(result["findings"]), 2)
+                finding = result["findings"][1]
+                self.assertIn(f"{title} {code}", finding["title"])
+                self.assertTrue(finding["action"].startswith(action))
+
+    def test_cli_explains_head_method_not_allowed_without_retrying_request(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("does not allow HEAD", "Open the page in a browser"),
+            "ru": ("не разрешает метод HEAD", "Откройте страницу в браузере"),
+            "tg": ("усули HEAD-ро иҷозат намедиҳад", "Саҳифаро дар браузер кушоед"),
+        }
+        for lang, (why, action) in expected.items():
+            with (
+                self.subTest(lang=lang),
+                patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                patch("netscope.smart.urlopen", side_effect=HTTPError(
+                    "https://fixture.test/", 405, "Method Not Allowed", {"Allow": "GET"}, None
+                )) as fetch,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                cli.main()
+                self.assertEqual(fetch.call_count, 1)
+                self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                result = json.loads(out.getvalue())
+                self.assertEqual(result["status"], "healthy")
+                self.assertEqual(result["checks"]["https"], {
+                    "checked": True, "ok": True, "status_code": 405,
+                    "note": "The server returned an HTTP error status.",
+                })
+                self.assertEqual(len(result["findings"]), 2)
+                finding = result["findings"][1]
+                self.assertIn("405", finding["title"])
+                self.assertIn(why, finding["why"])
+                self.assertTrue(finding["action"].startswith(action))
+
+    def test_cli_explains_rate_limited_http_response_without_retrying(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("too many requests", "Wait before trying again"),
+            "ru": ("слишком много запросов", "Подождите перед повторной попыткой"),
+            "tg": ("дархостҳо аз ҳад зиёд", "Пеш аз такрори санҷиш каме интизор шавед"),
+        }
+        for lang, (why, action) in expected.items():
+            for headers in ({}, {"Retry-After": "60"}):
+                with (
+                    self.subTest(lang=lang, headers=headers),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=HTTPError(
+                        f"https://{host}/", 429, "Too Many Requests", headers, None
+                    )) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertEqual(result["checks"]["https"], {
+                        "checked": True, "ok": True, "status_code": 429,
+                        "note": "The server returned an HTTP error status.",
+                    })
+                    self.assertEqual(len(result["findings"]), 2)
+                    finding = result["findings"][1]
+                    self.assertIn("429", finding["title"])
+                    self.assertIn(why, finding["why"])
+                    self.assertTrue(finding["action"].startswith(action))
+
+    def test_cli_distinguishes_an_http_504_response_from_a_local_https_timeout(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("did not get a timely reply from another server", "Check the service's status"),
+            "ru": ("не дождался ответа от другого сервера", "Проверьте состояние сервиса"),
+            "tg": ("аз сервери дигар сари вақт ҷавоб нагирифт", "Вазъи хадамотро санҷед"),
+        }
+        for lang, (why, action) in expected.items():
+            for code in (504, None, 503):
+                failure = (
+                    URLError(TimeoutError("fixture local timeout")) if code is None
+                    else HTTPError(f"https://{host}/", code, "Fixture", {}, None)
+                )
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=failure) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    result = json.loads(out.getvalue())
+                    if code is None:
+                        self.assertEqual(result["status"], "limited")
+                        self.assertEqual(result["checks"]["https"], {
+                            "checked": True, "ok": False, "error": "fixture local timeout",
+                        })
+                        self.assertEqual(len(result["findings"]), 1)
+                        self.assertNotIn(why, result["findings"][0]["why"])
+                    else:
+                        self.assertEqual(result["status"], "healthy")
+                        self.assertEqual(result["checks"]["https"], {
+                            "checked": True, "ok": True, "status_code": code,
+                            "note": "The server returned an HTTP error status.",
+                        })
+                        self.assertEqual(len(result["findings"]), 2)
+                        finding = result["findings"][1]
+                        self.assertIn(str(code), finding["title"])
+                        if code == 504:
+                            self.assertIn(why, finding["why"])
+                            self.assertTrue(finding["action"].startswith(action))
+                        else:
+                            self.assertNotIn(why, finding["why"])
+
+    def test_cli_explains_unresolved_redirect_without_changing_transport_result(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("did not receive a final response", "Open the original address"),
+            "ru": ("не получил итогового ответа", "Откройте исходный адрес"),
+            "tg": ("ҷавоби ниҳоӣ нагирифт", "Суроғаи аввалро"),
+        }
+        for lang, (why, action) in expected.items():
+            for code in (301, 302, 303, 307, 308, 304, 200):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen") as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    # A redirect is only visible here when it remains the reported outcome.
+                    # Model both possible adapter shapes without sending requests.
+                    raw = {"checked": True, "ok": True, "status_code": code}
+                    if code in (302, 307, 304):
+                        fetch.side_effect = HTTPError(f"https://{host}/", code, "Fixture", {}, None)
+                        raw["note"] = "The server returned an HTTP error status."
+                    else:
+                        fetch.return_value.__enter__.return_value.status = code
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "healthy")
+                    self.assertEqual(report["checks"]["https"], raw)
+                    if code in (304, 200):
+                        self.assertEqual(len(report["findings"]), 1)
+                    else:
+                        self.assertEqual(len(report["findings"]), 2)
+                        finding = report["findings"][1]
+                        self.assertIn(str(code), finding["title"])
+                        self.assertIn(why, finding["why"])
+                        self.assertTrue(finding["action"].startswith(action))
+
+    def test_cli_distinguishes_typed_https_timeouts_after_tcp_connects(self):
+        expected = {
+            "en": ("HTTPS request timed out", "Try again", "HTTPS failed"),
+            "ru": ("истекло время ожидания", "Повторите", "завершился ошибкой"),
+            "tg": ("муҳлати интизории дархости HTTPS", "такрор кунед", "HTTPS ноком шуд"),
+        }
+        host = "fixture.test"
+        raw_detail = "fixture timeout detail"
+        cases = (
+            (TimeoutError(raw_detail), True),
+            (URLError(TimeoutError(raw_detail)), True),
+            (URLError(raw_detail), False),
+        )
+        for lang, (timeout_title, retry, generic_title) in expected.items():
+            for failure, is_timeout in cases:
+                with (
+                    self.subTest(lang=lang, failure=failure),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=failure) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "limited")
+                    self.assertEqual(result["checks"]["https"], {
+                        "checked": True, "ok": False, "error": raw_detail,
+                    })
+                    self.assertEqual(len(result["findings"]), 1)
+                    finding = result["findings"][0]
+                    self.assertIn(timeout_title if is_timeout else generic_title, finding["title"])
+                    self.assertNotIn(raw_detail, finding["why"])
+                    if is_timeout:
+                        self.assertIn(retry, finding["action"])
+
+    def test_cli_explains_https_response_despite_failed_direct_tcp_check(self):
+        host = "fixture.test"
+        expected = {
+            "en": ("HTTPS responded, but the direct TCP check failed", "network and HTTPS proxy settings"),
+            "ru": ("HTTPS ответил, но прямая проверка TCP не удалась", "настройки сети и HTTPS-прокси"),
+            "tg": ("HTTPS ҷавоб дод, аммо санҷиши мустақими TCP ноком шуд", "танзимоти шабака ва проксии HTTPS"),
+        }
+        dns = {"host": host, "ok": True, "addresses": ["192.0.2.1"]}
+        tcp = {"host": host, "port": 443, "open": False, "error": "fixture TCP failure"}
+        for lang, (title, action) in expected.items():
+            for code in (200, 503):
+                with (
+                    self.subTest(lang=lang, code=code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=(dns, None)) as resolve,
+                    patch("netscope.smart.cli.check_port", return_value=tcp) as connect,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen") as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    if code == 200:
+                        fetch.return_value.__enter__.return_value.status = code
+                    else:
+                        fetch.side_effect = HTTPError("https://fixture.test/", code, "Fixture", {}, None)
+                    cli.main()
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "healthy")
+                    self.assertEqual(report["checks"]["dns"], dns)
+                    self.assertEqual(report["checks"]["tcp_443"], tcp)
+                    self.assertTrue(report["checks"]["https"]["ok"])
+                    self.assertEqual(report["checks"]["https"]["status_code"], code)
+                    # The status remains HTTPS-based; the explanation shows the discrepancy.
+                    mixed = report["findings"][0]
+                    self.assertEqual(mixed["title"], title)
+                    self.assertIn("443", mixed["why"])
+                    self.assertIn(action, mixed["action"])
+                    self.assertEqual(len(report["findings"]), 1 if code == 200 else 2)
+                    if code == 503:
+                        self.assertIn("503", report["findings"][1]["title"])
+                    for probe in (resolve, connect, fetch, ping):
+                        probe.assert_called_once()
+
+    def test_cli_distinguishes_tcp_success_from_tcp_failure_when_https_fails(self):
+        expected = {
+            ("en", True): ("TCP port 443 was reachable", "date and time"),
+            ("en", False): ("could not reach TCP port 443", "firewall"),
+            ("ru", True): ("TCP-порт 443 доступен", "дату и время"),
+            ("ru", False): ("TCP-портом 443 не удалось", "брандмауэра"),
+            ("tg", True): ("TCP-порти 443 дастрас буд", "Сана ва вақт"),
+            ("tg", False): ("ба TCP-порти 443 муваффақ нашуд", "сипар"),
+        }
+        for (lang, tcp_open), (title, action) in expected.items():
+            with (
+                self.subTest(lang=lang, tcp_open=tcp_open),
+                patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", lang, "--json"]),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                patch("netscope.smart.cli.check_port", return_value={"open": tcp_open}),
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                patch("netscope.smart.urlopen", side_effect=OSError("fixture HTTPS failure")),
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                cli.main()
+                result = json.loads(out.getvalue())
+                self.assertEqual(result["status"], "limited")
+                self.assertIs(result["checks"]["tcp_443"]["open"], tcp_open)
+                self.assertFalse(result["checks"]["https"]["ok"])
+                self.assertEqual(len(result["findings"]), 1)
+                self.assertIn(title, result["findings"][0]["title"])
+                self.assertIn(action, result["findings"][0]["action"])
+
+    def test_cli_reads_partial_ping_summary_even_with_nonzero_exit(self):
+        sample = (
+            "3 packets transmitted, 2 received, 33.3% packet loss\n"
+            "rtt min/avg/max/mdev = 100.0/175.0/250.0/75.0 ms"
+        )
+        expected = {
+            "en": ("Packet loss was reported by ping", "Ping latency is high"),
+            "ru": ("Ping обнаружил потерю пакетов", "Высокая задержка Ping"),
+            "tg": ("Ping талафи бастаҳои маълумотро нишон дод", "Таъхири Ping баланд аст"),
+        }
+        for lang, titles in expected.items():
+            with self.subTest(lang=lang):
+                result = self._cli_with_ping_summary(lang, 1, sample)
+                self.assertEqual(result["status"], "healthy")
+                ping = result["checks"]["ping"]
+                self.assertFalse(ping["ok"])
+                self.assertEqual(ping["returncode"], 1)
+                self.assertEqual(ping["statistics"]["packet_loss_percent"], 33.3)
+                findings = result["findings"][1:]
+                self.assertEqual(tuple(item["title"] for item in findings), titles)
+                self.assertIn("33.3%", findings[0]["why"])
+                self.assertIn("175.0", findings[1]["why"])
+
+    def test_cli_reports_measured_total_ping_loss_in_three_languages(self):
+        cases = (
+            (1, "3 packets transmitted, 0 received, 100% packet loss"),
+            (0, "Packets: Sent = 3, Received = 0, Lost = 3 (100% loss),"),
+        )
+        expected = {
+            "en": "Ping reported no replies",
+            "ru": "Ping сообщил, что ответов не было",
+            "tg": "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт",
+        }
+        for lang, title in expected.items():
+            for returncode, sample in cases:
+                with self.subTest(lang=lang, returncode=returncode):
+                    result = self._cli_with_ping_summary(lang, returncode, sample)
+                    self.assertEqual(result["status"], "healthy")
+                    ping = result["checks"]["ping"]
+                    self.assertEqual(ping["returncode"], returncode)
+                    self.assertIs(ping["ok"], returncode == 0)
+                    self.assertEqual(ping["statistics"]["packet_loss_percent"], 100)
+                    self.assertEqual(ping["output"], sample)
+                    self.assertEqual(len(result["findings"]), 2)
+                    self.assertEqual(result["findings"][1]["title"], title)
+                    self.assertIn("100%", result["findings"][1]["why"])
+                    self.assertIn("HTTPS", result["findings"][1]["action"])
+
+    def test_cli_retains_fallback_when_nonzero_ping_has_no_summary(self):
+        result = self._cli_with_ping_summary("en", 1, "ping: fixture command error (no summary)")
+        self.assertEqual(result["status"], "healthy")
+        self.assertFalse(result["checks"]["ping"]["ok"])
+        self.assertEqual(result["checks"]["ping"]["statistics"], {})
+        self.assertEqual(len(result["findings"]), 2)
+        self.assertEqual(result["findings"][1]["title"], "Ping was unavailable or blocked")
+
+    def test_cli_localizes_missing_and_timed_out_ping_commands(self):
+        expected = {
+            "en": ("was not found", "reached its time limit"),
+            "ru": ("не найдена", "истекло время ожидания"),
+            "tg": ("ёфт нашуд", "ба охир расид"),
+        }
+        failures = (
+            (FileNotFoundError, "ping command not found"),
+            (subprocess.TimeoutExpired(cmd=["ping"], timeout=14), "ping command timed out"),
+        )
+        for lang, reasons in expected.items():
+            for (failure, raw_error), reason in zip(failures, reasons):
+                with (
+                    self.subTest(lang=lang, error=raw_error),
+                    patch("sys.argv", [
+                        "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
+                    ]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.cli.platform.system", return_value="Linux"),
+                    patch("netscope.cli.subprocess.run", side_effect=failure) as run,
+                    patch("netscope.smart.urlopen") as request,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    request.return_value.__enter__.return_value.status = 200
+                    cli.main()
+                    run.assert_called_once()
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertEqual(result["checks"]["ping"]["error"], raw_error)
+                    self.assertEqual(len(result["findings"]), 2)
+                    self.assertIn(reason, result["findings"][1]["why"])
+                    self.assertNotEqual(result["findings"][1]["why"], raw_error)
+
+    def test_cli_reports_ping_launch_permission_denial(self):
+        with (
+            patch("sys.argv", ["netscope", "ping", "fixture.test", "--json"]),
+            patch("netscope.cli.platform.system", return_value="Linux"),
+            patch("netscope.cli.subprocess.run",
+                  side_effect=PermissionError(errno.EACCES, "fixture denied", "local-only-ping-path")) as run,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            cli.main()
+            run.assert_called_once()
+            self.assertEqual(json.loads(out.getvalue()), {
+                "host": "fixture.test", "ok": False, "error": "ping command permission denied",
+            })
+            self.assertNotIn("local-only-ping-path", out.getvalue())
+
+    def test_cli_diagnosis_localizes_ping_launch_permission_denial(self):
+        expected = {
+            "en": ("Permission to start", "device administrator"),
+            "ru": ("запретила запуск", "администратора"),
+            "tg": ("иҷозат надод", "мудири дастгоҳ"),
+        }
+        for lang, (why, action) in expected.items():
+            with (
+                self.subTest(lang=lang),
+                patch("sys.argv", [
+                    "netscope", "diagnose", "fixture.test", "--lang", lang, "--json",
+                ]),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                patch("netscope.cli.platform.system", return_value="Linux"),
+                patch("netscope.cli.subprocess.run",
+                      side_effect=PermissionError(errno.EACCES, "fixture denied", "local-only-ping-path")) as run,
+                patch("netscope.smart.urlopen") as request,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                request.return_value.__enter__.return_value.status = 200
+                cli.main()
+                run.assert_called_once_with(
+                    ["ping", "-c", "3", "-W", "3", "fixture.test"],
+                    capture_output=True, text=True, timeout=14,
+                )
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["status"], "healthy")
+                self.assertEqual(report["checks"]["ping"]["error"],
+                                 "ping command permission denied")
+                self.assertEqual(len(report["findings"]), 2)
+                self.assertIn(why, report["findings"][1]["why"])
+                self.assertIn(action, report["findings"][1]["action"])
+                self.assertNotIn("local-only-ping-path", out.getvalue())
+
+    def _cli_with_ping_summary(self, lang, returncode, sample):
+        host = "fixture.test"
+        with (
+            patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+            patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+            patch("netscope.smart.cli.check_port", return_value={"open": True}),
+            patch("netscope.cli.platform.system", return_value="Linux"),
+            patch("netscope.cli.subprocess.run",
+                  return_value=SimpleNamespace(returncode=returncode, stdout=sample, stderr="")) as run,
+            patch("netscope.smart.urlopen") as request,
+            redirect_stdout(io.StringIO()) as out,
+        ):
+            request.return_value.__enter__.return_value.status = 200
+            cli.main()
+            run.assert_called_once_with(
+                ["ping", "-c", "3", "-W", "3", host],
+                capture_output=True, text=True, timeout=14,
+            )
+            return json.loads(out.getvalue())
+
+    def test_successful_https_response_has_no_http_error_finding(self):
+        with (
+            patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+            patch("netscope.smart.cli.check_port", return_value={"open": True}),
+            patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+            patch("netscope.smart.urlopen") as request,
+        ):
+            request.return_value.__enter__.return_value.status = 200
+            result = diagnose("fixture.test")
+        self.assertEqual(result["status"], "healthy")
+        self.assertEqual(len(result["findings"]), 1)
 
 if __name__ == "__main__":
     unittest.main()
