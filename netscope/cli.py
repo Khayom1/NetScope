@@ -45,8 +45,11 @@ def _dns_lookup_with_reason(
         reason = None
         if isinstance(exc, TimeoutError):
             reason = "dns_timeout"
-        elif isinstance(exc, socket.gaierror) and exc.errno == socket.EAI_AGAIN:
-            reason = "dns_temporary"
+        elif isinstance(exc, socket.gaierror):
+            if exc.errno == socket.EAI_AGAIN:
+                reason = "dns_temporary"
+            elif exc.errno is not None and exc.errno == getattr(socket, "EAI_FAIL", None):
+                reason = "dns_resolver_failure"
         return {"host": host, "ok": False, "error": str(exc),
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, reason
 
@@ -200,12 +203,17 @@ class _SingleReportOutput(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
-def save_report(data: dict[str, Any], filename: str, as_json: bool = False) -> None:
+def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
+                *, save_format: str | None = None) -> None:
+    if save_format not in (None, "json", "text"):
+        raise ValueError("save_format must be json or text")
     try:
         path = Path(filename).expanduser()
     except RuntimeError as exc:
         raise OSError("use a full path; the home directory in --output could not be resolved.") from exc
-    if as_json or path.name.lower().endswith(".json"):
+    if save_format is None:
+        save_format = "json" if as_json or path.name.lower().endswith(".json") else "text"
+    if save_format == "json":
         content = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + json.dumps(
@@ -290,8 +298,14 @@ def main() -> None:
                             help="write JSON to stdout; if saving, confirm on stderr")
         report.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
                             help="save one UTF-8 file (.json for JSON, otherwise text)")
+        report.add_argument("--save-format", choices=("json", "text"),
+                            help="override the saved file format; requires --output")
 
     args = parser.parse_args()
+    output = getattr(args, "output", None)
+    save_format = getattr(args, "save_format", None)
+    if save_format is not None and output is None:
+        parser.error("--save-format requires --output PATH")
     if args.command in (None, "summary"):
         data = build_report(getattr(args, "host", "example.com"))
     elif args.command == "dns":
@@ -313,10 +327,9 @@ def main() -> None:
 
     as_json = getattr(args, "json", False)
     print_result(data, as_json)
-    output = getattr(args, "output", None)
     if output:
         try:
-            save_report(data, output)
+            save_report(data, output, save_format=save_format)
         except OSError as exc:
             message = f"Could not save report: {exc}"
             if isinstance(exc, (FileNotFoundError, NotADirectoryError)):

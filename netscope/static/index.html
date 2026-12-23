@@ -24,6 +24,24 @@
 .notice{border:1px solid #34455c;background:#111c2e;padding:12px 14px;border-radius:12px;color:var(--muted);font-size:12px;margin-top:18px}.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:24px}.foot a{color:var(--mint);text-decoration:none}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.checks{grid-template-columns:repeat(2,1fr)}}@media(max-width:480px){.top-tools{width:100%}.grid{grid-template-columns:1fr}.hostrow{flex-direction:column}.hostrow button{width:100%}}
+.top-choice{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+.top-choice select{min-width:0}
+:root[data-theme="light"]{
+ color-scheme:light;--bg:#f7fbfe;--line:#acc2d7;--text:#14243a;--muted:#395168;--mint:#075e50;--blue:#195f99;--red:#982139;--amber:#684500;
+}
+[data-theme="light"] body{background:radial-gradient(ellipse at 15% 0%,#e2f2ff 0,transparent 40%),var(--bg)}
+[data-theme="light"] :is(.top-tools select,input){background:#fff;border-color:#7289a1}
+[data-theme="light"] .hostrow input[aria-invalid="true"]{border-color:var(--red)}
+[data-theme="light"] :is(.logo,.primary){background:linear-gradient(100deg,#8be6d2,#a5d9ff)}
+[data-theme="light"] .pill{border-color:#4d8579}
+[data-theme="light"] .card{background:linear-gradient(155deg,#fff,#eaf3fb)}
+[data-theme="light"] .resultbox{background:#fff}
+[data-theme="light"] .tag{background:#e2edf7}
+[data-theme="light"] .tag.healthy{background:#d9f1eb}
+[data-theme="light"] .tag.problem{background:#fbe3e8}
+[data-theme="light"] .tag.limited{background:#f7ebce}
+[data-theme="light"] :is(.finding,.check,.notice){background:#eaf3fb}
+[data-theme="light"] .notice{border-color:var(--line)}
 @media(forced-colors:active){
  .primary{border:1px solid ButtonText}
  .primary:focus-visible{outline:2px solid Highlight;outline-offset:2px}
@@ -32,7 +50,14 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 </style>
 </head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="logo">⌁</div>NetScope</div><div class="top-tools"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select><span class="pill" id="privacyPill">● PRIVATE · LOCAL</span></div></header>
+<header class="top">
+ <div class="brand"><div class="logo">⌁</div>NetScope</div>
+ <div class="top-tools">
+  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select></div>
+  <div class="top-choice"><label for="theme" id="themeLabel">Appearance</label><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div>
+  <span class="pill" id="privacyPill">● PRIVATE · LOCAL</span>
+ </div>
+</header>
 <section class="hero"><h1>Internet trouble?<br>Find out why.</h1><p>Free network checks with plain-language explanations. Your diagnostics stay on this device.</p>
 <label class="host-label" id="targetLabel" for="target">Website or host to diagnose</label><div class="hostrow"><input id="target" type="text" inputmode="url" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" value="example.com" aria-required="true" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose">Diagnose connection ↗</button></div><p class="host-error" id="targetError" role="alert"></p></section>
 <div class="sr-only" id="diagnosisStatus" role="status"></div>
@@ -52,14 +77,19 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 const $=id=>document.getElementById(id);
 const serviceRateLimitMessage="Too many requests. Wait one minute.";
 const words={
-en:{pageTitle:"NetScope — Understand your connection",rateLimited:serviceRateLimitMessage,localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"● PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection ↗",checking:"Checking…",cards:[["◎ Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["⌕ DNS lookup","Find the IP addresses returned for a hostname."],["⇄ TCP port check","Test whether a selected host and port can be reached."],["⌁ Ping","Measure packet loss and round-trip delay when ICMP is available."],["◇ IPv6 check","Separate IPv6 DNS records from actual connectivity."],["⌖ Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
-ru:{pageTitle:"NetScope — Диагностика подключения к интернету",rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.",localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"● ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение ↗",checking:"Проверка…",cards:[["◎ Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["⌕ Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["⇄ Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["⌁ Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["◇ Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["⌖ Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
-tg:{pageTitle:"NetScope — Ташхиси пайвасти интернет",rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.",localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед ↗",checking:"Санҷиш…",cards:[["◎ Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["⌕ Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["⇄ Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["⌁ Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["◇ Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["⌖ Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"}
+en:{themeLabel:"Appearance",themes:{dark:"Dark",light:"Light",system:"System"},pageTitle:"NetScope — Understand your connection",rateLimited:serviceRateLimitMessage,localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"● PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection ↗",checking:"Checking…",cards:[["◎ Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["⌕ DNS lookup","Find the IP addresses returned for a hostname."],["⇄ TCP port check","Test whether a selected host and port can be reached."],["⌁ Ping","Measure packet loss and round-trip delay when ICMP is available."],["◇ IPv6 check","Separate IPv6 DNS records from actual connectivity."],["⌖ Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
+ru:{themeLabel:"Оформление",themes:{dark:"Тёмное",light:"Светлое",system:"Как в системе"},pageTitle:"NetScope — Диагностика подключения к интернету",rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.",localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"● ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение ↗",checking:"Проверка…",cards:[["◎ Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["⌕ Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["⇄ Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["⌁ Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["◇ Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["⌖ Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
+tg:{themeLabel:"Намуд",themes:{dark:"Торик",light:"Равшан",system:"Мисли дастгоҳ"},pageTitle:"NetScope — Ташхиси пайвасти интернет",rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.",localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"● МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед ↗",checking:"Санҷиш…",cards:[["◎ Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["⌕ Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["⇄ Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["⌁ Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["◇ Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["⌖ Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"}
 };
 let lang="tg";
+let theme="dark";
+const themeChoices=["dark","light","system"];
+const systemLight=matchMedia("(prefers-color-scheme: light)");
 try{
  const saved=localStorage.getItem("netscope-language");
  if(["tg","ru","en"].includes(saved))lang=saved;
+ const savedTheme=localStorage.getItem("netscope-theme");
+ if(themeChoices.includes(savedTheme))theme=savedTheme;
 }catch{
  // The page also works when the browser disables storage.
 }
@@ -71,11 +101,19 @@ function showChecking(t){
  $("resultTag").textContent=t.running;
  $("diagnosisStatus").textContent=t.checking;
 }
+function applyTheme(){
+ const root=document.documentElement;
+ root.dataset.theme=theme==="system"?(systemLight.matches?"light":"dark"):theme;
+ $("theme").value=theme;
+ document.querySelector('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue("--bg").trim();
+}
 function applyLanguage(){
  const t=words[lang];document.documentElement.lang=lang;$("language").value=lang;
  document.title=t.pageTitle;
  $("resultTargetLabel").textContent=t.targetCaption;
  $("languageLabel").textContent=t.language;$("privacyPill").textContent=t.pill;
+ $("themeLabel").textContent=t.themeLabel;
+ for(const option of $("theme").options)option.textContent=t.themes[option.value];
  document.querySelector(".hero h1").innerHTML=t.headline;
  document.querySelector(".hero>p").textContent=t.intro;
  $("targetLabel").textContent=t.hostLabel;$("target").placeholder=t.placeholder;
@@ -208,11 +246,23 @@ $("language").addEventListener("change",e=>{
  }
  applyLanguage();
 });
+$("theme").addEventListener("change",e=>{
+ if(!themeChoices.includes(e.target.value))return;
+ theme=e.target.value;
+ try{localStorage.setItem("netscope-theme",theme)}catch{
+  // Storage may be blocked; the live preference still applies on this page.
+ }
+ applyTheme();
+});
+const followSystemTheme=()=>{if(theme==="system")applyTheme()};
+if(systemLight.addEventListener)systemLight.addEventListener("change",followSystemTheme);
+else systemLight.addListener(followSystemTheme);
 $("diagnose").addEventListener("click",diagnose);
 $("target").addEventListener("keydown",e=>{
  // Enter can commit a keyboard suggestion. Some IMEs mark only keyCode 229.
  if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229)diagnose();
 });
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError()});
+applyTheme();
 applyLanguage();
 </script></body></html>
