@@ -152,6 +152,24 @@ class CLIReportOutputTests(unittest.TestCase):
                     else:
                         self.assertEqual(saved, "NetScope Report\n" + "=" * 40 + "\n" + stdout)
 
+    def test_saved_reports_use_lf_when_the_platform_default_is_crlf(self):
+        open_path = Path.open
+
+        def with_crlf_default(report, *args, **kwargs):
+            if kwargs.get("mode") == "w" and kwargs.get("newline") is None:
+                kwargs["newline"] = "\r\n"
+            return open_path(report, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as folder:
+            for extension in ("json", "txt"):
+                with self.subTest(extension=extension):
+                    report = Path(folder) / f"local report.{extension}"
+                    with patch.object(Path, "open", new=with_crlf_default):
+                        stdout, _ = self.run_report(report, "--json")
+                    prefix = "NetScope Report\n" + "=" * 40 + "\n" if extension == "txt" else ""
+                    expected = (prefix + stdout).encode("utf-8")
+                    self.assertEqual(report.read_bytes(), expected)
+
     def test_legacy_stdout_encoding_preserves_json_and_utf8_file(self):
         with tempfile.TemporaryDirectory() as folder:
             for encoding, errors in (("ascii", "strict"), ("cp1252", "replace")):
