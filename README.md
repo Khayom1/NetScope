@@ -145,7 +145,7 @@ python -m netscope.cli ipv6
 python -m netscope.cli trace github.com
 ```
 
-Add `--json` for structured terminal output or `--output PATH` to save a local report. See [Reports and evidence](#reports-and-evidence) for using both flags in scripts.
+Add `--json` for structured terminal output or `--output PATH` to save a local report. Run `python -m netscope diagnose --help` (or use another subcommand) for help without running diagnostics. See [Reports and evidence](#reports-and-evidence) for using both flags in scripts.
 
 ## Reports and evidence
 

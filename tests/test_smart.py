@@ -7,6 +7,7 @@ import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from unittest.mock import patch
 
 from netscope import cli
@@ -14,6 +15,38 @@ from netscope.smart import diagnose
 
 
 class SmartDiagnosisTests(unittest.TestCase):
+    def test_https_head_request_uses_the_expected_authority(self):
+        cases = (
+            ("device.example.test", "device.example.test"),
+            ("192.0.2.1", "192.0.2.1"),
+            ("2001:db8::1", "[2001:db8::1]"),
+            ("::ffff:192.0.2.1", "[::ffff:192.0.2.1]"),
+        )
+        for host, authority in cases:
+            with (
+                self.subTest(host=host),
+                patch("netscope.smart.cli._dns_lookup_with_reason",
+                      return_value=({"ok": True, "addresses": [host]}, None)) as dns,
+                patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                patch("netscope.smart.urlopen") as request,
+            ):
+                request.return_value.__enter__.return_value.status = 200
+                result = diagnose(host, timeout=2.0)
+
+                request.assert_called_once()
+                argument = request.call_args.args[0]
+                self.assertEqual(argument.get_method(), "HEAD")
+                self.assertEqual(argument.full_url, f"https://{authority}/")
+                parts = urlsplit(argument.full_url)
+                self.assertEqual(parts.hostname, host)
+                self.assertIsNone(parts.port)
+                self.assertEqual(request.call_args.kwargs, {"timeout": 2.0})
+                dns.assert_called_once_with(host)
+                tcp.assert_called_once_with(host, 443, 2.0)
+                ping.assert_called_once_with(host, count=3, timeout=2)
+                self.assertEqual(result["checks"]["https"]["status_code"], 200)
+
     @patch("netscope.smart.cli.ping_host", return_value={"ok": False, "error": "blocked"})
     @patch("netscope.smart.urlopen")
     @patch("netscope.smart.cli.check_port", return_value={"open": True, "port": 443})

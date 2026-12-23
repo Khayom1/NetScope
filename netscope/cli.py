@@ -249,7 +249,8 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        prog="netscope", description="Privacy-first network diagnostics. No root required.")
+        prog="netscope", description="Privacy-first network diagnostics. No root required.",
+        epilog="Run python -m netscope COMMAND --help for report options.")
     parser.add_argument("--version", action="version", version=f"%(prog)s {VERSION}",
                         help="show the NetScope version and exit without diagnostics")
     sub = parser.add_subparsers(dest="command")
@@ -278,9 +279,11 @@ def main() -> None:
     diagnose.add_argument("--lang", choices=("tg", "ru", "en"), default="tg",
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
-        command.add_argument("--json", action="store_true")
-        command.add_argument("--output", type=_report_path, action=_SingleReportOutput,
-                             help="save report to one JSON or TXT file")
+        report = command.add_argument_group("report options")
+        report.add_argument("--json", action="store_true",
+                            help="write JSON to stdout; if saving, confirm on stderr")
+        report.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
+                            help="save one UTF-8 file (.json for JSON, otherwise text)")
 
     args = parser.parse_args()
     if args.command in (None, "summary"):
