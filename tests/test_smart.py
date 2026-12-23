@@ -169,6 +169,49 @@ class SmartDiagnosisTests(unittest.TestCase):
                     for check in (resolve, connect, fetch, ping):
                         check.assert_called_once()
 
+    def test_cli_explains_a_tcp_connection_despite_dns_and_https_failures(self):
+        markers = {
+            "en": ("TCP port 443 was reachable", "HTTPS request still failed"),
+            "ru": ("TCP-порт 443 был доступен", "запрос HTTPS не удался"),
+            "tg": ("TCP-порти 443 дастрас буд", "дархости HTTPS муваффақ нашуд"),
+        }
+        host = "fixture.test"
+        dns = {"host": host, "ok": False, "error": "fixture DNS failure"}
+        ping = {"host": host, "ok": True}
+        for lang, (title, reason) in markers.items():
+            for tcp_open in (False, True):
+                tcp = {"host": host, "port": 443, "open": tcp_open}
+                hdr_error = "fixture HTTPS failure"
+                with (
+                    self.subTest(lang=lang, tcp_open=tcp_open),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=(dns, None)) as resolve,
+                    patch("netscope.smart.cli.check_port", return_value=tcp) as connect,
+                    patch("netscope.smart.cli.ping_host", return_value=ping) as echo,
+                    patch("netscope.smart.urlopen", side_effect=OSError(hdr_error)) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    resolve.assert_called_once_with(host)
+                    connect.assert_called_once_with(host, 443, 3.0)
+                    echo.assert_called_once_with(host, count=3, timeout=3)
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    self.assertEqual(fetch.call_args.args[0].full_url, f"https://{host}/")
+                    self.assertEqual(fetch.call_args.kwargs, {"timeout": 3.0})
+                    report = json.loads(out.getvalue())
+                    self.assertEqual(report["status"], "problem")
+                    self.assertEqual(report["checks"], {
+                        "dns": dns, "tcp_443": tcp, "ping": ping,
+                        "https": {"checked": True, "ok": False, "error": hdr_error},
+                    })
+                    self.assertEqual(len(report["findings"]), 2 if tcp_open else 1)
+                    if tcp_open:
+                        finding = report["findings"][0]
+                        self.assertIn(title, finding["title"])
+                        self.assertIn(reason, finding["why"])
+                    self.assertTrue(report["findings"][-1]["title"].startswith("DNS:"))
+
     def test_cli_dns_keeps_original_raw_result_for_temporary_failure(self):
         failure = socket.gaierror(socket.EAI_AGAIN, "synthetic resolver failure")
         with (

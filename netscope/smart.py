@@ -66,6 +66,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_timeout_why": "The system reported a timeout while looking up the hostname.",
             "dns_https_title": "HTTPS responded despite a local DNS failure",
             "dns_https_why": "The local DNS check failed, but the HTTPS request received an HTTP response. The checks can use different paths.",
+            "dns_tcp_title": "TCP port 443 was reachable despite a local DNS failure",
+            "dns_tcp_why": "The separate TCP check connected, but the HTTPS request still failed. A TCP connection does not show that the HTTPS service works.",
+            "dns_tcp_action": "Check the HTTPS service and review local DNS settings if the lookup keeps failing.",
             "dns_https_action": "Use the HTTP status to assess the request. If the DNS failure repeats, review local DNS and proxy settings.",
 
             "https_failed_title": "TCP port 443 was reachable, but HTTPS failed",
@@ -131,6 +134,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_timeout_why": "Система сообщила, что время ожидания при поиске IP-адреса истекло.",
             "dns_https_title": "HTTPS ответил, несмотря на ошибку локального DNS",
             "dns_https_why": "Локальная проверка DNS не удалась, но запрос HTTPS получил ответ HTTP. Проверки могут выполняться по разным путям.",
+            "dns_tcp_title": "TCP-порт 443 был доступен несмотря на ошибку локальной проверки DNS",
+            "dns_tcp_why": "Отдельная проверка TCP установила соединение, но запрос HTTPS не удался. Соединение по TCP не подтверждает работу HTTPS.",
+            "dns_tcp_action": "Проверьте работу HTTPS. Если ошибка DNS повторяется, проверьте локальные настройки DNS.",
             "dns_https_action": "Оцените запрос по коду HTTP. Если ошибка DNS повторяется, проверьте локальные настройки DNS и прокси.",
 
             "https_failed_title": "TCP-порт 443 доступен, но запрос HTTPS завершился ошибкой",
@@ -196,6 +202,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_timeout_why": "Система хабар дод, ки муҳлати интизорӣ ҳангоми ҷустуҷӯи суроғаи IP ба охир расид.",
             "dns_https_title": "HTTPS ҷавоб дод, гарчанде DNS-и маҳаллӣ ноком шуд",
             "dns_https_why": "Санҷиши DNS-и маҳаллӣ ноком шуд, вале дархости HTTPS ҷавоби HTTP гирифт. Ин санҷишҳо метавонанд бо роҳҳои гуногун гузаранд.",
+            "dns_tcp_title": "TCP-порти 443 дастрас буд, бо вуҷуди хатои санҷиши маҳаллии DNS",
+            "dns_tcp_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо дархости HTTPS муваффақ нашуд. Пайвасти TCP кори HTTPS-ро тасдиқ намекунад.",
+            "dns_tcp_action": "Кори хидмати HTTPS-ро санҷед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS-ро бинед.",
             "dns_https_action": "Рамзи HTTP-ро бинед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS ва проксиро санҷед.",
 
             "https_failed_title": "TCP-порти 443 дастрас буд, аммо дархости HTTPS ноком шуд",
@@ -259,6 +268,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                 "title": messages["dns_https_title"],
                 "why": messages["dns_https_why"],
                 "action": messages["dns_https_action"],
+            })
+        elif tcp.get("open") is True:
+            findings.append({
+                "title": messages["dns_tcp_title"],
+                "why": messages["dns_tcp_why"],
+                "action": messages["dns_tcp_action"],
             })
         reason = dns_reason or "dns"
         findings.append({
