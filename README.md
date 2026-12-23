@@ -161,7 +161,8 @@ Review reports before sharing them. They may contain hostnames, IP addresses, ti
 - **Local web server** — binds to `127.0.0.1` only.
 - **Local reports** — files are written only to the destination you specify.
   On POSIX filesystems that honor Unix permissions, new `--output` files give access only to the owner (subject to umask).
-  Existing files keep their permissions. For private output, choose a new filename in your own directory.
+  Saving to an existing filename replaces its contents but keeps its permissions.
+  To keep an earlier report or start a private one, choose a new filename in your own directory.
   This does not apply to shell redirection of stdout or replace Windows access controls.
 - **No mandatory cloud** — no paid API or remote service is required.
 - **No root requirement for core checks** — standard DNS, TCP and HTTPS checks use Python's standard library.

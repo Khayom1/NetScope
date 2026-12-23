@@ -251,6 +251,40 @@ class CLIReportOutputTests(unittest.TestCase):
         self.assertEqual(stdout.getvalue(), "")
         self.assertIn("--save-format requires --output PATH", stderr.getvalue())
 
+    def test_existing_report_contents_are_replaced_in_all_save_formats(self):
+        runner = """
+import runpy
+from unittest.mock import patch
+from netscope import cli
+with patch.object(cli, "dns_lookup", return_value={"host": "fixture.test", "ok": True}):
+    runpy.run_module("netscope", run_name="__main__", alter_sys=True)
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "previous report"
+            for save_format in ("json", "text", "markdown"):
+                with self.subTest(save_format=save_format):
+                    report.write_bytes(b"earlier synthetic report\n" * 100)
+                    result = subprocess.run(
+                        [sys.executable, "-c", runner, "dns", "fixture.test", "--json",
+                         "--output", str(report), "--save-format", save_format],
+                        capture_output=True, encoding="utf-8", timeout=10,
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stderr, f"Saved report: {report}\n")
+                    self.assertEqual(json.loads(result.stdout), {"host": "fixture.test", "ok": True})
+                    saved = report.read_text(encoding="utf-8")
+                    self.assertLess(len(saved), 1000)
+                    self.assertNotIn("earlier synthetic report", saved)
+                    if save_format == "json":
+                        self.assertEqual(saved, result.stdout)
+                    elif save_format == "text":
+                        self.assertEqual(saved, "NetScope Report\n" + "=" * 40 + "\n" + result.stdout)
+                    else:
+                        _, _, block = saved.split("\n\n", 2)
+                        self.assertTrue(all(line.startswith("    ") for line in block.rstrip("\n").split("\n")))
+                        self.assertEqual(json.loads("\n".join(line[4:] for line in block.rstrip("\n").split("\n"))),
+                                         json.loads(result.stdout))
+
     @unittest.skipUnless(os.name == "posix", "checks POSIX creation modes")
     def test_posix_reports_start_private_without_changing_existing_permissions(self):
         runner = """
