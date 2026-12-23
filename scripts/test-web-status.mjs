@@ -703,6 +703,48 @@ try {
     forcedColorCases++;
   }
   await page.emulateMedia({forcedColors:null, colorScheme:null});
+  let printCases = 0;
+  for (const scheme of ["dark","light"]) {
+    await page.emulateMedia({media:"screen"});
+    await page.setViewportSize({width:800,height:900});
+    await page.goto(fixtureOrigin + "/");
+    await page.locator("#language").selectOption("en");
+    await page.locator("#theme").selectOption(scheme);
+    await page.locator("#target").fill("print.example.invalid");
+    const before = requests.length;
+    const next = page.waitForRequest(fixtureOrigin + "/api/run");
+    await page.locator("#diagnose").click();
+    await next;
+    const report = {host:"print.example.invalid",status:scheme === "dark" ? "healthy" : "limited",
+      checks:{},findings:[{title:"Printable finding",why:"Keep the report readable.",action:"This is a fixture."}]};
+    await requests.at(-1).route.fulfill({json:{ok:true,result:report}});
+    await page.waitForFunction(() => document.querySelector("#result").getAttribute("aria-busy") === "false");
+    if(scheme==="light") await page.locator("#details summary").click();
+    const raw=await page.locator("#raw").textContent();
+    await page.emulateMedia({media:"print"});
+    const palette=await page.evaluate(() => ({
+      text:getComputedStyle(document.querySelector("#resultTitle")).color,
+      resultBackground:getComputedStyle(document.querySelector(".resultbox")).backgroundColor,
+      colorScheme:getComputedStyle(document.documentElement).colorScheme,
+    }));
+    assert.deepEqual(palette,{text:"rgb(22, 22, 22)",resultBackground:"rgb(255, 255, 255)",colorScheme:"light"},
+      "a report prints with dark text on white even when screen appearance is dark");
+    for(const selector of ["#theme","#target","#diagnose","#downloadReport","#clearResult",".grid"])
+      assert.equal(await page.locator(selector).isHidden(),true, "print omits unnecessary control " + selector);
+    assert.equal(await page.locator("#resultTargetHost").innerText(),report.host);
+    assert.equal(await page.getByText("Printable finding",{exact:true}).isVisible(),true);
+    assert.equal(await page.locator("#resultTag").isVisible(),true);
+    assert.equal(await page.locator("#raw").isVisible(),scheme==="light", "respect open or closed technical details");
+    const pdf=await page.pdf({format:"A4",printBackground:false});
+    assert.equal(pdf.subarray(0,4).toString(),"%PDF","Chromium produces a printable document");
+    assert.ok(pdf.length>1000);
+    await page.emulateMedia({media:"screen"});
+    await expectTheme(page,scheme,scheme);
+    assert.equal(await page.locator("#diagnose").isVisible(),true);
+    assert.equal(await page.locator("#raw").textContent(),raw,"print does not change the report");
+    assert.equal(requests.length,before+1,"printing never re-diagnoses");
+    printCases++;
+  }
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -779,8 +821,9 @@ try {
   assert.equal(compositionCases, 18);
   assert.equal(documentTitleCases, 18);
   assert.equal(forcedColorCases, 2);
-  assert.equal(requests.length, 209, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, no external requests.`);
+  assert.equal(printCases,2);
+  assert.equal(requests.length, 211, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, no external requests.`);
 } finally {
   await browser.close();
 }

@@ -125,6 +125,17 @@ The web server binds to loopback only. It is not a public website and is not exp
 
 <sub>Actual interface screenshot. The animated SVG above is a product capability illustration, not a live network dashboard.</sub>
 
+### Save JSON from the browser
+
+When a diagnosis finishes, open **Technical details (JSON)** and choose
+**Download JSON**. This saves the displayed result without another network
+check. The suggested filename is `netscope-report.json`; it omits the entered
+address, but the JSON contents can still reveal it.
+
+Your browser controls where this file is saved. The private file creation
+mode used by the command-line tool does not apply to browser downloads.
+Review the downloaded file and its access permissions before sharing it.
+
 ### Clear a result on a shared screen
 
 After a diagnosis finishes, **Clear result** removes its findings and raw
@@ -190,7 +201,7 @@ Add `--json` for structured terminal output or `--output PATH` to save a local r
 python -m netscope.cli dns localhost --json --output report.txt
 ```
 
-- **Terminal:** `--json` puts one JSON document on stdout. With `--output`, the save confirmation goes to stderr. Without `--json`, the confirmation stays on stdout. If the terminal encoding cannot represent some characters, JSON uses Unicode escapes to preserve its values. Readable reports and save messages also escape characters the terminal cannot display; saved files stay in UTF-8. If a pipe closes before diagnostic output can be delivered, the CLI exits with code `1` without a Python traceback.
+- **Terminal:** `--json` puts one JSON document on stdout. With `--output`, the save confirmation goes to stderr. Without `--json`, the confirmation stays on stdout. Readable terminal output indents extra lines beneath their value's field label; JSON and saved reports keep the original values. If the terminal encoding cannot represent some characters, JSON uses Unicode escapes to preserve its values. Readable reports and save messages also escape characters the terminal cannot display; saved files stay in UTF-8. If a pipe closes before diagnostic output can be delivered, the CLI exits with code `1` without a Python traceback.
 - **File:** A filename ending in `.json` (case-insensitive) saves JSON. Other filenames save a readable report, even when terminal output is JSON. Use `--save-format json`, `--save-format text`, or `--save-format markdown` with `--output` to override the filename rule. This does not change terminal output. Markdown keeps the original result as a literal code block with a review-before-sharing warning; it does not redact or send anything. Report files use UTF-8 with LF line endings on all platforms. Use different paths if you also redirect stdout to a file. Specify `--output` at most once, or omit it if you do not want a file. A repeated option, an explicitly empty path, or a directory-style path (such as `reports/`, `reports/.`, or `reports/..`) is a usage error (exit `2`) before diagnostics run. To save into an existing folder, include a filename, for example `--output reports/diagnosis.json`.
 - **Exit status:** If saving fails (for example, the destination is a directory or its parent does not exist), NetScope prints a save error to stderr and exits with code `1`. If a quoted `~` path cannot be expanded, use a full path. The diagnostic result already printed on stdout is still usable. A successful exit does not mean connectivity passed; examine the result fields. Pressing Ctrl+C cancels with exit code `130` and a short message on stderr.
 

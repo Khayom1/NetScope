@@ -49,6 +49,21 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
  .primary:focus-visible{outline:2px solid Highlight;outline-offset:2px}
  .primary[aria-disabled="true"]{border-color:GrayText;color:GrayText;opacity:1}
 }
+@media print{
+ @page{margin:12mm}
+ :root,:root[data-theme="light"]{color-scheme:light;--bg:#fff;--line:#555;--text:#161616;--muted:#333;--mint:#222;--blue:#222;--red:#222;--amber:#222}
+ body,.logo,.card,.resultbox,.finding,.check,.notice,.tag,.tag.healthy,.tag.problem,.tag.limited{background:#fff!important}
+ .wrap{max-width:none;padding:0}
+ .top,.hero{margin-bottom:12px}
+ .hero h1{font-size:26px;letter-spacing:0}
+ .top-tools,.host-label,.hostrow,.host-error,.clear-result,.download-report,.download-note{display:none!important}
+ #result[aria-busy="false"]~.grid{display:none}
+ .resultbox{border:0;padding:0}
+ .tag{border:1px solid currentColor}
+ .check,.finding{break-inside:avoid}
+ #details>summary{min-block-size:0;padding-block:4px}
+ .raw{font-size:10pt}
+}
 </style>
 </head>
 <body><main class="wrap">
