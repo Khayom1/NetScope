@@ -121,6 +121,17 @@ The web server binds to loopback only. It is not a public website and is not exp
 
 <sub>Actual interface screenshot. The animated SVG above is a product capability illustration, not a live network dashboard.</sub>
 
+### Save JSON from the browser
+
+When a diagnosis finishes, open **Technical details (JSON)** and choose
+**Download JSON**. This saves the displayed result without another network
+check. The suggested filename is `netscope-report.json`; it omits the entered
+address, but the JSON contents can still reveal it.
+
+Your browser controls where this file is saved. The private file creation
+mode used by the command-line tool does not apply to browser downloads.
+Review the downloaded file and its access permissions before sharing it.
+
 ### Clear a result on a shared screen
 
 After a diagnosis finishes, **Clear result** removes its findings and raw
