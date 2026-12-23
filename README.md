@@ -82,6 +82,8 @@ python -m netscope.cli diagnose example.com
 From the checkout, `python -m netscope` accepts the same commands and options as
 `python -m netscope.cli`. Try `python -m netscope --help` or
 `python -m netscope --version` to check the setup without sending any requests.
+Include one of those flags for an offline setup check: running the CLI with no
+arguments starts the default summary diagnostic rather than displaying help.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
