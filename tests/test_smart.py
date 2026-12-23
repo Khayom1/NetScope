@@ -587,13 +587,26 @@ class SmartDiagnosisTests(unittest.TestCase):
                     self.assertIn("100%", result["findings"][1]["why"])
                     self.assertIn("HTTPS", result["findings"][1]["action"])
 
-    def test_cli_retains_fallback_when_nonzero_ping_has_no_summary(self):
-        result = self._cli_with_ping_summary("en", 1, "ping: fixture command error (no summary)")
-        self.assertEqual(result["status"], "healthy")
-        self.assertFalse(result["checks"]["ping"]["ok"])
-        self.assertEqual(result["checks"]["ping"]["statistics"], {})
-        self.assertEqual(len(result["findings"]), 2)
-        self.assertEqual(result["findings"][1]["title"], "Ping was unavailable or blocked")
+    def test_cli_separates_inconclusive_ping_from_measured_packet_loss(self):
+        sample = "ping: fixture command error (no summary)"
+        expected = {
+            "en": ("Ping result is inconclusive", "did not report a packet-loss summary"),
+            "ru": ("Результат ping неопределён", "не выдала сводку о потерях пакетов"),
+            "tg": ("Натиҷаи ping номуайян аст", "хулосаи талафи бастаҳоро надод"),
+        }
+        for lang, (title, reason) in expected.items():
+            with self.subTest(lang=lang):
+                result = self._cli_with_ping_summary(lang, 2, sample)
+                self.assertEqual(result["status"], "healthy")
+                self.assertEqual(result["checks"]["ping"], {
+                    "host": "fixture.test", "ok": False, "returncode": 2,
+                    "statistics": {}, "output": sample,
+                })
+                self.assertEqual(len(result["findings"]), 2)
+                finding = result["findings"][1]
+                self.assertEqual(finding["title"], title)
+                self.assertIn(reason, finding["why"])
+                self.assertIn("HTTPS", finding["action"])
 
     def test_cli_localizes_missing_and_timed_out_ping_commands(self):
         expected = {
@@ -693,6 +706,8 @@ class SmartDiagnosisTests(unittest.TestCase):
         ):
             request.return_value.__enter__.return_value.status = 200
             cli.main()
+            request.assert_called_once()
+            self.assertEqual(request.call_args.args[0].get_method(), "HEAD")
             run.assert_called_once_with(
                 ["ping", "-c", "3", "-W", "3", host],
                 capture_output=True, text=True, timeout=14,

@@ -104,6 +104,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_action": "Repeat the test; compare Wi-Fi/mobile data and move closer to the access point.",
             "ping_no_replies_title": "Ping reported no replies",
             "ping_no_replies_why": "The ping summary reported 100% packet loss for this check.",
+            "ping_inconclusive_title": "Ping result is inconclusive",
+            "ping_inconclusive_why": "The local ping command ended with an error and did not report a packet-loss summary.",
+            "ping_inconclusive_action": "Review the recorded ping output. Use the DNS, TCP and HTTPS results to assess the connection.",
             "ping_title": "Ping was unavailable or blocked",
             "ping_why": "The ping command did not receive replies.",
             "ping_missing_why": "The local ping command was not found.",
@@ -166,6 +169,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_action": "Повторите проверку, сравните Wi-Fi и мобильную сеть, приблизьтесь к роутеру.",
             "ping_no_replies_title": "Ping сообщил, что ответов не было",
             "ping_no_replies_why": "По результатам этой проверки ping потеряно 100% пакетов.",
+            "ping_inconclusive_title": "Результат ping неопределён",
+            "ping_inconclusive_why": "Команда ping завершилась с ошибкой и не выдала сводку о потерях пакетов.",
+            "ping_inconclusive_action": "Посмотрите вывод ping. Для оценки соединения используйте результаты DNS, TCP и HTTPS.",
             "ping_title": "Ping недоступен или заблокирован",
             "ping_why": "Команда ping не получила ответов.",
             "ping_missing_why": "Локальная команда ping не найдена.",
@@ -228,6 +234,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_action": "Санҷишро такрор кунед, Wi-Fi ва интернети мобилиро муқоиса кунед ва ба роутер наздиктар шавед.",
             "ping_no_replies_title": "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт",
             "ping_no_replies_why": "Натиҷаи ин санҷиши ping талафи 100% бастаҳои маълумотро нишон дод.",
+            "ping_inconclusive_title": "Натиҷаи ping номуайян аст",
+            "ping_inconclusive_why": "Фармони ping бо хато анҷом ёфт ва хулосаи талафи бастаҳоро надод.",
+            "ping_inconclusive_action": "Натиҷаи сабтшудаи ping-ро бинед. Барои арзёбии пайваст аз натиҷаҳои DNS, TCP ва HTTPS истифода баред.",
             "ping_title": "Ping дастнорас аст ё баста шудааст",
             "ping_why": "Фармони ping ҷавоб нагирифт.",
             "ping_missing_why": "Фармони маҳаллии ping ёфт нашуд.",
@@ -333,6 +342,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                 "why": messages["latency_why"].format(avg=avg),
                 "action": messages["latency_action"]
             })
+    elif not stats and ping.get("returncode"):
+        # A command error without usable statistics does not establish packet loss.
+        findings.append({
+            "title": messages["ping_inconclusive_title"],
+            "why": messages["ping_inconclusive_why"],
+            "action": messages["ping_inconclusive_action"],
+        })
     else:
         error = ping.get("error")
         localized = {

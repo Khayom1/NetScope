@@ -185,7 +185,7 @@ def _report_path(value: str) -> str:
     if value == "":
         raise argparse.ArgumentTypeError("provide a non-empty report path or omit --output")
     # Path normalizes away trailing directory markers, even after an ordinary file.
-    if os.path.basename(value) in ("", "."):
+    if os.path.basename(value) in ("", ".", ".."):
         raise argparse.ArgumentTypeError("provide a report filename, not a directory-style path")
     return value
 

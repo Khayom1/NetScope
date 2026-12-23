@@ -125,6 +125,18 @@ try {
     await mobilePage.getByRole("heading", {name:uiWords[lang].healthy,exact:true}).waitFor();
     assert.deepEqual(mobileRequests.at(-1), {action:"diagnose",host,lang});
     assert.equal(await mobilePage.locator("#resultTargetHost").textContent(), host);
+    const details = mobilePage.locator("#details");
+    const summary = details.locator("summary");
+    const bounds = await summary.boundingBox();
+    assert.ok(bounds && bounds.height >= 44, `technical details touch target is ${bounds?.height}px in ${lang}`);
+    assert.equal(await details.evaluate(el => el.open), false);
+    await summary.tap({position:{x:20,y:39}});
+    assert.equal(await details.evaluate(el => el.open), true, "tap in lower part opens native details");
+    assert.equal(await mobilePage.locator("#raw").isVisible(), true);
+    await summary.press("Enter");
+    assert.equal(await details.evaluate(el => el.open), false, "Enter closes native details");
+    assert.equal(await mobilePage.locator("#raw").isVisible(), false);
+    assert.equal(mobileRequests.length, i + 1, "opening technical details never resubmits");
   }
   assert.equal(mobileRequests.length, mobileCases.length, "no extra mobile requests");
   await mobile.close();
@@ -572,7 +584,7 @@ try {
   assert.equal(compositionCases, 18);
   assert.equal(documentTitleCases, 18);
   assert.equal(requests.length, 189, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries, ${documentTitleCases}/18 localized document names, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, no external requests.`);
 } finally {
   await browser.close();
 }
