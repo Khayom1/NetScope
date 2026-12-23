@@ -29,6 +29,11 @@ const pageTitles = {
   ru:"NetScope — Диагностика подключения к интернету",
   en:"NetScope — Understand your connection",
 };
+const downloadWords = {
+  tg:["Боргирии JSON","Файл метавонад суроғаҳои шабакаро дар бар гирад."],
+  ru:["Скачать JSON","Файл может содержать сетевые адреса."],
+  en:["Download JSON","The file may contain network addresses."],
+};
 const clearWords = {
   tg:["Пок кардани натиҷа","Натиҷа пок шуд."],
   ru:["Очистить результат","Результат очищен."],
@@ -106,14 +111,17 @@ try {
     if (request.url() === fixtureOrigin + "/" && request.method() === "GET") {
       await route.fulfill({contentType:"text/html; charset=utf-8",body:html});
     } else if (request.url() === fixtureOrigin + "/api/run" && request.method() === "POST") {
-      mobileRequests.push(request.postDataJSON());
-      await route.fulfill({json:{ok:true,result:{status:"healthy",checks:{},findings:[]}}});
+      const submitted = request.postDataJSON();
+      mobileRequests.push(submitted);
+      await route.fulfill({json:{ok:true,result:{host:submitted.host,status:"healthy",checks:{},findings:[]}}});
     } else {
       unexpected.push(request.url());
       await route.abort();
     }
   });
   const mobilePage = await mobile.newPage();
+  const mobileDownloads = [];
+  mobilePage.on("download",file=>mobileDownloads.push(file.suggestedFilename()));
   mobilePage.on("pageerror", error => errors.push(error.message));
   await mobilePage.goto(fixtureOrigin + "/");
   assert.equal(await mobilePage.title(), pageTitles.tg, "first visit uses the Tajik title");
@@ -163,9 +171,25 @@ try {
     await summary.tap({position:{x:20,y:39}});
     assert.equal(await details.evaluate(el => el.open), true, "tap in lower part opens native details");
     assert.equal(await mobilePage.locator("#raw").isVisible(), true);
+    const [downloadName,downloadNote] = downloadWords[lang];
+    const saveButton = mobilePage.getByRole("button",{name:downloadName,exact:true});
+    assert.equal(await saveButton.isVisible(), true, "a finished report can be saved");
+    assert.equal(await saveButton.getAttribute("aria-describedby"), "downloadNote");
+    assert.equal(await mobilePage.locator("#downloadNote").textContent(), downloadNote);
+    const raw = await mobilePage.locator("#raw").textContent();
+    const file = mobilePage.waitForEvent("download", {timeout:3000});
+    if(i === 0) await saveButton.tap();
+    else await saveButton.press("Enter");
+    const saved = await file;
+    assert.equal(saved.suggestedFilename(), "netscope-report.json", "do not include the address in the filename");
+    assert.equal(await saved.failure(), null);
+    assert.equal(await fs.readFile(await saved.path(),"utf8"),raw, "the file preserves the displayed JSON");
+    assert.equal(JSON.parse(raw).host, host);
+    assert.equal(await mobilePage.locator("#raw").textContent(),raw, "saving does not change the current report");
     await summary.press("Enter");
     assert.equal(await details.evaluate(el => el.open), false, "Enter closes native details");
     assert.equal(await mobilePage.locator("#raw").isVisible(), false);
+    assert.equal(await saveButton.isHidden(), true, "the download action stays inside technical details");
     assert.equal(mobileRequests.length, i + 1, "opening technical details never resubmits");
   }
   assert.equal(mobileRequests.length, mobileCases.length, "no extra mobile requests");
@@ -193,6 +217,7 @@ try {
   await mobileClear.tap();
   assert.equal(await mobilePage.locator("#result").isHidden(), true, "touch can clear the report");
   assert.equal(await mobilePage.locator("#raw").textContent(), "");
+  assert.equal(await mobilePage.locator("#downloadReport").isHidden(),true,"a cleared report is not available to download");
   await mobilePage.reload();
   await expectTheme(mobilePage,"light","light");
   await mobilePage.emulateMedia({colorScheme:"dark"});
@@ -205,6 +230,8 @@ try {
   await mobileTheme.selectOption("dark");
   await expectTheme(mobilePage,"dark","dark");
   assert.equal(mobileRequests.length,mobileCases.length,"appearance settings do not request data");
+  assert.deepEqual(mobileDownloads,Array(mobileCases.length).fill("netscope-report.json"),
+    "only user-activated exports create files");
   await mobile.close();
 
   const context = await browser.newContext({serviceWorkers: "block"});
