@@ -688,16 +688,19 @@ class SmartDiagnosisTests(unittest.TestCase):
 
     def test_cli_localizes_missing_and_timed_out_ping_commands(self):
         expected = {
-            "en": ("was not found", "reached its time limit"),
-            "ru": ("не найдена", "истекло время ожидания"),
-            "tg": ("ёфт нашуд", "ба охир расид"),
+            "en": (("Local ping command not found", "was not found"),
+                   ("Local ping command timed out", "reached its time limit")),
+            "ru": (("Команда ping не найдена", "не найдена"),
+                   ("Время ожидания команды ping истекло", "истекло время ожидания")),
+            "tg": (("Фармони ping ёфт нашуд", "ёфт нашуд"),
+                   ("Муҳлати иҷрои фармони ping ба охир расид", "ба охир расид")),
         }
         failures = (
             (FileNotFoundError, "ping command not found"),
             (subprocess.TimeoutExpired(cmd=["ping"], timeout=14), "ping command timed out"),
         )
         for lang, reasons in expected.items():
-            for (failure, raw_error), reason in zip(failures, reasons):
+            for (failure, raw_error), (title, reason) in zip(failures, reasons):
                 with (
                     self.subTest(lang=lang, error=raw_error),
                     patch("sys.argv", [
@@ -713,10 +716,12 @@ class SmartDiagnosisTests(unittest.TestCase):
                     request.return_value.__enter__.return_value.status = 200
                     cli.main()
                     run.assert_called_once()
+                    request.assert_called_once()
                     result = json.loads(out.getvalue())
                     self.assertEqual(result["status"], "healthy")
                     self.assertEqual(result["checks"]["ping"]["error"], raw_error)
                     self.assertEqual(len(result["findings"]), 2)
+                    self.assertEqual(result["findings"][1]["title"], title)
                     self.assertIn(reason, result["findings"][1]["why"])
                     self.assertNotEqual(result["findings"][1]["why"], raw_error)
 
@@ -737,11 +742,11 @@ class SmartDiagnosisTests(unittest.TestCase):
 
     def test_cli_diagnosis_localizes_ping_launch_permission_denial(self):
         expected = {
-            "en": ("Permission to start", "device administrator"),
-            "ru": ("запретила запуск", "администратора"),
-            "tg": ("иҷозат надод", "мудири дастгоҳ"),
+            "en": ("Device denied permission to run ping", "Permission to start", "device administrator"),
+            "ru": ("Устройство не разрешило запустить ping", "запретила запуск", "администратора"),
+            "tg": ("Дастгоҳ ба иҷрои ping иҷозат надод", "иҷозат надод", "мудири дастгоҳ"),
         }
-        for lang, (why, action) in expected.items():
+        for lang, (title, why, action) in expected.items():
             with (
                 self.subTest(lang=lang),
                 patch("sys.argv", [
@@ -761,11 +766,13 @@ class SmartDiagnosisTests(unittest.TestCase):
                     ["ping", "-c", "3", "-W", "3", "fixture.test"],
                     capture_output=True, text=True, timeout=14,
                 )
+                request.assert_called_once()
                 report = json.loads(out.getvalue())
                 self.assertEqual(report["status"], "healthy")
                 self.assertEqual(report["checks"]["ping"]["error"],
                                  "ping command permission denied")
                 self.assertEqual(len(report["findings"]), 2)
+                self.assertEqual(report["findings"][1]["title"], title)
                 self.assertIn(why, report["findings"][1]["why"])
                 self.assertIn(action, report["findings"][1]["action"])
                 self.assertNotIn("local-only-ping-path", out.getvalue())
