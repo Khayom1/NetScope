@@ -4,7 +4,7 @@
   "system": "ExampleOS",
   "python": "3.12.0",
   "dns": {
-    "host": "example.com",
+    "host": "example.test",
     "ok": true,
     "addresses": ["192.0.2.10"],
     "elapsed_ms": 12.4
@@ -14,6 +14,5 @@
     "port": 443,
     "open": true,
     "elapsed_ms": 18.2
-  },
-  "note": "Synthetic example only. Addresses and timings are documentation placeholders."
+  }
 }

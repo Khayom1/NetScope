@@ -150,6 +150,8 @@ python -m netscope.cli dns localhost --json --output report.txt
 - **File:** A `.json` filename saves JSON; a `.txt` filename saves a readable report, even when terminal output is JSON. Report files use UTF-8 with LF line endings on all platforms. Use different paths if you also redirect stdout to a file. Specify `--output` at most once, or omit it if you do not want a file. A repeated option, an explicitly empty path, or a directory-style path (such as `reports/`, `reports/.`, or `reports/..`) is a usage error (exit `2`) before diagnostics run. To save into an existing folder, include a filename, for example `--output reports/diagnosis.json`.
 - **Exit status:** If saving fails (for example, the destination is a directory or its parent does not exist), NetScope prints a save error to stderr and exits with code `1`. If a quoted `~` path cannot be expanded, use a full path. The diagnostic result already printed on stdout is still usable. A successful exit does not mean connectivity passed; examine the result fields. Pressing Ctrl+C cancels with exit code `130` and a short message on stderr.
 
+The [example summary report](report.example.json) shows the output of `summary --json` with synthetic addresses and timings. Its `https_1_1_1_1.open` field reports TCP reachability, not a successful HTTPS response.
+
 Review reports before sharing them. They may contain hostnames, IP addresses, timing information, and diagnostic error messages.
 
 ## Privacy by design
