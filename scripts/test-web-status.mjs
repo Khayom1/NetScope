@@ -24,6 +24,11 @@ const pingFixtures = [
   ["passed", {ok:true, returncode:0, statistics:{}}],
 ];
 const languageNames = {tg: "Забон", ru: "Язык", en: "Language"};
+const pageTitles = {
+  tg:"NetScope — Ташхиси пайвасти интернет",
+  ru:"NetScope — Диагностика подключения к интернету",
+  en:"NetScope — Understand your connection",
+};
 const addressLabels = {tg:"Сомона ё суроға барои санҷиш", ru:"Сайт или адрес для проверки",
   en:"Website or host to diagnose"};
 const uiWords = {
@@ -95,6 +100,7 @@ try {
   const mobilePage = await mobile.newPage();
   mobilePage.on("pageerror", error => errors.push(error.message));
   await mobilePage.goto(fixtureOrigin + "/");
+  assert.equal(await mobilePage.title(), pageTitles.tg, "first visit uses the Tajik title");
   const mobileHost = mobilePage.locator("#target");
   assert.deepEqual(await mobileHost.evaluate(field => ({
     type:field.type, inputMode:field.inputMode, enterKeyHint:field.enterKeyHint,
@@ -138,6 +144,15 @@ try {
   });
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
+  await cdp.send("Accessibility.enable");
+  let documentTitleCases = 0;
+  const expectDocumentTitle = async (lang) => {
+    assert.equal(await page.title(), pageTitles[lang], "localized browser tab title");
+    const {node} = await cdp.send("Accessibility.getRootAXNode");
+    assert.equal(node.role.value, "RootWebArea");
+    assert.equal(node.name.value, pageTitles[lang], "localized accessible document name");
+    documentTitleCases++;
+  };
   page.on("pageerror", error => errors.push(error.message));
   for (const width of [320, 360, 1280]) {
     await page.setViewportSize({width, height: 800});
@@ -162,6 +177,7 @@ try {
     };
     for (const lang of ["tg", "ru", "en"]) {
       await get("language").selectOption(lang);
+      await expectDocumentTitle(lang);
       const languageName = languageNames[lang];
       assert.equal(await get("languageLabel").textContent(), languageName);
       const namedLanguage = page.getByRole("combobox", {name: languageName, exact: true});
@@ -271,6 +287,7 @@ try {
       await get("target").fill("draft.example.invalid");
       await get("language").selectOption(nextLanguage);
       await expectPendingLanguage(nextLanguage);
+      await expectDocumentTitle(nextLanguage);
       await expectTarget("first.example.invalid", nextLanguage, "pending after editing input");
       assert.equal(requests.length, firstCount + 1, "editing or changing language does not submit during success");
       const resultFixture = {
@@ -517,6 +534,7 @@ try {
     const initial = mode === "quota" ? "ru" : "tg";
     assert.equal(await storagePage.locator("html").getAttribute("lang"), initial, mode + " initial language");
     assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords[initial].button);
+    assert.equal(await storagePage.title(), pageTitles[initial], "initial title follows saved or default language");
     await storagePage.locator("#language").selectOption("en");
     assert.equal(await storagePage.locator("html").getAttribute("lang"), "en", mode + " language switch");
     assert.equal(await storagePage.locator("#diagnose").textContent(), uiWords.en.button);
@@ -528,6 +546,8 @@ try {
     await storagePage.reload();
     assert.equal(await storagePage.locator("html").getAttribute("lang"),
       mode === "normal" ? "en" : initial, mode + " reload language");
+    assert.equal(await storagePage.title(), pageTitles[mode === "normal" ? "en" : initial],
+      "reloaded title follows saved or default language");
     assert.equal(storageRequests.length, 1, "reload never starts a diagnosis");
     await storagePage.close();
     storageCases += 1;
@@ -549,8 +569,9 @@ try {
   assert.equal(resultPlacementCases, 18);
   assert.equal(addressLabelCases, 9);
   assert.equal(compositionCases, 18);
+  assert.equal(documentTitleCases, 18);
   assert.equal(requests.length, 180, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/81 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/36 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries, ${documentTitleCases}/18 localized document names, no external requests.`);
 } finally {
   await browser.close();
 }

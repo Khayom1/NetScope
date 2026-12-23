@@ -88,6 +88,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_redirect_why": "The check ended on a redirect and did not receive a final response from the destination.",
             "http_redirect_action": "Open the original address in a browser to check whether the final page loads.",
             "http_4xx": "Check the URL and whether the service requires access or sign-in.",
+            "http_404_why": "The HTTPS server responded but reported that it could not find the page at this address.",
+            "http_404_action": "Check the URL or open a known working page on the same site.",
             "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
             "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
             "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
@@ -146,6 +148,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_redirect_why": "Проверка завершилась перенаправлением: NetScope не получил итогового ответа от целевого адреса.",
             "http_redirect_action": "Откройте исходный адрес в браузере и проверьте, загружается ли конечная страница.",
             "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
+            "http_404_why": "Сервер ответил по HTTPS, но сообщил, что страница по этому адресу не найдена.",
+            "http_404_action": "Проверьте URL или откройте другую страницу сайта, которая точно работает.",
             "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
             "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
             "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
@@ -204,6 +208,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_redirect_why": "Санҷиш бо ҷавоби равонакунӣ анҷом ёфт; NetScope ҷавоби ниҳоӣ нагирифт.",
             "http_redirect_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифаи ниҳоӣ бор мешавад ё не.",
             "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
+            "http_404_why": "Сервер тавассути HTTPS ҷавоб дод, аммо хабар дод, ки саҳифа дар ин суроға ёфт нашуд.",
+            "http_404_action": "Суроғаи саҳифаро санҷед ё саҳифаи дигари сомонаро, ки кор мекунад, кушоед.",
             "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
             "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
             "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
@@ -275,8 +281,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "action": messages["http_redirect_action"],
         })
     elif isinstance(code, int) and 400 <= code < 600:
-        # The check uses HEAD; a 405 does not tell us whether a regular page load works.
-        if code == 405:
+        if code == 404:
+            why, action = "http_404_why", "http_404_action"
+        elif code == 405:
+            # The check uses HEAD; a 405 does not tell us whether a regular page load works.
             why, action = "http_405_why", "http_405_action"
         elif code == 429:
             why, action = "http_429_why", "http_429_action"
