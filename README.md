@@ -196,6 +196,14 @@ python -m netscope.cli dns localhost --json --output report.txt
 
 The [example summary report](report.example.json) shows the output of `summary --json` with synthetic addresses and timings. Its `https_1_1_1_1.open` field reports TCP reachability, not a successful HTTPS response.
 
+### Compare reports over time
+
+A saved report shows what that run observed. It does not refresh when the
+connection changes. If you are checking whether a problem still happens,
+run a fresh diagnosis on the same device and record the time and network
+you used. Save the new report under a different filename if you want to keep
+both: saving to the same path replaces the older file.
+
 ### Read report timings
 
 These numbers measure different things. In a smart diagnosis JSON report:
@@ -228,6 +236,9 @@ the original on your device.
 - **No telemetry** — no analytics, tracking pixels, or background report uploads.
 - **Local web server** — binds to `127.0.0.1` only.
 - **Local reports** — files are written only to the destination you specify.
+  On POSIX filesystems that honor Unix permissions, new `--output` files give access only to the owner (subject to umask).
+  Existing files keep their permissions. For private output, choose a new filename in your own directory.
+  This does not apply to shell redirection of stdout or replace Windows access controls.
 - **No mandatory cloud** — no paid API or remote service is required.
 - **No root requirement for core checks** — standard DNS, TCP and HTTPS checks use Python's standard library.
 
