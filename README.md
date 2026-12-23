@@ -162,7 +162,17 @@ Add `--json` for structured terminal output or `--output report.json` / `--outpu
 
 NetScope can produce machine-readable JSON and human-readable TXT output. Reports are generated on the device and saved only to the path you choose.
 
-Review reports before sharing them. They may contain hostnames, IP addresses, timing information, and diagnostic error messages.
+### Share only what is needed
+
+For a support message, start with the relevant finding or HTTP code rather
+than the full report. Before sharing a saved file or screenshot, review it for
+hostnames, IP addresses and error text.
+
+The entered host can appear more than once: in the top-level `host`, in the
+DNS, TCP and ping results under `checks`, and in raw ping output or error
+messages. Also check `checks.dns.addresses` for resolved IP addresses. NetScope
+does not anonymize reports. Review a redacted copy before sending it and keep
+the original on your device.
 
 ## Privacy by design
 
