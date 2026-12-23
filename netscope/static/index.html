@@ -102,11 +102,14 @@ function pingStatus(value,t){
 function showCompleted(t){
  if(!completed)return;
  const title=$("resultTitle"),badge=$("resultTag"),live=$("diagnosisStatus");
+ let guidance="";
  if(completed.kind==="error"){
   title.textContent=t.errorTitle;
   badge.textContent=t.failed;
   badge.className="tag problem";
-  completed.messageNode.textContent=completed.detail||t[completed.reason];
+  // Announce the app’s localized guidance, not unstructured service prose.
+  if(!completed.detail)guidance=t[completed.reason];
+  completed.messageNode.textContent=completed.detail||guidance;
  }else{
   const data=completed.data,status=data.status||"limited";
   title.textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
@@ -119,7 +122,8 @@ function showCompleted(t){
   });
   $("findings").querySelectorAll(".finding b").forEach(label=>{label.textContent=t.try});
  }
- if(live.textContent!==title.textContent)live.textContent=title.textContent;
+ const announcement=guidance?title.textContent+". "+guidance:title.textContent;
+ if(live.textContent!==announcement)live.textContent=announcement;
 }
 function sourceProse(tag,text,sourceLanguage){
  const n=node(tag,"",text);n.lang=sourceLanguage;return n;

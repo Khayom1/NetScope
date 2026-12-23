@@ -171,11 +171,12 @@ try {
     await page.goto(fixtureOrigin + "/");
     const get = id => page.locator("#" + id);
     assert.equal(await get("resultTarget").isVisible(), false, "no target caption before submission");
-    const expectBusy = async (value) => {
+    const expectBusy = async (value, guidance = "") => {
       await page.waitForFunction((busy) => document.querySelector("#result")
         .getAttribute("aria-busy") === busy, value, {timeout: 3000});
+      const title = await get("resultTitle").textContent();
       assert.equal(await get("diagnosisStatus").textContent(),
-        await get("resultTitle").textContent(), "announce only the current status");
+        guidance ? title + ". " + guidance : title, "announce current status and actionable guidance");
     };
     const expectPendingLanguage = async (lang) => {
       await expectBusy("true");
@@ -461,7 +462,8 @@ try {
         await next;
         await expectBusy("true");
         await completeRequest(requests.at(-1).route);
-        await expectBusy("false");
+        await expectBusy("false", serviceErrors[lang][errorKey]);
+        assert.equal(await page.getByRole("status").count(), 1, "one status announcement region");
         assert.equal(await get("diagnose").isEnabled(), true);
         assert.equal(await get("findings").innerText(), serviceErrors[lang][errorKey],
           `localized service failure: ${errorKey}, ${contextLabel}`);
@@ -469,6 +471,7 @@ try {
         assert.equal(await get("details").isHidden(), true);
         assert.equal(await get("raw").textContent(), "");
         await get("language").selectOption(nextLanguage);
+        await expectBusy("false", serviceErrors[nextLanguage][errorKey]);
         assert.equal(await get("findings").innerText(), serviceErrors[nextLanguage][errorKey],
           "a previously displayed service failure follows the current interface language");
         assert.equal(requests.length, beforeService + 1, "no implicit retry after a service failure");
