@@ -184,6 +184,14 @@ Add `--json` for structured terminal output or `--output report.json` / `--outpu
 
 NetScope can produce machine-readable JSON and human-readable TXT output. Reports are generated on the device and saved only to the path you choose.
 
+### Compare reports over time
+
+A saved report shows what that run observed. It does not refresh when the
+connection changes. If you are checking whether a problem still happens,
+run a fresh diagnosis on the same device and record the time and network
+you used. Save the new report under a different filename if you want to keep
+both: saving to the same path replaces the older file.
+
 ### Read report timings
 
 These numbers measure different things. In a smart diagnosis JSON report:
