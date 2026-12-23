@@ -3,11 +3,23 @@ from __future__ import annotations
 
 import socket
 import time
+from ipaddress import IPv6Address
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from . import cli
+
+
+def _https_authority(host: str) -> str:
+    # Only format unscoped IPv6 literals. Socket calls still use the original host.
+    if ":" not in host or "%" in host:
+        return host
+    try:
+        IPv6Address(host)
+    except ValueError:
+        return host
+    return f"[{host}]"
 
 
 def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") -> dict[str, Any]:
@@ -24,7 +36,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     https: dict[str, Any] = {"checked": True, "ok": False}
     https_timed_out = False
     try:
-        request = Request("https://" + host + "/", method="HEAD",
+        request = Request(f"https://{_https_authority(host)}/", method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
         with urlopen(request, timeout=timeout) as response:
             https.update({"ok": 200 <= response.status < 500,
