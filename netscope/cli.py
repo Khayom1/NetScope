@@ -232,6 +232,12 @@ def _print_terminal(text: str, stream: TextIO) -> None:
     print(text, file=stream)
 
 
+def _human_value(value: Any) -> str:
+    """Indent continuation lines in terminal text only; keep JSON and saves literal."""
+    first, *continuation = str(value).replace("\r\n", "\n").split("\n")
+    return "\n".join([first, *("    " + line if line else "" for line in continuation)])
+
+
 def print_result(data: dict[str, Any], as_json: bool = False) -> None:
     if as_json:
         content = json.dumps(data, indent=2, ensure_ascii=False)
@@ -249,9 +255,9 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
         lines.append(f"\n{key.upper()}:")
         if isinstance(value, dict):
             for subkey, subvalue in value.items():
-                lines.append(f"  {subkey}: {subvalue}")
+                lines.append(f"  {subkey}: {_human_value(subvalue)}")
         else:
-            lines.append(f"  {value}")
+            lines.append(f"  {_human_value(value)}")
     lines.append("")
     _print_terminal("\n".join(lines), sys.stdout)
 
