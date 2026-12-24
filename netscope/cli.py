@@ -314,6 +314,10 @@ def main() -> None:
     diagnose.add_argument("--timeout", type=float, default=3.0)
     diagnose.add_argument("--lang", choices=("tg", "ru", "en"), default="tg",
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
+    diagnose.add_argument(
+        "--status-only", action="store_true",
+        help="print and save only the existing status and a fixed caveat; omit report details",
+    )
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         _add_version_option(command)
         report = command.add_argument_group(
@@ -347,6 +351,9 @@ def main() -> None:
     elif args.command == "diagnose":
         from .smart import diagnose as run_diagnosis
         data = run_diagnosis(args.host, args.timeout, args.lang)
+        if args.status_only:
+            from .report_presentation import status_only_report
+            data = status_only_report(data)
     else:
         parser.print_help()
         return
@@ -357,12 +364,19 @@ def main() -> None:
         try:
             save_report(data, output, save_format=save_format)
         except OSError as exc:
-            message = f"Could not save report: {exc}"
-            if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
-                message += " (Use a report path in an existing folder.)"
+            if getattr(args, "status_only", False):
+                # Keep local file details out of the status-only interaction.
+                message = "Could not save status-only report. Check the local destination."
+            else:
+                message = f"Could not save report: {exc}"
+                if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+                    message += " (Use a report path in an existing folder.)"
             _print_terminal(message, sys.stderr)
             raise SystemExit(1) from None
-        _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
+        if getattr(args, "status_only", False):
+            _print_terminal("Saved status-only report.", sys.stderr)
+        else:
+            _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
 
 
 def _run_cli() -> None:

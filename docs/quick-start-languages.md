@@ -7,7 +7,9 @@ The commands are the same in every language. Translating the guide does not add
 languages to the application: smart diagnosis explanations currently support
 Tajik, Russian and English (`tg`, `ru`, `en`). CLI help is in English; the web
 interface language choices depend on the installed revision. See the
-[main README](../README.md) and [local test guide](../TESTING.md).
+[main README](../README.md), [local test guide](../TESTING.md), and
+[platform verification](platform-verification.md) for launcher examples and
+actual tested versus unverified environments.
 
 ## tg
 

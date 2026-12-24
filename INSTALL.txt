@@ -66,4 +66,6 @@ The web interface binds only to loopback. Opening the page or health endpoint
 does not run diagnostics; submitting a diagnosis contacts the destination you
 enter. Only test destinations you own or have permission to check.
 
-See `README.md` for usage and `TESTING.md` for local tests.
+See `README.md` for usage, `TESTING.md` for local tests, and
+`docs/platform-verification.md` for launcher-by-platform examples and
+actual verified versus unverified platform results.

@@ -42,6 +42,11 @@ the Python commands above.
 
 Most tests use mocks and do not need a working internet connection. A passing unit-test suite does not replace manual checks on each supported operating system.
 
+The [platform verification guide](docs/platform-verification.md) gives copyable
+Python launcher commands for each documented platform, focused source archive
+and UTF-8 checks, observed results, and a checklist for recording new native
+device tests. Report skipped tests and unavailable devices separately.
+
 ## Optional offline installation smoke test
 
 Check the CLI and start the local web interface without diagnosing any host:
