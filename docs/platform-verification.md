@@ -47,6 +47,70 @@ in each command. On a current source revision both `python -m netscope` and
 `netscope` executable needs to be installed. Do not count skipped tests as
 passed ones: certain test-runner fixtures need POSIX Bash and dirname.
 
+## Use a source-only CLI with a report in another folder
+
+A source archive does not install a package into Python's environment.
+Running `python -m netscope` directly from a separate report directory may
+therefore fail with “No module named netscope”; that is expected for an
+uninstalled source-only setup, not a failed network check. If a different
+installed package happens to be found instead, that does not establish
+which source revision is running. Use the complete trusted source
+extraction containing `netscope/` and `README.md`.
+
+You do not need to move the saved report into the source directory or
+change global `PYTHONPATH`. Open a terminal in the chosen source directory
+and pass the saved report's **explicit absolute path**, quoting spaces and
+non-ASCII characters. Check `--version` and the installed
+`report-status --help` first; older versions may lack this command or
+locale option. The report must be an existing regular local UTF-8 JSON
+file within the documented size limit, not a URL or network share.
+Do not run any other diagnosis for this setup check.
+
+In a POSIX shell (including a suitable Termux shell), the following form
+can be used from the folder holding the saved report while leaving the
+caller's working directory unchanged. Replace the sample source directory
+and filename with your actual local paths:
+
+```sh
+source_dir="/absolute/path/to/NetScope source"
+report_file="$PWD/Ҳолат.json"
+(cd "$source_dir" && python3 -m netscope --version)
+(cd "$source_dir" && python3 -m netscope report-status --help)
+(cd "$source_dir" && python3 -m netscope report-status "$report_file" --locale tg)
+```
+
+The parentheses scope the directory change to the child shell. The
+`&&` prevents a command from running if that directory cannot be entered.
+The selected report path was made absolute before changing directories.
+Omit `--locale tg` to retain the canonical two-field JSON. Both
+`python3 -m netscope` and `python3 -m netscope.cli` are supported local
+entry forms. Use your documented Python launcher if it is called
+`python` instead of `python3`.
+
+On Windows PowerShell or Command Prompt, open the terminal directly in the
+complete extraction and pass the report's quoted absolute path using
+your chosen Python launcher. The POSIX subshell syntax above is not a
+PowerShell command; native Windows, PowerShell, macOS and Android/Termux
+were not available for this compatibility check.
+
+Тоҷикӣ: файлро ба ҷузвдони барнома кӯчондан лозим нест. Роҳи пурраи
+файли интихобшударо дар нохунак гузоред ва фармонро аз ҷузвдони аслии
+NetScope иҷро кунед. `--locale tg` матни тоҷикӣ медиҳад; барои JSON
+онро истифода набаред. Ин санҷиши нави шабака нест.
+
+The focused [source-archive test](#reproduce-the-utf-8-and-extracted-source-checks)
+also uses the actual `-m` entry modules from checkout and a UTF-8/space-path
+source extraction, with a separate Unicode report folder. An isolated
+import lookup confirms the unrelated folder alone does not supply the
+uninstalled package. The local test checks package/entry provenance,
+canonical JSON, localized guide/status text, generic missing-file errors,
+exactly the selected file open when required, no unrelated report-folder
+enumeration and no socket or diagnostic subprocess activity. A POSIX
+subshell regression additionally checks the original caller directory
+and both synthetic input files remain unchanged. This is an offline
+source-launch/selected-input check, not installation, device or network
+verification.
+
 ## Check the local page, not just the health endpoint
 
 From the same source directory, optionally start the local service with your

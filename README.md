@@ -136,6 +136,10 @@ output encoding shows escaped characters, use
 `python -m netscope guide --locale tg --utf8` with a UTF-8-aware reader.
 The explicit option emits the same guide text as UTF-8 with LF line endings;
 it does not change your terminal encoding or guarantee font support.
+If the explicit UTF-8 stream cannot accept the complete output, the command
+exits with code `1` rather than retrying or silently escaping it. Partial
+bytes may already have been delivered; check the exit code before using
+the output.
 
 See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 12 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
@@ -402,7 +406,10 @@ python -m netscope report-status REPORT.json
 
 Replace `REPORT.json` with the one report file you chose on your device
 (quote the path if it contains spaces; use `--` before a name starting
-with a dash). The command opens only a regular UTF-8 JSON file of at most
+with a dash). If the report is in another directory, launch from your chosen
+source folder and pass its quoted absolute path; see the
+[source-only local-report example](docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder).
+The command opens only a regular UTF-8 JSON file of at most
 1 MiB. URLs, network-share paths, symlinks, directories and other special
 files are not accepted; choose a file stored locally, not a remote mount.
 
@@ -498,7 +505,10 @@ CPython 3.12 and 3.13 checkout and extracted-source ZIP checks; other Python ver
 operating systems and physical devices require their own verification.
 For this revision, the [restricted-output archive regression](docs/platform-verification.md#reproduce-the-restricted-output-regression)
 can explicitly test the opt-in `--utf8` flag under ASCII stream encodings
-by setting `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1`.
+by setting `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1`. Source-launch provenance
+and selected-file access are tested with synthetic local reports. Browser
+fixture registration synchronization is a test-only reliability check, not
+a change to product networking.
 
 ## Technology
 

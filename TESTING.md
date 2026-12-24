@@ -49,6 +49,11 @@ the same 12 locales, generic missing-file errors and canonical JSON from both
 entry modules in source and extraction. The stricter explicit UTF-8 flag
 test requires `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1` on a revision whose
 help includes the flag; see the [restricted-output test instructions](docs/platform-verification.md#reproduce-the-restricted-output-regression).
+Actual `-m` source/ZIP entry tests also use a saved report in a separate
+Unicode/space directory: they check package provenance, exact selected-file
+access and unchanged inputs. The POSIX-only scoped directory-change
+regression verifies the caller remains in the original directory. See
+[the source-only external-report example](docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder).
 Most tests use mocks and do not need a working internet connection. A passing unit-test suite does not replace manual checks on each supported operating system.
 
 The [platform verification guide](docs/platform-verification.md) gives copyable
