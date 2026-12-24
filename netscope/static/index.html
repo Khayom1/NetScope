@@ -19,6 +19,7 @@
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}.card{background:linear-gradient(155deg,#14243a,#101b2c);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.card h2{font-size:0.9375rem;margin:0 0 4px}.card p{color:var(--muted);font-size:0.75rem;margin:0}
 .result{display:none;margin-top:22px}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:1.25rem}.tag{padding:5px 10px;border-radius:99px;font-size:0.6875rem;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
 .result-target{margin:0 0 12px;color:var(--muted);font-size:0.8125rem;overflow-wrap:anywhere}.result-target bdi{color:var(--text)}
+.hero .language-fallback,.result-language{font-size:.8125rem;margin:0 0 12px;color:var(--muted);overflow-wrap:anywhere}
 .result-draft{margin:0 0 12px;padding-inline-start:8px;border-inline-start:2px solid currentColor;color:var(--amber);font-size:.8125rem;overflow-wrap:anywhere}
 .findings{display:grid;gap:10px;overflow-wrap:anywhere}.finding{border:1px solid var(--line);border-radius:11px;padding:12px;background:#122138}.finding h3{font-size:0.875rem;margin:0 0 4px}.finding p{font-size:0.75rem;color:var(--muted);margin:4px 0}.finding b{color:var(--text)}.checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}.check{background:#14243a;border:1px solid var(--line);border-radius:9px;padding:10px}.check dt{display:block;color:var(--muted);font-size:0.625rem}.check dd{margin:0;font-size:0.8125rem;font-weight:700}.raw{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);font:.6875rem ui-monospace,monospace;margin-top:12px}
 #details>summary{cursor:pointer;color:var(--muted);min-block-size:44px;padding-block:10px}
@@ -60,7 +61,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
  .wrap{max-width:none;padding:0}
  .top,.hero{margin-bottom:12px}
  .hero h1{font-size:26px;letter-spacing:0}
- .top-tools,.host-label,.hostrow,.host-error,.result-draft,.clear-result,.download-report,.download-note,.download-status{display:none!important}
+ .top-tools,.host-label,.hostrow,.host-error,.language-fallback,.result-draft,.clear-result,.download-report,.download-note,.download-status{display:none!important}
  #result[aria-busy="false"]~.grid{display:none}
  .resultbox{border:0;padding:0}
  .tag{border:1px solid currentColor}
@@ -74,15 +75,16 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <header class="top">
  <div class="brand"><div class="logo" aria-hidden="true">⌁</div>NetScope</div>
  <div class="top-tools">
-  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg">Тоҷикӣ</option><option value="ru">Русский</option><option value="en">English</option></select></div>
+  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg" lang="tg">Тоҷикӣ</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uz-Latn" lang="uz-Latn">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="de" lang="de">Deutsch</option><option value="pt" lang="pt">Português</option></select></div>
   <div class="top-choice"><label for="theme" id="themeLabel">Appearance</label><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div>
   <span class="pill" id="privacyPill"><span aria-hidden="true">● </span><span id="privacyLabel">PRIVATE · LOCAL</span></span>
  </div>
 </header>
 <section class="hero"><h1>Internet trouble?<br>Find out why.</h1><p>Free network checks with plain-language explanations. Your diagnostics stay on this device.</p>
+<p class="language-fallback" id="languageFallback" hidden></p>
 <label class="host-label" id="targetLabel" for="target">Website or host to diagnose</label><div class="hostrow"><input id="target" type="text" inputmode="url" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" aria-required="true" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose"><span id="diagnoseLabel">Diagnose connection</span><span id="diagnoseGlyph" aria-hidden="true"> ↗</span></button></div><p class="host-error" id="targetError" role="alert"></p></section>
 <div class="sr-only" id="diagnosisStatus" role="status"></div>
-<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><p class="result-draft" id="resultDraft" hidden>The address in the field differs from the submitted address. Edits have not been checked.</p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary>Technical details (JSON)</summary><button type="button" class="download-report" id="downloadReport" aria-describedby="downloadNote">Download JSON</button><p class="download-note" id="downloadNote">The file may contain network addresses.</p><p class="download-status" id="downloadStatus" role="status"></p><pre class="raw" id="raw"></pre></details><button type="button" class="clear-result" id="clearResult" hidden>Clear result</button></div></section>
+<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><p class="result-draft" id="resultDraft" hidden>The address in the field differs from the submitted address. Edits have not been checked.</p><p class="result-language" id="reportLanguageNote" hidden><span id="reportLanguageLabel">Explanation language:</span> <bdi id="reportLanguageName"></bdi></p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div><details id="details" hidden style="margin-top:14px"><summary>Technical details (JSON)</summary><button type="button" class="download-report" id="downloadReport" aria-describedby="downloadNote">Download JSON</button><p class="download-note" id="downloadNote">The file may contain network addresses.</p><p class="download-status" id="downloadStatus" role="status"></p><pre class="raw" id="raw"></pre></details><button type="button" class="clear-result" id="clearResult" hidden>Clear result</button></div></section>
 <section class="grid">
 <article class="card"><h2><span aria-hidden="true">◎ </span><span class="card-label">Smart diagnosis</span></h2><p>Checks DNS, secure connection, HTTPS and ping, then explains the findings.</p></article>
 <article class="card"><h2><span aria-hidden="true">⌕ </span><span class="card-label">DNS lookup</span></h2><p>Find the IP addresses returned for a hostname.</p></article>
@@ -98,17 +100,303 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 const $=id=>document.getElementById(id);
 const serviceRateLimitMessage="Too many requests. Wait one minute.";
 const words={
-en:{downloadRequested:"Download requested. Check your browser’s downloads.",downloadUnavailable:"Download unavailable. You can select and copy the JSON text.",draftNotice:"The address in the field differs from the submitted address. Edits have not been checked.",downloadReport:"Download JSON",downloadNote:"The file may contain network addresses.",clearResult:"Clear result",resultCleared:"Result cleared.",themeLabel:"Appearance",themes:{dark:"Dark",light:"Light",system:"System"},pageTitle:"NetScope — Understand your connection",rateLimited:serviceRateLimitMessage,localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection",checking:"Checking…",cards:[["Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["DNS lookup","Find the IP addresses returned for a hostname."],["TCP port check","Test whether a selected host and port can be reached."],["Ping","Measure packet loss and round-trip delay when ICMP is available."],["IPv6 check","Separate IPv6 DNS records from actual connectivity."],["Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",pingUnavailable:"Result unavailable",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
-ru:{downloadRequested:"Запрошено сохранение файла. Проверьте загрузки браузера.",downloadUnavailable:"Сохранение недоступно. Можно выделить и скопировать текст JSON.",draftNotice:"Адрес в поле отличается от отправленного. Изменения ещё не проверены.",downloadReport:"Скачать JSON",downloadNote:"Файл может содержать сетевые адреса.",clearResult:"Очистить результат",resultCleared:"Результат очищен.",themeLabel:"Оформление",themes:{dark:"Тёмное",light:"Светлое",system:"Как в системе"},pageTitle:"NetScope — Диагностика подключения к интернету",rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.",localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение",checking:"Проверка…",cards:[["Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",pingUnavailable:"Результат недоступен",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
-tg:{downloadRequested:"Боргирӣ дархост шуд. Бахши боргириҳои браузерро бинед.",downloadUnavailable:"Боргирӣ дастрас нест. Метавонед матни JSON-ро интихоб ва нусхабардорӣ кунед.",draftNotice:"Суроға дар майдон аз суроғаи фиристодашуда фарқ мекунад. Тағйирот ҳанӯз санҷида нашудааст.",downloadReport:"Боргирии JSON",downloadNote:"Файл метавонад суроғаҳои шабакаро дар бар гирад.",clearResult:"Пок кардани натиҷа",resultCleared:"Натиҷа пок шуд.",themeLabel:"Намуд",themes:{dark:"Торик",light:"Равшан",system:"Мисли дастгоҳ"},pageTitle:"NetScope — Ташхиси пайвасти интернет",rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.",localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед",checking:"Санҷиш…",cards:[["Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",pingUnavailable:"Натиҷа дастрас нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"}
+en:{license:"MIT License",languageFallback:"New checks use English explanations when the interface language is not supported by the diagnostic service. Earlier reports retain their language.",explanationLanguage:"Explanation language:",downloadRequested:"Download requested. Check your browser’s downloads.",downloadUnavailable:"Download unavailable. You can select and copy the JSON text.",draftNotice:"The address in the field differs from the submitted address. Edits have not been checked.",downloadReport:"Download JSON",downloadNote:"The file may contain network addresses.",clearResult:"Clear result",resultCleared:"Result cleared.",themeLabel:"Appearance",themes:{dark:"Dark",light:"Light",system:"System"},pageTitle:"NetScope — Understand your connection",rateLimited:serviceRateLimitMessage,localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection",checking:"Checking…",cards:[["Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["DNS lookup","Find the IP addresses returned for a hostname."],["TCP port check","Test whether a selected host and port can be reached."],["Ping","Measure packet loss and round-trip delay when ICMP is available."],["IPv6 check","Separate IPv6 DNS records from actual connectivity."],["Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",pingUnavailable:"Result unavailable",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
+ru:{license:"MIT License",languageFallback:"Для неподдерживаемых языков интерфейса новые пояснения формируются на английском. Предыдущие отчёты сохраняют свой язык.",explanationLanguage:"Язык пояснений:",downloadRequested:"Запрошено сохранение файла. Проверьте загрузки браузера.",downloadUnavailable:"Сохранение недоступно. Можно выделить и скопировать текст JSON.",draftNotice:"Адрес в поле отличается от отправленного. Изменения ещё не проверены.",downloadReport:"Скачать JSON",downloadNote:"Файл может содержать сетевые адреса.",clearResult:"Очистить результат",resultCleared:"Результат очищен.",themeLabel:"Оформление",themes:{dark:"Тёмное",light:"Светлое",system:"Как в системе"},pageTitle:"NetScope — Диагностика подключения к интернету",rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.",localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение",checking:"Проверка…",cards:[["Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",pingUnavailable:"Результат недоступен",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
+tg:{license:"MIT License",languageFallback:"Агар забони интерфейс барои ташхис дастгирӣ нашавад, шарҳҳои нав бо забони англисӣ дода мешаванд. Ҳисоботи пешина забони худро нигоҳ медорад.",explanationLanguage:"Забони шарҳҳо:",downloadRequested:"Боргирӣ дархост шуд. Бахши боргириҳои браузерро бинед.",downloadUnavailable:"Боргирӣ дастрас нест. Метавонед матни JSON-ро интихоб ва нусхабардорӣ кунед.",draftNotice:"Суроға дар майдон аз суроғаи фиристодашуда фарқ мекунад. Тағйирот ҳанӯз санҷида нашудааст.",downloadReport:"Боргирии JSON",downloadNote:"Файл метавонад суроғаҳои шабакаро дар бар гирад.",clearResult:"Пок кардани натиҷа",resultCleared:"Натиҷа пок шуд.",themeLabel:"Намуд",themes:{dark:"Торик",light:"Равшан",system:"Мисли дастгоҳ"},pageTitle:"NetScope — Ташхиси пайвасти интернет",rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.",localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед",checking:"Санҷиш…",cards:[["Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",pingUnavailable:"Натиҷа дастрас нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"},
+  "uz-Latn":{
+  license:"MIT litsenziyasi",
+  downloadRequested:"Yuklab olish so‘raldi. Brauzeringizdagi yuklamalarni tekshiring.",
+  downloadUnavailable:"Yuklab olish imkoni yo‘q. JSON matnini belgilab, nusxalashingiz mumkin.",
+  draftNotice:"Maydondagi manzil yuborilgan manzildan farq qiladi. O‘zgarishlar hali tekshirilmagan.",
+  downloadReport:"JSON faylini yuklab olish",
+  downloadNote:"Faylda tarmoq manzillari bo‘lishi mumkin.",
+  clearResult:"Natijani tozalash",
+  resultCleared:"Natija tozalandi.",
+  themeLabel:"Ko‘rinish",
+  themes:{"dark":"To‘q","light":"Yorug‘","system":"Tizimga mos"},
+  pageTitle:"NetScope — Ulanish muammosini tushuning",
+  rateLimited:"So‘rovlar juda ko‘p. Bir daqiqa kuting.",
+  localUnavailable:"Mahalliy NetScope xizmatiga ulanib bo‘lmadi. NetScope ishlayotganini tekshiring va qayta urinib ko‘ring.",
+  invalidReply:"Mahalliy NetScope xizmatining javobini o‘qib bo‘lmadi. Sahifani yangilang va qayta urinib ko‘ring.",
+  language:"Til",
+  targetCaption:"Tekshiruv manzili:",
+  pill:"MAXFIY · MAHALLIY",
+  headline:"Internetda muammo bormi?<br>Sababini aniqlang.",
+  intro:"Tushunarli izohlar bilan bepul tarmoq tekshiruvlari. Natijalar ushbu qurilmada qoladi.",
+  hostLabel:"Tekshiriladigan sayt yoki host",
+  emptyHost:"Tekshiruvni boshlash uchun sayt yoki host manzilini kiriting.",
+  placeholder:"Saytni kiriting, masalan example.com",
+  button:"Ulanishni tekshirish",
+  checking:"Tekshirilmoqda…",
+  cards:[["Aqlli diagnostika","DNS, xavfsiz ulanish, HTTPS va pingni tekshiradi hamda natijalarni tushuntiradi."],["DNS qidiruvi","Host nomi uchun qaytarilgan IP manzillarni topadi."],["TCP portini tekshirish","Tanlangan host va portga ulanish mumkinligini tekshiradi."],["Ping","ICMP mavjud bo‘lganda paketlar yo‘qolishi va borib-kelish vaqtini o‘lchaydi."],["IPv6 tekshiruvi","IPv6 DNS yozuvlari va haqiqiy ulanishni alohida baholaydi."],["Traceroute","Manzilga boradigan yo‘ldagi javob beruvchi tugunlarni ko‘rsatadi."]],
+  privacy:"Maxfiylik: mahalliy server faqat 127.0.0.1 manzilida ishlaydi. Natijalar internetga yuborilmaydi. Ayrim tarmoqlar pingni bloklaydi, shuning uchun ping javobi bo‘lmasligi internet uzilganini anglatmaydi. Faqat o‘zingizga tegishli yoki tekshirishga ruxsatingiz bor tizimlarni tekshiring.",
+  technical:"Texnik ma’lumotlar (JSON)",
+  try:"Sinab ko‘ring: ",
+  healthy:"Xavfsiz ulanish mavjud",
+  problem:"Ulanishda muammo aniqlandi",
+  limited:"Ulanish qisman mavjud",
+  badge:{"healthy":"MAVJUD","limited":"QISMAN MAVJUD","problem":"MUAMMO"},
+  running:"TEKSHIRILMOQDA",
+  passed:"Muvaffaqiyatli",
+  failed:"Xato",
+  noReply:"Javob yo‘q",
+  pingUnavailable:"Natija mavjud emas",
+  partialLoss:"Qisman yo‘qotish",
+  errorTitle:"Tekshiruvni yakunlab bo‘lmadi",
+  resultTitle:"Diagnostika",
+  footer:"Yaratuvchi",
+  openSource:"GitHub’dagi ochiq kod",
+  status:"Holat",
+  languageFallback:"Interfeys o‘zbek tilida. Yangi tekshiruvlarning izohlari hozircha ingliz tilida beriladi. Oldingi hisobotlar o‘z tilida qoladi.",
+  explanationLanguage:"Izohlar tili:",
+},
+  "tr":{
+  license:"MIT Lisansı",
+  downloadRequested:"İndirme isteği oluşturuldu. Tarayıcınızın indirilenler bölümünü kontrol edin.",
+  downloadUnavailable:"İndirme kullanılamıyor. JSON metnini seçip kopyalayabilirsiniz.",
+  draftNotice:"Alana yazılan adres, gönderilen adresten farklı. Değişiklikler henüz kontrol edilmedi.",
+  downloadReport:"JSON indir",
+  downloadNote:"Dosya ağ adresleri içerebilir.",
+  clearResult:"Sonucu temizle",
+  resultCleared:"Sonuç temizlendi.",
+  themeLabel:"Görünüm",
+  themes:{"dark":"Koyu","light":"Açık","system":"Sistem"},
+  pageTitle:"NetScope — Bağlantınızı anlayın",
+  rateLimited:"Çok fazla istek var. Bir dakika bekleyin.",
+  localUnavailable:"Yerel NetScope hizmetine bağlanılamadı. NetScope'un çalıştığından emin olun ve tekrar deneyin.",
+  invalidReply:"Yerel NetScope hizmetinin yanıtı okunamadı. Sayfayı yeniden yükleyip tekrar deneyin.",
+  language:"Dil",
+  targetCaption:"Tanılama hedefi:",
+  pill:"ÖZEL · YEREL",
+  headline:"İnternet sorunu mu var?<br>Nedenini öğrenin.",
+  intro:"Anlaşılır açıklamalarla ücretsiz ağ kontrolleri. Tanılama sonuçlarınız bu cihazda kalır.",
+  hostLabel:"Kontrol edilecek site veya ana makine",
+  emptyHost:"Kontrolü başlatmak için bir site veya ana makine adresi girin.",
+  placeholder:"Bir site girin, ör. example.com",
+  button:"Bağlantıyı kontrol et",
+  checking:"Kontrol ediliyor…",
+  cards:[["Akıllı tanılama","DNS, güvenli bağlantı, HTTPS ve ping kontrollerini yapar ve bulguları açıklar."],["DNS sorgusu","Bir ana makine adı için döndürülen IP adreslerini bulur."],["TCP bağlantı noktası kontrolü","Seçilen ana makine ve bağlantı noktasının erişilebilirliğini kontrol eder."],["Ping","ICMP kullanılabiliyorsa paket kaybını ve gidiş-dönüş gecikmesini ölçer."],["IPv6 kontrolü","IPv6 DNS kayıtlarını gerçek bağlantı durumundan ayrı değerlendirir."],["Traceroute","Hedefe giden yol üzerindeki yanıt veren düğümleri gösterir."]],
+  privacy:"Gizlilik: yerel sunucu yalnızca 127.0.0.1 adresinde dinler. Sonuçlar internete yüklenmez. Bazı ağlar pingi engeller; bu nedenle ping yanıtı alınamaması tek başına internetinizin kesildiği anlamına gelmez. Yalnızca size ait veya kontrol etme izniniz olan sistemleri kontrol edin.",
+  technical:"Teknik ayrıntılar (JSON)",
+  try:"Şunu deneyin: ",
+  healthy:"Güvenli bağlantınız erişilebilir",
+  problem:"Bir bağlantı sorunu bulundu",
+  limited:"Bağlantı kısmen erişilebilir",
+  badge:{"healthy":"ERİŞİLEBİLİR","limited":"KISMİ ERİŞİM","problem":"SORUN"},
+  running:"KONTROL",
+  passed:"Başarılı",
+  failed:"Başarısız",
+  noReply:"Yanıt yok",
+  pingUnavailable:"Sonuç kullanılamıyor",
+  partialLoss:"Kısmi kayıp",
+  errorTitle:"Tanılama tamamlanamadı",
+  resultTitle:"Tanılama",
+  footer:"Geliştiren",
+  openSource:"GitHub'da açık kaynak",
+  status:"Durum",
+  languageFallback:"Arayüz Türkçedir. Yeni kontrollerin tanılama açıklamaları şimdilik İngilizce sunulur. Önceki raporlar kendi dillerinde kalır.",
+  explanationLanguage:"Açıklama dili:",
+},
+  "es":{
+  license:"Licencia MIT",
+  downloadRequested:"Descarga solicitada. Consulta las descargas de tu navegador.",
+  downloadUnavailable:"No se puede descargar. Puedes seleccionar y copiar el texto JSON.",
+  draftNotice:"La dirección del campo es distinta de la enviada. Los cambios aún no se han comprobado.",
+  downloadReport:"Descargar JSON",
+  downloadNote:"El archivo puede incluir direcciones de red.",
+  clearResult:"Borrar resultado",
+  resultCleared:"Resultado borrado.",
+  themeLabel:"Apariencia",
+  themes:{"dark":"Oscura","light":"Clara","system":"Sistema"},
+  pageTitle:"NetScope — Entiende tu conexión",
+  rateLimited:"Demasiadas solicitudes. Espera un minuto.",
+  localUnavailable:"No se pudo conectar con el servicio local de NetScope. Comprueba que NetScope esté en ejecución e inténtalo de nuevo.",
+  invalidReply:"No se pudo leer la respuesta del servicio local de NetScope. Recarga la página e inténtalo de nuevo.",
+  language:"Idioma",
+  targetCaption:"Dirección de la comprobación:",
+  pill:"PRIVADO · LOCAL",
+  headline:"¿Problemas de Internet?<br>Descubre la causa.",
+  intro:"Comprobaciones de red gratuitas con explicaciones claras. Tus resultados se quedan en este dispositivo.",
+  hostLabel:"Sitio web o servidor que quieres comprobar",
+  emptyHost:"Introduce una dirección web o un servidor para iniciar la comprobación.",
+  placeholder:"Introduce un sitio, p. ej. example.com",
+  button:"Comprobar conexión",
+  checking:"Comprobando…",
+  cards:[["Diagnóstico inteligente","Comprueba DNS, conexión segura, HTTPS y ping, y explica los resultados."],["Consulta DNS","Encuentra las direcciones IP devueltas para un nombre de servidor."],["Comprobación de puerto TCP","Comprueba si un servidor y un puerto seleccionados son accesibles."],["Ping","Mide la pérdida de paquetes y la latencia de ida y vuelta si ICMP está disponible."],["Comprobación IPv6","Distingue los registros DNS de IPv6 de la conectividad efectiva."],["Traceroute","Muestra los saltos que responden en la ruta hacia un destino."]],
+  privacy:"Privacidad: el servidor local solo escucha en 127.0.0.1. Los resultados no se suben a Internet. Algunas redes bloquean el ping; no recibir respuesta de ping no significa por sí solo que no tengas conexión a Internet. Comprueba únicamente sistemas propios o para los que tengas autorización.",
+  technical:"Detalles técnicos (JSON)",
+  try:"Prueba esto: ",
+  healthy:"Tu conexión segura es accesible",
+  problem:"Se ha encontrado un problema de conexión",
+  limited:"La conexión es parcialmente accesible",
+  badge:{"healthy":"ACCESIBLE","limited":"PARCIAL","problem":"PROBLEMA"},
+  running:"COMPROBANDO",
+  passed:"Correcto",
+  failed:"Error",
+  noReply:"Sin respuesta",
+  pingUnavailable:"Resultado no disponible",
+  partialLoss:"Pérdida parcial",
+  errorTitle:"No se pudo completar la comprobación",
+  resultTitle:"Diagnóstico",
+  footer:"Creado por",
+  openSource:"Código abierto en GitHub",
+  status:"Estado",
+  languageFallback:"La interfaz está en español. Las explicaciones de las nuevas comprobaciones aún se generan en inglés. Los informes anteriores conservan su idioma.",
+  explanationLanguage:"Idioma de las explicaciones:",
+},
+  "fr":{
+  license:"Licence MIT",
+  downloadRequested:"Téléchargement demandé. Consultez les téléchargements de votre navigateur.",
+  downloadUnavailable:"Le téléchargement est indisponible. Vous pouvez sélectionner et copier le texte JSON.",
+  draftNotice:"L’adresse du champ diffère de celle qui a été envoyée. Les modifications n’ont pas encore été vérifiées.",
+  downloadReport:"Télécharger le JSON",
+  downloadNote:"Le fichier peut contenir des adresses réseau.",
+  clearResult:"Effacer le résultat",
+  resultCleared:"Résultat effacé.",
+  themeLabel:"Apparence",
+  themes:{"dark":"Sombre","light":"Claire","system":"Système"},
+  pageTitle:"NetScope — Comprendre votre connexion",
+  rateLimited:"Trop de requêtes. Attendez une minute.",
+  localUnavailable:"Impossible de joindre le service local NetScope. Vérifiez que NetScope est en cours d’exécution et réessayez.",
+  invalidReply:"Impossible de lire la réponse du service local NetScope. Actualisez la page et réessayez.",
+  language:"Langue",
+  targetCaption:"Adresse du diagnostic :",
+  pill:"PRIVÉ · LOCAL",
+  headline:"Des problèmes Internet ?<br>Trouvez la cause.",
+  intro:"Des vérifications réseau gratuites avec des explications claires. Vos résultats restent sur cet appareil.",
+  hostLabel:"Site ou hôte à vérifier",
+  emptyHost:"Saisissez l’adresse d’un site ou d’un hôte pour lancer la vérification.",
+  placeholder:"Saisissez un site, p. ex. example.com",
+  button:"Vérifier la connexion",
+  checking:"Vérification…",
+  cards:[["Diagnostic intelligent","Vérifie le DNS, la connexion sécurisée, HTTPS et le ping, puis explique les résultats."],["Recherche DNS","Trouve les adresses IP renvoyées pour un nom d’hôte."],["Vérification du port TCP","Vérifie l’accessibilité de l’hôte et du port sélectionnés."],["Ping","Mesure la perte de paquets et le délai aller-retour si ICMP est disponible."],["Vérification IPv6","Distingue les enregistrements DNS IPv6 de la connectivité réelle."],["Traceroute","Affiche les sauts qui répondent sur le chemin vers une destination."]],
+  privacy:"Confidentialité : le serveur local écoute uniquement sur 127.0.0.1. Les résultats ne sont pas envoyés sur Internet. Certains réseaux bloquent le ping : une absence de réponse au ping ne signifie pas, à elle seule, que votre connexion Internet est coupée. Vérifiez uniquement les systèmes qui vous appartiennent ou que vous êtes autorisé à examiner.",
+  technical:"Détails techniques (JSON)",
+  try:"À essayer : ",
+  healthy:"Votre connexion sécurisée est accessible",
+  problem:"Un problème de connexion a été détecté",
+  limited:"La connexion est partiellement accessible",
+  badge:{"healthy":"ACCESSIBLE","limited":"PARTIEL","problem":"PROBLÈME"},
+  running:"VÉRIFICATION",
+  passed:"Réussi",
+  failed:"Échec",
+  noReply:"Aucune réponse",
+  pingUnavailable:"Résultat indisponible",
+  partialLoss:"Perte partielle",
+  errorTitle:"La vérification n’a pas pu être terminée",
+  resultTitle:"Diagnostic",
+  footer:"Créé par",
+  openSource:"Code source ouvert sur GitHub",
+  status:"État",
+  languageFallback:"L’interface est en français. Les explications des nouvelles vérifications sont encore générées en anglais. Les rapports précédents conservent leur langue.",
+  explanationLanguage:"Langue des explications :",
+},
+  "de":{
+  license:"MIT-Lizenz",
+  downloadRequested:"Download angefordert. Prüfen Sie die Downloads Ihres Browsers.",
+  downloadUnavailable:"Download nicht verfügbar. Sie können den JSON-Text markieren und kopieren.",
+  draftNotice:"Die Adresse im Feld unterscheidet sich von der gesendeten Adresse. Die Änderungen wurden noch nicht geprüft.",
+  downloadReport:"JSON herunterladen",
+  downloadNote:"Die Datei kann Netzwerkadressen enthalten.",
+  clearResult:"Ergebnis löschen",
+  resultCleared:"Ergebnis gelöscht.",
+  themeLabel:"Darstellung",
+  themes:{"dark":"Dunkel","light":"Hell","system":"System"},
+  pageTitle:"NetScope — Ihre Verbindung verstehen",
+  rateLimited:"Zu viele Anfragen. Warten Sie eine Minute.",
+  localUnavailable:"Der lokale NetScope-Dienst ist nicht erreichbar. Prüfen Sie, ob NetScope läuft, und versuchen Sie es erneut.",
+  invalidReply:"Die Antwort des lokalen NetScope-Dienstes konnte nicht gelesen werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
+  language:"Sprache",
+  targetCaption:"Prüfadresse:",
+  pill:"PRIVAT · LOKAL",
+  headline:"Internetprobleme?<br>Finden Sie die Ursache.",
+  intro:"Kostenlose Netzwerkprüfungen mit verständlichen Erklärungen. Ihre Ergebnisse bleiben auf diesem Gerät.",
+  hostLabel:"Zu prüfende Website oder Hostadresse",
+  emptyHost:"Geben Sie eine Website oder Hostadresse ein, um die Prüfung zu starten.",
+  placeholder:"Website eingeben, z. B. example.com",
+  button:"Verbindung prüfen",
+  checking:"Prüfung läuft…",
+  cards:[["Intelligente Diagnose","Prüft DNS, die sichere Verbindung, HTTPS und Ping und erklärt die Ergebnisse."],["DNS-Abfrage","Ermittelt die für einen Hostnamen zurückgegebenen IP-Adressen."],["TCP-Portprüfung","Prüft die Erreichbarkeit eines ausgewählten Hosts und Ports."],["Ping","Misst Paketverlust und Hin- und Rücklaufzeit, sofern ICMP verfügbar ist."],["IPv6-Prüfung","Unterscheidet IPv6-DNS-Einträge von tatsächlicher Konnektivität."],["Traceroute","Zeigt antwortende Zwischenstationen auf dem Weg zum Ziel."]],
+  privacy:"Datenschutz: Der lokale Server lauscht ausschließlich auf 127.0.0.1. Ergebnisse werden nicht ins Internet hochgeladen. Manche Netzwerke blockieren Ping. Eine fehlende Ping-Antwort allein bedeutet daher nicht, dass Ihr Internet ausgefallen ist. Prüfen Sie nur eigene Systeme oder Systeme, für deren Prüfung Sie eine Genehmigung haben.",
+  technical:"Technische Details (JSON)",
+  try:"Versuchen Sie Folgendes: ",
+  healthy:"Ihre sichere Verbindung ist erreichbar",
+  problem:"Ein Verbindungsproblem wurde festgestellt",
+  limited:"Die Verbindung ist teilweise erreichbar",
+  badge:{"healthy":"ERREICHBAR","limited":"TEILWEISE","problem":"PROBLEM"},
+  running:"PRÜFUNG",
+  passed:"Erfolgreich",
+  failed:"Fehler",
+  noReply:"Keine Antwort",
+  pingUnavailable:"Ergebnis nicht verfügbar",
+  partialLoss:"Teilweiser Verlust",
+  errorTitle:"Die Prüfung konnte nicht abgeschlossen werden",
+  resultTitle:"Diagnose",
+  footer:"Erstellt von",
+  openSource:"Quelloffen auf GitHub",
+  status:"Status",
+  languageFallback:"Die Oberfläche ist auf Deutsch. Erklärungen zu neuen Prüfungen werden vorerst auf Englisch erstellt. Frühere Berichte behalten ihre Sprache.",
+  explanationLanguage:"Sprache der Erklärungen:",
+},
+  "pt":{
+  license:"Licença MIT",
+  downloadRequested:"Download solicitado. Confira os downloads do seu navegador.",
+  downloadUnavailable:"O download está indisponível. Você pode selecionar e copiar o texto JSON.",
+  draftNotice:"O endereço no campo é diferente do endereço enviado. As alterações ainda não foram verificadas.",
+  downloadReport:"Baixar JSON",
+  downloadNote:"O arquivo pode conter endereços de rede.",
+  clearResult:"Limpar resultado",
+  resultCleared:"Resultado limpo.",
+  themeLabel:"Aparência",
+  themes:{"dark":"Escura","light":"Clara","system":"Sistema"},
+  pageTitle:"NetScope — Entenda sua conexão",
+  rateLimited:"Muitas solicitações. Aguarde um minuto.",
+  localUnavailable:"Não foi possível conectar ao serviço local do NetScope. Verifique se o NetScope está em execução e tente novamente.",
+  invalidReply:"Não foi possível ler a resposta do serviço local do NetScope. Recarregue a página e tente novamente.",
+  language:"Idioma",
+  targetCaption:"Endereço da verificação:",
+  pill:"PRIVADO · LOCAL",
+  headline:"Problemas de Internet?<br>Descubra a causa.",
+  intro:"Verificações de rede gratuitas com explicações claras. Seus resultados permanecem neste dispositivo.",
+  hostLabel:"Site ou host a verificar",
+  emptyHost:"Insira um site ou host para iniciar a verificação.",
+  placeholder:"Insira um site, por exemplo example.com",
+  button:"Verificar conexão",
+  checking:"Verificando…",
+  cards:[["Diagnóstico inteligente","Verifica DNS, conexão segura, HTTPS e ping e explica os resultados."],["Consulta DNS","Encontra os endereços IP retornados para um nome de host."],["Verificação de porta TCP","Verifica se um host e uma porta selecionados estão acessíveis."],["Ping","Mede a perda de pacotes e a latência de ida e volta quando ICMP está disponível."],["Verificação IPv6","Distingue registros DNS IPv6 da conectividade real."],["Traceroute","Mostra os saltos que respondem no caminho até um destino."]],
+  privacy:"Privacidade: o servidor local escuta apenas em 127.0.0.1. Os resultados não são enviados à Internet. Algumas redes bloqueiam o ping; a falta de resposta ao ping, por si só, não significa que sua Internet esteja indisponível. Verifique apenas sistemas próprios ou que tenha permissão para verificar.",
+  technical:"Detalhes técnicos (JSON)",
+  try:"Tente isto: ",
+  healthy:"Sua conexão segura está acessível",
+  problem:"Foi encontrado um problema de conexão",
+  limited:"A conexão está parcialmente acessível",
+  badge:{"healthy":"ACESSÍVEL","limited":"PARCIAL","problem":"PROBLEMA"},
+  running:"VERIFICANDO",
+  passed:"Sucesso",
+  failed:"Falha",
+  noReply:"Sem resposta",
+  pingUnavailable:"Resultado indisponível",
+  partialLoss:"Perda parcial",
+  errorTitle:"Não foi possível concluir a verificação",
+  resultTitle:"Diagnóstico",
+  footer:"Criado por",
+  openSource:"Código aberto no GitHub",
+  status:"Status",
+  languageFallback:"A interface está em português. As explicações de novas verificações ainda são geradas em inglês. Os relatórios anteriores mantêm o idioma original.",
+  explanationLanguage:"Idioma das explicações:",
+},
 };
-let lang="tg";
+// Interface locales are independent of the diagnostic service's three existing prose locales.
+const diagnosticLocales=["tg","ru","en"];
+const diagnosticLocaleNames={tg:"Тоҷикӣ",ru:"Русский",en:"English"};
+const interfaceLocale=code=>Object.prototype.hasOwnProperty.call(words,code);
+let lang="tg",reportLanguage="";
 let theme="dark";
 const themeChoices=["dark","light","system"];
 const systemLight=matchMedia("(prefers-color-scheme: light)");
 try{
  const saved=localStorage.getItem("netscope-language");
- if(["tg","ru","en"].includes(saved))lang=saved;
+ if(interfaceLocale(saved))lang=saved;
  const savedTheme=localStorage.getItem("netscope-theme");
  if(themeChoices.includes(savedTheme))theme=savedTheme;
 }catch{
@@ -141,9 +429,20 @@ function updateDraftNotice(t=words[lang]){
  const description=differs?"resultTarget resultDraft":"resultTarget";
  if(result.getAttribute("aria-describedby")!==description)result.setAttribute("aria-describedby",description);
 }
+function updateLanguageNotes(t=words[lang]){
+ const fallback=$("languageFallback"),report=$("reportLanguageNote"),name=$("reportLanguageName");
+ fallback.hidden=diagnosticLocales.includes(lang);
+ fallback.textContent=t.languageFallback;
+ $("reportLanguageLabel").textContent=t.explanationLanguage;
+ report.hidden=!reportLanguage||reportLanguage===lang;
+ name.textContent=reportLanguage?diagnosticLocaleNames[reportLanguage]:"";
+ if(reportLanguage)name.lang=reportLanguage;
+ else name.removeAttribute("lang");
+}
 function applyLanguage(){
  const t=words[lang];document.documentElement.lang=lang;$("language").value=lang;
  document.title=t.pageTitle;
+ updateLanguageNotes(t);
  $("resultTargetLabel").textContent=t.targetCaption;
  updateDraftNotice(t);
  $("clearResult").textContent=t.clearResult;
@@ -166,7 +465,7 @@ function applyLanguage(){
  $("downloadReport").textContent=t.downloadReport;
  $("downloadNote").textContent=t.downloadNote;
  updateDownloadFeedback(t);
- document.querySelector(".foot").innerHTML=t.footer+' <a href="https://github.com/Khayom1" target="_blank" rel="noopener">Khayom1</a> · <a href="https://github.com/Khayom1/NetScope" target="_blank" rel="noopener">'+t.openSource+'</a> · MIT License';
+ document.querySelector(".foot").innerHTML=t.footer+' <a href="https://github.com/Khayom1" target="_blank" rel="noopener">Khayom1</a> · <a href="https://github.com/Khayom1/NetScope" target="_blank" rel="noopener">'+t.openSource+'</a> · '+t.license;
 }
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n}
 function pingStatus(value,t){
@@ -277,6 +576,7 @@ function dismissResult(){
  // Clear only a completed report; never interrupt a diagnosis in progress.
  if(!completed)return;
  completed=null;resultCleared=true;
+ reportLanguage="";updateLanguageNotes();
  const result=$("result");
  result.style.removeProperty("display");
  result.removeAttribute("aria-busy");
@@ -294,7 +594,9 @@ async function diagnose(){
  const host=target.value.trim();
  if(!host){showHostError(words[lang]);target.focus();return}
  clearHostError();
- const requestLanguage=lang;
+ // Additional interface locales use already-supported English diagnostic prose.
+ const requestLanguage=diagnosticLocales.includes(lang)?lang:"en";
+ reportLanguage=requestLanguage;updateLanguageNotes();
  $("resultTargetHost").textContent=host;
  button.setAttribute("aria-disabled","true");completed=null;resultCleared=false;
  result.setAttribute("aria-busy","true");result.style.display="block";
@@ -318,7 +620,10 @@ async function diagnose(){
   // Transport and parsing failures use local guidance, not browser exception text.
  }finally{
   if(!succeeded){
+   // A failed request has no successful diagnostic prose to label.
+   reportLanguage="";updateLanguageNotes();
    const messageNode=node("p","");
+   if(detail&&requestLanguage==="en")messageNode.lang="en";
    $("checks").replaceChildren();
    $("findings").replaceChildren(messageNode);
    completed={kind:"error",messageNode,reason,detail};
@@ -329,6 +634,7 @@ async function diagnose(){
  }
 }
 $("language").addEventListener("change",e=>{
+ if(!interfaceLocale(e.target.value))return;
  lang=e.target.value;
  try{localStorage.setItem("netscope-language",lang)}catch{
   // When saving is unavailable, keep the preference for this page only.

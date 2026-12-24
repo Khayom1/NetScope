@@ -933,6 +933,120 @@ try {
     }
     assert.equal(requests.length,before+1,"focus traversal does not issue requests");
   }
+  // Additional UI locales must be complete without assuming new server-language support.
+  const extras={
+    "uz-Latn":{name:"O‘zbekcha",language:"Til",theme:"Ko‘rinish",action:"Ulanishni tekshirish",
+      checking:"Tekshirilmoqda…",healthy:"Xavfsiz ulanish mavjud",clear:"Natijani tozalash",download:"JSON faylini yuklab olish",
+      explanation:"Izohlar tili:",rate:"So‘rovlar juda ko‘p. Bir daqiqa kuting."},
+    tr:{name:"Türkçe",language:"Dil",theme:"Görünüm",action:"Bağlantıyı kontrol et",
+      checking:"Kontrol ediliyor…",healthy:"Güvenli bağlantınız erişilebilir",clear:"Sonucu temizle",download:"JSON indir",
+      explanation:"Açıklama dili:",rate:"Çok fazla istek var. Bir dakika bekleyin."},
+    es:{name:"Español",language:"Idioma",theme:"Apariencia",action:"Comprobar conexión",
+      checking:"Comprobando…",healthy:"Tu conexión segura es accesible",clear:"Borrar resultado",download:"Descargar JSON",
+      explanation:"Idioma de las explicaciones:",rate:"Demasiadas solicitudes. Espera un minuto."},
+    fr:{name:"Français",language:"Langue",theme:"Apparence",action:"Vérifier la connexion",
+      checking:"Vérification…",healthy:"Votre connexion sécurisée est accessible",clear:"Effacer le résultat",download:"Télécharger le JSON",
+      explanation:"Langue des explications :",rate:"Trop de requêtes. Attendez une minute."},
+    de:{name:"Deutsch",language:"Sprache",theme:"Darstellung",action:"Verbindung prüfen",
+      checking:"Prüfung läuft…",healthy:"Ihre sichere Verbindung ist erreichbar",clear:"Ergebnis löschen",download:"JSON herunterladen",
+      explanation:"Sprache der Erklärungen:",rate:"Zu viele Anfragen. Warten Sie eine Minute."},
+    pt:{name:"Português",language:"Idioma",theme:"Aparência",action:"Verificar conexão",
+      checking:"Verificando…",healthy:"Sua conexão segura está acessível",clear:"Limpar resultado",download:"Baixar JSON",
+      explanation:"Idioma das explicações:",rate:"Muitas solicitações. Aguarde um minuto."},
+  };
+  let expandedLocaleCases=0;
+  await page.setViewportSize({width:320,height:900});
+  await page.goto(fixtureOrigin + "/");
+  const packs=await page.evaluate(()=>words);
+  const shape=value=>{
+    if(typeof value==="string")return value.trim()?"text":"EMPTY";
+    if(Array.isArray(value))return value.map(shape);
+    return Object.fromEntries(Object.keys(value).sort().map(key=>[key,shape(value[key])]));
+  };
+  const localeCodes=["tg","ru","en",...Object.keys(extras)];
+  assert.deepEqual(Object.keys(packs).sort(),[...localeCodes].sort(),"all nine UI packs exist");
+  for(const lang of localeCodes)assert.deepEqual(shape(packs[lang]),shape(packs.en),"complete UI messages: "+lang);
+  assert.deepEqual(await page.locator("#language option").evaluateAll(options=>
+    options.map(option=>[option.value,option.lang])),localeCodes.map(lang=>[lang,lang]),
+    "native language choices have appropriate language metadata");
+  for(const [locale,expected] of Object.entries(extras)){
+    await page.goto(fixtureOrigin + "/");
+    const before=requests.length;
+    const pack=packs[locale],get=id=>page.locator("#"+id);
+    const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320,
+      "new locale stays readable at 320 CSS pixels: "+locale);
+    await get("language").selectOption(locale);
+    assert.equal(await page.locator("html").getAttribute("lang"),locale);
+    assert.equal(await page.title(),pack.pageTitle);
+    assert.equal(await get("language").locator("option:checked").textContent(),expected.name);
+    assert.equal(await page.getByRole("combobox",{name:expected.language,exact:true}).count(),1);
+    assert.equal(await page.getByRole("combobox",{name:expected.theme,exact:true}).count(),1);
+    assert.equal(await page.getByRole("button",{name:expected.action,exact:true}).count(),1);
+    assert.equal(await get("targetLabel").textContent(),pack.hostLabel);
+    assert.equal(await get("languageFallback").isVisible(),true,"new prose fallback is disclosed before request");
+    assert.equal(await get("languageFallback").textContent(),pack.languageFallback);
+    assert.equal(await get("target").inputValue(),"");
+    assert.equal(requests.length,before,"language selection sends no request");
+    await get("diagnose").click();
+    assert.equal(await get("targetError").textContent(),pack.emptyHost);
+    assert.equal(requests.length,before);
+    await fits();
+    await get("target").fill("localized.example.invalid");
+    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    await get("target").press("Enter");
+    await next;
+    assert.equal(await get("diagnoseLabel").textContent(),expected.checking);
+    assert.deepEqual(requests.at(-1).body,{action:"diagnose",host:"localized.example.invalid",lang:"en"},
+      "only the existing English diagnostic service locale is requested");
+    assert.equal(await get("reportLanguageNote").isVisible(),true);
+    assert.equal(await get("reportLanguageLabel").textContent(),expected.explanation);
+    assert.equal(await get("reportLanguageName").textContent(),"English");
+    assert.equal(await get("reportLanguageName").getAttribute("lang"),"en");
+    await get("language").selectOption("en");
+    assert.equal(await get("reportLanguageNote").isHidden(),true);
+    await get("language").selectOption(locale);
+    assert.equal(await get("reportLanguageNote").isVisible(),true);
+    assert.equal(requests.length,before+1,"changing languages while pending does not restart a request");
+    const report={host:"localized.example.invalid",status:"healthy",checks:{},
+      findings:[{title:"English fixture",why:"Mock data only.",action:"Shown without translation."}]};
+    await requests.at(-1).route.fulfill({json:{ok:true,result:report}});
+    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    assert.equal(await get("resultTitle").textContent(),expected.healthy);
+    assert.equal(await page.locator(".finding h3").getAttribute("lang"),"en","original prose language is marked");
+    assert.equal(await page.locator(".finding h3").textContent(),report.findings[0].title);
+    const raw=await get("raw").textContent();
+    assert.deepEqual(JSON.parse(raw),report,"raw data and server prose are not translated or replaced");
+    await get("details").locator("summary").click();
+    assert.equal(await page.getByRole("button",{name:expected.download,exact:true}).isVisible(),true);
+    assert.equal(await page.getByRole("button",{name:expected.clear,exact:true}).isVisible(),true);
+    await fits();
+    await get("language").selectOption("ru");
+    assert.equal(await get("reportLanguageName").textContent(),"English");
+    assert.equal(await get("reportLanguageNote").isVisible(),true);
+    assert.equal(await get("languageFallback").isHidden(),true,"Russian needs no fallback for future requests");
+    await get("language").selectOption(locale);
+    assert.equal(await get("raw").textContent(),raw);
+    assert.equal(requests.length,before+1);
+    const failed=page.waitForRequest(fixtureOrigin + "/api/run");
+    await get("diagnose").click();
+    await failed;
+    assert.equal(requests.at(-1).body.lang,"en");
+    await requests.at(-1).route.fulfill({status:429,json:{ok:false,error:"Too many requests. Wait one minute."}});
+    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    assert.equal(await get("findings").textContent(),expected.rate);
+    assert.equal(await get("diagnosisStatus").textContent(),pack.errorTitle+". "+expected.rate);
+    assert.equal(await get("target").inputValue(),"localized.example.invalid");
+    assert.equal(await get("reportLanguageNote").isHidden(),true,"a local failure has no successful diagnostic prose");
+    await fits();
+    await page.getByRole("button",{name:expected.clear,exact:true}).press("Enter");
+    assert.equal(await get("diagnosisStatus").textContent(),pack.resultCleared);
+    assert.equal(await get("result").isHidden(),true);
+    await page.reload();
+    assert.equal(await page.locator("html").getAttribute("lang"),locale,"local preference persists");
+    assert.equal(await get("languageFallback").isVisible(),true);
+    assert.equal(requests.length,before+2,"only explicit user activations send requests");
+    expandedLocaleCases++;
+  }
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -1012,8 +1126,9 @@ try {
   assert.equal(printCases,2);
   assert.equal(largeTextCases,3);
   assert.equal(visibleFocusCases,20);
-  assert.equal(requests.length, 216, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/20 visible keyboard focus states, no external requests.`);
+  assert.equal(expandedLocaleCases,6);
+  assert.equal(requests.length, 228, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/20 visible keyboard focus states, ${expandedLocaleCases}/6 extra interface locales, no external requests.`);
 } finally {
   await browser.close();
 }

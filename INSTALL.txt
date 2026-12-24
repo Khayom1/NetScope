@@ -1,5 +1,9 @@
 # Install NetScope from source
 
+Localized setup guides (Тоҷикӣ, Русский, Oʻzbekcha, Türkçe, Español,
+Français, Deutsch, Português): docs/quick-start-languages.md.
+These are guide translations, not additional diagnostic-language support.
+
 The current repository includes both the command-line tool and the local web
 interface. No separate add-on, file overlay, or pip install is needed.
 
