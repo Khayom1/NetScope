@@ -40,6 +40,10 @@ the Python commands above.
 2. Runs the standard-library `unittest` test suite.
 3. Exits with a non-zero status if a check fails.
 
+The standard-library suite includes an extracted source archive check for
+all 12 offline guide and saved-report status text locales, and both entry
+modules without site packages. These commands read only a synthetic local
+saved report; the test forbids external socket and subprocess operations.
 Most tests use mocks and do not need a working internet connection. A passing unit-test suite does not replace manual checks on each supported operating system.
 
 The [platform verification guide](docs/platform-verification.md) gives copyable

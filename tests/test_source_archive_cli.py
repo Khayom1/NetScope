@@ -111,6 +111,25 @@ web.main()
 """
 
 
+OFFLINE_REPORT_ENTRY = r"""
+import runpy
+import sys
+from pathlib import Path
+
+def reject_external(event, args):
+    if event.startswith(("socket.", "subprocess.")) or event in (
+        "os.exec", "os.fork", "os.forkpty", "os.posix_spawn", "os.system"
+    ):
+        raise AssertionError(f"unexpected external action: {event}")
+
+sys.addaudithook(reject_external)
+import netscope
+if Path(netscope.__file__).resolve().parent != Path.cwd().resolve() / "netscope":
+    raise AssertionError("CLI must be loaded from the chosen local source")
+runpy.run_module(sys.argv.pop(1), run_name="__main__", alter_sys=True)
+"""
+
+
 def extract_source(root):
     archive = root / "NetScope source.zip"
     extracted = root / "Source in Хатлон"
@@ -165,3 +184,67 @@ class SourceArchiveCLITests(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("Local-only server.", result.stdout)
+
+    def test_extracted_source_has_all_offline_guide_and_saved_status_text(self):
+        """Exercise actual package entry modules, independent of site packages."""
+        with tempfile.TemporaryDirectory() as folder:
+            extracted = extract_source(Path(folder))
+            # The only input is an ordinary local synthetic saved report,
+            # not a diagnostic target or previously collected user data.
+            report = extracted / "Ҳолат laporan.json"
+            original = '{"status":"limited","private":"fixture-not-for-sharing"}\n'.encode("utf-8")
+            report.write_bytes(original)
+            initial_files = sorted(
+                path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()
+            )
+            env = os.environ.copy()
+            env.pop("PYTHONPATH", None)
+            env["PYTHONIOENCODING"] = "utf-8"
+            env["PYTHONUTF8"] = "1"
+            env["PYTHONDONTWRITEBYTECODE"] = "1"
+            locales = ("en", "tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az")
+            commands = [
+                [], ["--help"], ["--version"], ["guide", "--help"], ["report-status", "--help"],
+                ["report-status", str(report)],
+                *[["guide", "--locale", locale] for locale in locales],
+                *[["report-status", str(report), "--locale", locale] for locale in locales],
+            ]
+
+            def run(directory, module, flags):
+                result = subprocess.run(
+                    [sys.executable, "-B", "-S", "-c", OFFLINE_REPORT_ENTRY, module, *flags],
+                    cwd=directory, env=env, capture_output=True, timeout=15, check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8"))
+                self.assertEqual(result.stderr, b"")
+                self.assertNotIn(b"fixture-not-for-sharing", result.stdout)
+                return result.stdout
+
+            # Compare to the actual long entry point in the current source,
+            # not to an installed package accidentally leaked via PYTHONPATH.
+            expected = {}
+            for flags in commands:
+                expected[tuple(flags)] = run(REPO, "netscope.cli", flags)
+                for module in ("netscope", "netscope.cli"):
+                    with self.subTest(module=module, flags=flags):
+                        self.assertEqual(
+                            run(extracted, module, flags), expected[tuple(flags)]
+                        )
+
+            self.assertEqual(expected[()], expected[("--help",)])
+            canonical = json.loads(expected[("report-status", str(report))])
+            self.assertEqual(canonical, {
+                "status": "limited",
+                "note": "Status only; not a full diagnostic report or a security assessment.",
+            })
+            for locale in locales:
+                guide = expected[("guide", "--locale", locale)].decode("utf-8")
+                self.assertIn(f'python -m netscope report-status "REPORT.json" --locale {locale}', guide)
+                text = expected[("report-status", str(report), "--locale", locale)].decode("utf-8")
+                self.assertEqual(len(text.splitlines()), 2)
+                self.assertIn(": limited (", text.splitlines()[0])
+            self.assertEqual(report.read_bytes(), original)
+            self.assertEqual(
+                sorted(path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()),
+                initial_files,
+            )
