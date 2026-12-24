@@ -67,6 +67,46 @@ missing, re-extract the complete source, including
 NetScope service. Do not submit a diagnosis for this offline check. Press
 Ctrl+C in the terminal to stop the server.
 
+## Optional offline status-sharing parity regression
+
+If you already have a local Playwright installation and a compatible local
+Chromium executable, run this independent test from the source checkout:
+
+```bash
+NETSCOPE_PLAYWRIGHT_DIR=/path/to/local/playwright-project \
+NETSCOPE_CHROMIUM=/path/to/local/chromium \
+NETSCOPE_PYTHON=python3 \
+node scripts/test-status-parity.mjs
+```
+
+`NETSCOPE_PLAYWRIGHT_DIR` must contain the existing `playwright` dependency
+(for example, via its local `node_modules`). Set `NETSCOPE_CHROMIUM` to your
+local browser executable, or omit it if the existing Playwright installation
+already has Chromium available. Set `NETSCOPE_PYTHON` to a Python executable
+(default `python3`). This script does not install any dependencies or
+download a browser. It uses a temporary fixture directory and cleans it up.
+
+The test gives the **same four synthetic saved reports** to the real local
+`python -m netscope report-status` command and the browser's intercepted
+fixture. For the four known output categories (healthy, limited, problem,
+unavailable), it checks four canonical JSON CLI outputs and 36 localized
+text CLI outputs (nine locales × four categories). It compares 72 browser
+previews and 72 user-triggered file downloads to those actual CLI results
+(nine locales × four categories × two formats), ignoring only the CLI's
+terminal line ending. Unknown input status and private fixture sentinels
+are never echoed in either format. It checks generic filenames, unchanged
+saved inputs and completed full report, and zero unmocked requests. Fresh
+isolated browser contexts contain three locales each; they use only one
+intercepted synthetic report submission per context (12 total), with no
+additional submissions when changing language/format or downloading/clearing.
+No browser permissions or download policy are changed.
+
+The CLI has an explicit offline audit guard. Browser requests are
+intercepted locally; **no diagnostic or external service is run**. This is a
+presentation parity regression, not a live connectivity, native mobile or
+security test. The main standard-library Python suite still needs no
+Playwright or Chromium.
+
 ## Optional network smoke test
 
 This is separate from the offline installation checks. After they pass,
