@@ -131,7 +131,11 @@ start a summary, use the explicit `summary` command instead.
 For a short offline guide to local reports, privacy and status-only sharing,
 run `python -m netscope guide` (English by default) or
 `python -m netscope guide --locale tg`. It prints static guidance without
-opening a report, writing a file or running diagnostics.
+opening a report, writing a file or running diagnostics. If a non-UTF-8
+output encoding shows escaped characters, use
+`python -m netscope guide --locale tg --utf8` with a UTF-8-aware reader.
+The explicit option emits the same guide text as UTF-8 with LF line endings;
+it does not change your terminal encoding or guarantee font support.
 
 See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 12 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
@@ -411,7 +415,13 @@ The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
 status code alongside a translated label and the same caveat. This is
 only a presentation of the stored status, not a translation or new
 diagnosis of the full report. CLI help and usage errors remain English.
-Omit `--locale` when a script expects the canonical JSON format.
+Omit `--locale` when a script expects the canonical JSON format. For a
+UTF-8-aware reader, `python -m netscope report-status REPORT.json --locale tg --utf8`
+emits the same localized text (and fixed read-error message on stderr) as
+UTF-8 with LF line endings, even if the environment uses a different output
+encoding. Without `--utf8`, the original encoding/escape fallback is unchanged.
+The option requires a supported explicit locale, never changes JSON or status
+codes, and does not create a file or read an additional report.
 
 A report without a recognized summary status produces `unavailable`; its other
 fields are not used to make a new diagnosis. This does not verify who

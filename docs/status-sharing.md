@@ -206,6 +206,15 @@ one fixed generic read-error message, translated when an explicit supported
 locale is supplied. No-locale output and the original English error are
 unchanged; neither form prints the input path or report contents.
 
+If a non-UTF-8 output encoding shows escaped characters, add
+`--utf8` with an explicit supported locale (for example,
+`python -m netscope report-status "REPORT.json" --locale tg --utf8`).
+For a UTF-8-aware terminal or reader, this preserves the same text on stdout
+and the generic read error on stderr as UTF-8 with LF line endings.
+It cannot change the terminal font or decode settings. Without `--utf8`,
+the original encoding/escape fallback remains in effect; the option does
+not apply to canonical JSON or other commands.
+
 Replace `REPORT.json` with the one existing local report file you intend to
 summarize. The two-field JSON below is synthetic; valid recorded statuses
 are `healthy`, `limited`, and `problem`. All other or absent status values
