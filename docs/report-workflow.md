@@ -1,0 +1,162 @@
+# Report interpretation and local workflow
+
+[Main README](../README.md) | [Status sharing in 15 languages](status-sharing.md) | [Platform evidence](platform-verification.md) | [Testing](../TESTING.md)
+
+This reference describes existing ordinary troubleshooting results and local
+report handling. It does not add any diagnostic, network collection or
+security-assessment capability. Use network checks only on systems you own
+or have permission to examine.
+
+## Interpret existing results
+
+Smart diagnosis combines existing DNS resolution, TCP port 443, HTTPS
+response and optional ping observations into a bounded headline and
+explanations. An individual check is not evidence that every other check
+succeeded. Missing ping results do not determine the headline.
+
+| Report status | Meaning |
+| --- | --- |
+| Healthy (`healthy`) | Both DNS and the HTTPS reachability check passed. A server may still return an HTTP error such as 404 or 503. Read the HTTP finding before concluding that a page works. |
+| Limited (`limited`) | Only one of DNS and HTTPS passed. The findings show which check did not pass; an HTTPS response does not cancel a local DNS failure. |
+| Problem (`problem`) | Neither DNS nor HTTPS passed. Separate TCP or ping checks can still report a reply without proving that HTTPS works. |
+
+A failed ping is not proof that the internet is down. Firewalls, carriers and
+destination servers may block ICMP while DNS, TCP and HTTPS continue to work.
+A summary with 100% packet loss is reported as no replies, separately from
+an unavailable ping command. The existing ping and route-tracing operations
+use platform-specific system utilities: Windows uses `tracert` for route
+tracing; Linux, macOS and Android/Termux use the optional `traceroute`
+utility. See [installation guidance](../INSTALL.txt) for platform setup.
+
+In the existing interface, expand **Technical details (JSON)** to review
+the completed report. In its JSON, read `findings` and
+`checks.https.status_code` (when present), not just `status`.
+These are observations for the entered address and the recorded run, not a
+guarantee that a whole website or the internet is working.
+
+### HTTP and local-service caveats
+
+- A received HTTP error still indicates reachability for that HTTPS request.
+  DNS and the separate direct TCP result remain independent observations.
+- A TCP connection followed by an HTTPS timeout is recorded as a timeout,
+  not proof that the whole service is permanently unavailable.
+- HTTP 405 means the resource refused the existing HEAD request. NetScope
+  does not make another page request or assume that a browser load will fail.
+- [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4) in a
+  recorded diagnosis means the destination reported its request limit.
+  NetScope does not retry automatically. The local interface's own
+  **Too many requests** message is a separate local-service limit; wait a
+  minute before deciding whether to try again.
+- [Redirect statuses](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4)
+  distinguish a received response from a confirmed final page.
+- [HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5)
+  is a received response reporting a gateway timeout, not NetScope's own
+  wait for a response timing out.
+
+If the browser cannot contact the local NetScope service, check that the
+server is still running and the browser is on the same device. If local
+response parsing fails, reload the page. Neither local-service message
+establishes that the entered destination is down.
+
+## Save and read local reports
+
+### CLI output rules
+
+| Option or behavior | Existing contract |
+| --- | --- |
+| `--json` | One JSON document on stdout. When a file is also saved, confirmation goes to stderr. |
+| Readable output | Indents continuation lines under the associated field label. Without `--json`, the save confirmation goes to stdout. JSON and saved reports retain original values. |
+| `--output PATH` | Saves one local UTF-8 file with LF line endings. A filename ending in `.json` (case-insensitive) selects JSON; other names select readable text. |
+| `--save-format` with `json`, `text` or `markdown` | Explicitly overrides the saved-file format; requires `--output`. It does not change terminal output. Markdown preserves original results as a literal code block with a review-before-sharing warning. |
+
+If the terminal encoding cannot represent a character, JSON uses Unicode
+escapes to preserve its values. Readable report output and save messages
+also escape characters the current terminal cannot display. The underlying
+saved report remains UTF-8. An early closed output pipe exits with code 1
+without a Python traceback.
+
+Specify a report output path at most once, and use separate paths if you
+also redirect stdout. An empty or directory-style output path, such as a
+name ending in a directory separator or in `.` or `..`, is a usage error
+(exit 2) before any diagnosis. Choose an existing parent directory and a
+filename; use an absolute path if a quoted tilde cannot be expanded.
+
+When saving fails, the CLI emits a save error to stderr and exits 1. A
+diagnostic result already printed to stdout may still be usable; a failed
+save does not certify a file. A successful process exit does not indicate
+that connectivity passed. Pressing Ctrl+C cancels with code 130 and a short
+stderr message.
+
+The [synthetic summary example](../report.example.json) represents ordinary
+`summary --json` output with sample addresses and timings, not real device
+data. Its `https_1_1_1_1.open` value is a TCP reachability field, not an
+HTTPS response confirmation.
+
+### Report snapshots and timing
+
+A saved report shows what a previous run observed. It does not refresh when
+the connection changes. Use different filenames if you need to retain old
+and new snapshots rather than overwrite them. Record the time, device and
+network context when comparing observations.
+
+| Field | What it measures |
+| --- | --- |
+| `duration_ms` | Total diagnosis time, including check delays and timeouts. |
+| `checks.dns.elapsed_ms`, `checks.tcp_443.elapsed_ms` | The corresponding DNS or TCP operation time, including failed attempts. |
+| `checks.ping.statistics.avg_ms` | Round-trip time reported by the local ping utility, when available; a missing value is not zero latency. |
+
+A slow ping or timeout can increase total diagnosis time. None of these
+fields measures a whole page's download time.
+
+### Browser report handling
+
+- The completed report's **Diagnosis target** identifies the submitted
+  address. Editing the entry field does not change the report or its
+  downloadable JSON. Reloading clears the displayed snapshot, not disk files.
+- **Download JSON** requests the existing full result using the generic
+  suggested filename `netscope-report.json`. Confirm the file in the
+  browser's download list before clearing the page.
+- **Select JSON text** selects the existing full JSON without copying it.
+  When the JSON region is focused, Ctrl+A or Command+A selects that region.
+  Manual copying requires the normal browser or device copy action.
+- **Share status only** provides the fixed canonical JSON or localized text.
+  Its generic filenames are `netscope-status.json` and
+  `netscope-status.txt`. A new report or clear resets the choice to JSON.
+  The existing readonly preview fits its contents, including a local
+  layout fallback where native content-based sizing is unavailable.
+- Browser printing removes controls and uses a readable print layout.
+  Closing technical details omits raw JSON but does not anonymize other
+  printed headings, target or findings.
+- **Clear result** removes displayed findings and raw JSON without another
+  check. It does not empty the address field, remove previous files or
+  screenshots, or delete other copies.
+
+## Share only what is needed
+
+For a completed report, a status-only summary is often sufficient. The
+existing CLI `diagnose --status-only` still performs the explicitly
+requested diagnosis once; it changes presentation, not which checks run.
+With the existing `--output` option, it saves only that short summary using
+the same report-saving rules.
+The offline `report-status` command instead reads a local previously
+saved JSON report without any new diagnosis.
+
+A status-only result has only the fixed `healthy`, `limited`, `problem`
+or `unavailable` code and caveat. It does not contain addresses, findings,
+error details or other report fields. It is not a full anonymized report
+or proof of the saved report's authenticity, accuracy or current status.
+For local extraction, UTF-8 output, actual limits and language-specific
+examples, see [status sharing](status-sharing.md).
+
+Full reports may include the original host in the top-level `host`, DNS,
+TCP and ping results, resolved addresses in `checks.dns.addresses`, and raw
+ping output or error messages. Inspect a copy before sharing it, along with
+screenshots and terminal history. Keep the original privately.
+
+New CLI output files are owner-only on POSIX filesystems that honor Unix
+permissions, subject to umask. An existing file keeps its permissions
+while the contents are replaced. Shell redirection, browser downloads and
+Windows permissions follow their own platform rules. Choose a new local
+filename to retain the previous report and avoid accidental overwrites.
+
+Return to the [main README](../README.md#reports-and-evidence).

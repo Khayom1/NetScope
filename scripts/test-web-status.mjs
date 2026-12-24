@@ -1633,7 +1633,7 @@ try {
     assert.equal(JSON.parse(value).note,cliCaveat);
   };
   const beforeStatusOnly=requests.length;
-  let statusOnlyCases=0,statusTextCases=0,localizedTextMatrix=0;
+  let statusOnlyCases=0,statusTextCases=0,localizedTextMatrix=0,latestShareActionCases=0;
   const statusFiles=[];
   let statusPage=page,statusCdp=cdp,extraStatusContext=null;
   const statusGet=id=>statusPage.locator("#"+id);
@@ -1652,7 +1652,10 @@ try {
       writeText(value){
         window.fixtureClipboardWrites.push(value);
         if(window.fixtureClipboardMode==="denied")return Promise.reject(new Error("fixture denied"));
-        if(window.fixtureClipboardMode==="deferred")return new Promise(resolve=>{window.resolveFixtureClipboard=resolve});
+        if(window.fixtureClipboardMode==="deferred")return new Promise((resolve,reject)=>{
+          window.resolveFixtureClipboard=resolve;
+          window.rejectFixtureClipboard=()=>reject(new Error("fixture deferred denial"));
+        });
         return Promise.resolve();
       }
     }});
@@ -1758,6 +1761,14 @@ try {
     await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyCopied);
     const copied=await statusPage.evaluate(()=>window.fixtureClipboardWrites.at(-1));
     assert.equal(copied,expected);noPrivateFields(copied);
+    // An earlier unresolved copy must not overwrite the newer explicit download's
+    // feedback, even if the report, format and language have not changed.
+    await statusPage.evaluate(()=>{window.fixtureClipboardMode="deferred";delete window.resolveFixtureClipboard});
+    const beforeDelayedJson=await copyCount();
+    await copyButton.press("Enter");
+    await statusPage.waitForFunction(()=>typeof window.resolveFixtureClipboard==="function");
+    assert.equal(await copyCount(),beforeDelayedJson+1);
+    assert.equal(await statusPage.evaluate(()=>window.fixtureClipboardWrites.at(-1)),expected);
     const fileEvent=statusPage.waitForEvent("download",{timeout:3000});
     await saveStatus.press("Enter");
     const file=await fileEvent.catch(error=>{throw new Error(locale+" JSON fixture download after "+statusFiles.length+" downloads: "+error.message)});
@@ -1766,6 +1777,10 @@ try {
     const saved=await fs.readFile(await file.path(),"utf8");
     assert.equal(saved,expected);noPrivateFields(saved);
     assert.equal(await shareFeedback.textContent(),pack.downloadRequested);
+    await statusPage.evaluate(async()=>{window.resolveFixtureClipboard();await Promise.resolve();window.fixtureClipboardMode="normal"});
+    assert.equal(await shareFeedback.textContent(),pack.downloadRequested,locale+" late copy success must not overwrite newer download feedback");
+    assert.equal(await saveStatus.evaluate(el=>el===document.activeElement),true,"late completion must not steal keyboard focus");
+    latestShareActionCases++;
     assert.equal(await statusGet("raw").textContent(),raw,"status-only actions do not alter the full report");
     const alternative=locale==="en"?"ru":"en";
     await statusGet("language").selectOption(alternative);
@@ -1841,6 +1856,21 @@ try {
     await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyTextCopied);
     const copiedText=await statusPage.evaluate(()=>window.fixtureClipboardWrites.at(-1));
     assert.equal(copiedText,expectedText);noPrivateText(copiedText);
+    // Out-of-order clipboard promises must describe the newest click, not
+    // the last promise to settle. Both explicit clicks retain exact fixed bytes.
+    const beforeDelayedText=await copyCount();
+    await statusPage.evaluate(()=>{window.fixtureClipboardMode="deferred";delete window.rejectFixtureClipboard});
+    await copyButton.press("Enter");
+    await statusPage.waitForFunction(()=>typeof window.rejectFixtureClipboard==="function");
+    await statusPage.evaluate(()=>window.fixtureClipboardMode="normal");
+    await copyButton.press("Enter");
+    await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyTextCopied);
+    await statusPage.evaluate(async()=>{window.rejectFixtureClipboard();await Promise.resolve()});
+    assert.equal(await shareFeedback.textContent(),pack.statusOnlyTextCopied,locale+" late copy denial must not overwrite newer copy success");
+    assert.equal(await copyCount(),beforeDelayedText+2);
+    assert.deepEqual(await statusPage.evaluate(()=>window.fixtureClipboardWrites.slice(-2)),[expectedText,expectedText]);
+    assert.equal(await copyButton.evaluate(el=>el===document.activeElement),true);
+    latestShareActionCases++;
     const textFileEvent=statusPage.waitForEvent("download",{timeout:3000});
     await saveStatus.press("Enter");
     const textFile=await textFileEvent.catch(error=>{throw new Error(locale+" text fixture download after "+statusFiles.length+" downloads: "+error.message)});
@@ -1921,9 +1951,10 @@ try {
   assert.deepEqual(statusFiles,localeCodes.flatMap(()=>["netscope-status.json","netscope-status.txt"]));
   assert.equal(statusTextCases,15);
   assert.equal(localizedTextMatrix,60);
+  assert.equal(latestShareActionCases,30);
   await statusCdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   if(extraStatusContext)await extraStatusContext.close();
-  console.log("Status-only sharing: 15 reports, 15 unchanged JSON + 15 localized text downloads, 60 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion, 320/390px at 200% text, no implicit requests or private fields.");
+  console.log("Status-only sharing: 15 reports, 15 unchanged JSON + 15 localized text downloads, 60 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion and 30 newest-action feedback order cases, 320/390px at 200% text, no implicit requests or private fields.");
   // The shareable summary is short and fixed; all of it, including the caveat,
   // should be readable in the native readonly textbox without nested scrolling.
   const beforePreviewSizing=requests.length;
