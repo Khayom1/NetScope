@@ -44,6 +44,11 @@ The standard-library suite includes an extracted source archive check for
 all 12 offline guide and saved-report status text locales, and both entry
 modules without site packages. These commands read only a synthetic local
 saved report; the test forbids external socket and subprocess operations.
+A separate restricted-ASCII output and file-redirection regression checks
+the same 12 locales, generic missing-file errors and canonical JSON from both
+entry modules in source and extraction. The stricter explicit UTF-8 flag
+test requires `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1` on a revision whose
+help includes the flag; see the [restricted-output test instructions](docs/platform-verification.md#reproduce-the-restricted-output-regression).
 Most tests use mocks and do not need a working internet connection. A passing unit-test suite does not replace manual checks on each supported operating system.
 
 The [platform verification guide](docs/platform-verification.md) gives copyable

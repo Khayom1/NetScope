@@ -10,6 +10,10 @@ import zipfile
 from pathlib import Path
 
 
+from netscope.local_guide import local_report_guide
+from netscope.status_locale import localized_report_error, localized_status_text
+
+
 REPO = Path(__file__).resolve().parents[1]
 MOCKED_ENTRY = r"""
 import runpy
@@ -130,6 +134,16 @@ runpy.run_module(sys.argv.pop(1), run_name="__main__", alter_sys=True)
 """
 
 
+# These are actual child streams redirected to local temporary files. Check
+# their encoding before the normal entry point, not just the environment flag.
+ASCII_OFFLINE_REPORT_ENTRY = r"""
+import sys
+
+if sys.stdout.encoding != "ascii" or sys.stderr.encoding != "ascii":
+    raise AssertionError("test requires ASCII stdout and stderr")
+""" + OFFLINE_REPORT_ENTRY
+
+
 def extract_source(root):
     archive = root / "NetScope source.zip"
     extracted = root / "Source in Хатлон"
@@ -244,6 +258,110 @@ class SourceArchiveCLITests(unittest.TestCase):
                 self.assertEqual(len(text.splitlines()), 2)
                 self.assertIn(": limited (", text.splitlines()[0])
             self.assertEqual(report.read_bytes(), original)
+            self.assertEqual(
+                sorted(path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()),
+                initial_files,
+            )
+
+    def test_ascii_redirected_offline_archive_output(self):
+        """Keep default output safe even when a reader cannot encode Unicode."""
+        # On baseline revisions, only the default contract is tested. The
+        # explicit opt-in gate requires the newer flag and must fail if absent;
+        # it is never inferred from help or silently skipped when requested.
+        mode = os.environ.get("NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8", "0")
+        self.assertIn(mode, ("0", "1"))
+        expect_utf8 = mode == "1"
+        locales = ("en", "tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az")
+        marker = b"private-ascii-fixture"
+        canonical = {
+            "status": "limited",
+            "note": "Status only; not a full diagnostic report or a security assessment.",
+        }
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            extracted = extract_source(root)
+            report = extracted / "private-ascii-fixture Хатлон report.json"
+            missing = extracted / "private-ascii-fixture missing.json"
+            original = b'{"status":"limited","private":"private-ascii-fixture"}\n'
+            report.write_bytes(original)
+            initial_files = sorted(
+                path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()
+            )
+            env = os.environ.copy()
+            env.pop("PYTHONPATH", None)
+            env.pop("PYTHONOPTIMIZE", None)
+            env.update({
+                "LC_ALL": "C",
+                "LANG": "C",
+                "PYTHONCOERCECLOCALE": "0",
+                "PYTHONUTF8": "0",
+                "PYTHONIOENCODING": "ascii",
+                "PYTHONDONTWRITEBYTECODE": "1",
+            })
+
+            def run(directory, module, flags):
+                # Redirect both streams to files as users may do when
+                # preparing a local handoff. These are disposable test files.
+                with tempfile.TemporaryFile(dir=root) as stdout, tempfile.TemporaryFile(dir=root) as stderr:
+                    result = subprocess.run(
+                        [sys.executable, "-B", "-S", "-c", ASCII_OFFLINE_REPORT_ENTRY,
+                         module, *flags],
+                        cwd=directory, env=env, stdout=stdout, stderr=stderr,
+                        timeout=15, check=False,
+                    )
+                    stdout.seek(0)
+                    stderr.seek(0)
+                    output, error = stdout.read(), stderr.read()
+                self.assertNotIn(marker, output)
+                self.assertNotIn(marker, error)
+                return result.returncode, output, error
+
+            def encoded(text, utf8=False):
+                # The default text stream uses its native newline convention;
+                # explicit binary UTF-8 output promises literal LF.
+                if utf8:
+                    return (text + "\n").encode("utf-8")
+                return (text + "\n").replace("\n", os.linesep).encode("ascii", "backslashreplace")
+
+            cases = [
+                (["report-status", str(report)],
+                 (0, encoded(json.dumps(canonical, indent=2)), b""))
+            ]
+            for locale in locales:
+                guidance = local_report_guide(locale)
+                status = localized_status_text("limited", locale)
+                error = localized_report_error(locale)
+                for utf8 in ((False, True) if expect_utf8 else (False,)):
+                    option = ["--utf8"] if utf8 else []
+                    cases.extend([
+                        (["guide", "--locale", locale, *option],
+                         (0, encoded(guidance, utf8), b"")),
+                        (["report-status", str(report), "--locale", locale, *option],
+                         (0, encoded(status, utf8), b"")),
+                        (["report-status", str(missing), "--locale", locale, *option],
+                         (1, b"", encoded(error, utf8))),
+                    ])
+            # Confirm the restriction is consequential: the Tajik text must
+            # escape non-ASCII characters instead of losing/replacing them.
+            self.assertIn(b"\\u", encoded(local_report_guide("tg")))
+            self.assertNotEqual(encoded(local_report_guide("tg")), encoded(local_report_guide("tg"), True))
+            for directory in (REPO, extracted):
+                for module in ("netscope", "netscope.cli"):
+                    for flags, expected in cases:
+                        with self.subTest(source=directory == REPO, module=module, flags=flags):
+                            self.assertEqual(run(directory, module, flags), expected)
+                    if expect_utf8:
+                        # The new option is intentionally not a new JSON mode.
+                        with self.subTest(source=directory == REPO, module=module):
+                            code, out, err = run(
+                                directory, module, ["report-status", str(report), "--utf8"]
+                            )
+                            self.assertEqual(code, 2)
+                            self.assertEqual(out, b"")
+                            self.assertIn(b"locale", err)
+
+            self.assertEqual(report.read_bytes(), original)
+            self.assertFalse(missing.exists())
             self.assertEqual(
                 sorted(path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()),
                 initial_files,
