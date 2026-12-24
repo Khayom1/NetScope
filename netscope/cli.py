@@ -286,11 +286,27 @@ def _print_terminal(text: str, stream: TextIO) -> None:
 
 
 class _OfflineTextOutputError(SystemExit):
-    """A failed explicit UTF-8 write must not trigger a second output flush."""
+    """An explicit UTF-8 failure, including any affected native CLI descriptors."""
 
-    def __init__(self, native_stdout_broken_pipe: bool = False) -> None:
+    def __init__(self, failed_native_fds: tuple[int, ...] = ()) -> None:
         super().__init__(1)
-        self.native_stdout_broken_pipe = native_stdout_broken_pipe
+        self.failed_native_fds = failed_native_fds
+
+
+def _native_output_fd(stream: TextIO) -> int | None:
+    """Recognize only the interpreter's actual stdout/stderr, not injected sinks."""
+    if not isinstance(stream, io.TextIOWrapper):
+        return None
+    for active, original, fd in (
+        (sys.stdout, sys.__stdout__, 1), (sys.stderr, sys.__stderr__, 2)
+    ):
+        if stream is active and stream is original:
+            try:
+                if stream.fileno() == fd:
+                    return fd
+            except (OSError, ValueError):
+                pass
+    return None
 
 
 def _print_offline_text(text: str, stream: TextIO, utf8: bool = False) -> None:
@@ -318,18 +334,20 @@ def _print_offline_text(text: str, stream: TextIO, utf8: bool = False) -> None:
         if type(written) is not int or written != len(payload):
             raise OSError("incomplete UTF-8 text write")
         sink.flush()
-    except Exception as failure:
+    except Exception:
         # Never retry a failed output stream or print its exception details.
+        failed_fd = _native_output_fd(stream)
+        failed_native_fds = [] if failed_fd is None else [failed_fd]
         if stream is not sys.stderr:
             try:
                 _print_terminal("Could not write complete UTF-8 text.", sys.stderr)
             except Exception:
-                pass
-        # The normal CLI already has closed-native-stdout recovery. Preserve
-        # that path without applying it to injected/custom streams.
-        raise _OfflineTextOutputError(
-            isinstance(failure, BrokenPipeError) and stream is sys.stdout and stream is sys.__stdout__
-        ) from None
+                warning_fd = _native_output_fd(sys.stderr)
+                if warning_fd is not None and warning_fd not in failed_native_fds:
+                    failed_native_fds.append(warning_fd)
+        # The CLI wrapper can discard the affected native destination before
+        # shutdown. Library callers and injected/custom streams are untouched.
+        raise _OfflineTextOutputError(tuple(failed_native_fds)) from None
 
 
 def _human_value(value: Any) -> str:
@@ -531,8 +549,14 @@ def _run_cli() -> None:
             main()
         except _OfflineTextOutputError as failure:
             offline_output_failed = True
-            if failure.native_stdout_broken_pipe:
-                raise BrokenPipeError from None
+            if failure.failed_native_fds:
+                # As for a closed native stdout pipe, prevent the interpreter
+                # from retrying buffered bytes against a failed destination.
+                # Only the failed native standard output descriptors in this
+                # CLI process are replaced, never an injected stream.
+                with open(os.devnull, "wb") as sink:
+                    for fd in failure.failed_native_fds:
+                        os.dup2(sink.fileno(), fd)
             raise
         finally:
             # Catch buffered writes before Python's interpreter shutdown,

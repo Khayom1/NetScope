@@ -336,6 +336,72 @@ class OfflineUTF8Tests(unittest.TestCase):
         self.assertNotIn(b"Traceback", error)
         self.assertNotIn(b"Exception ignored", error)
 
+    @unittest.skipUnless(
+        sys.platform.startswith("linux") and Path("/dev/full").is_char_device(),
+        "requires the Linux native failing output device",
+    )
+    def test_actual_native_failed_explicit_utf8_destinations_exit_one(self):
+        # /dev/full is a local failing sink; the test itself sets up native
+        # output redirection. No user file or remote target is used.
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "ascii"
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "REPORT.json"
+            original = b'{"status":"limited","private":"native-output-fixture"}\n'
+            report.write_bytes(original)
+            missing = Path(folder) / "missing.json"
+            guide = ["guide", "--locale", "tg", "--utf8"]
+            status = ["report-status", str(report), "--locale", "tg", "--utf8"]
+            read_error = ["report-status", str(missing), "--locale", "tg", "--utf8"]
+            for module in MODULES:
+                for args, label in ((guide, "guide"), (status, "status")):
+                    with self.subTest(module=module, stdout=label):
+                        with open("/dev/full", "wb") as sink:
+                            result = subprocess.run(
+                                [sys.executable, "-B", "-m", module, *args],
+                                stdout=sink, stderr=subprocess.PIPE, env=env,
+                                check=False, timeout=15,
+                            )
+                        self.assertEqual(result.returncode, 1, result.stderr)
+                        self.assertEqual(result.stderr, b"Could not write complete UTF-8 text.\n")
+                        self.assertEqual(report.read_bytes(), original)
+                with self.subTest(module=module, stderr="read-error"):
+                    with open("/dev/full", "wb") as sink:
+                        result = subprocess.run(
+                            [sys.executable, "-B", "-m", module, *read_error],
+                            stdout=subprocess.PIPE, stderr=sink, env=env,
+                            check=False, timeout=15,
+                        )
+                    self.assertEqual(result.returncode, 1)
+                    self.assertEqual(result.stdout, b"")
+                with self.subTest(module=module, stdout="guide", stderr="warning"):
+                    with open("/dev/full", "wb") as sink:
+                        result = subprocess.run(
+                            [sys.executable, "-B", "-m", module, *guide],
+                            stdout=sink, stderr=sink, env=env, check=False, timeout=15,
+                        )
+                    self.assertEqual(result.returncode, 1)
+            self.assertEqual(report.read_bytes(), original)
+            self.assertFalse(missing.exists())
+            self.assertEqual(list(Path(folder).iterdir()), [report])
+
+    def test_library_main_does_not_discard_failed_stream_descriptors(self):
+        # Even when main reports a native failure to its caller, descriptor
+        # cleanup belongs to the actual CLI entry wrapper only.
+        out = SyntheticBinaryStream("short")
+        err = io.StringIO()
+        with patch.object(sys, "argv", ["netscope", "guide", "--locale", "tg", "--utf8"]), \
+                redirect_stdout(out), redirect_stderr(err), \
+                patch("netscope.cli._native_output_fd", return_value=1), \
+                patch("netscope.cli.os.dup2") as discard, \
+                patch("builtins.open", side_effect=AssertionError("unexpected file opening")), \
+                self.assertRaises(SystemExit) as context:
+            cli.main()
+        self.assertEqual(context.exception.code, 1)
+        discard.assert_not_called()
+        self.assertEqual(err.getvalue(), "Could not write complete UTF-8 text.\n")
+        self.assertEqual((out.buffer.writes, out.buffer.flushes, out.flushes), (1, 0, 0))
+
     def test_unusable_stderr_does_not_hide_nonzero_output_failure(self):
         class UnusableStderr(io.StringIO):
             def __init__(self):

@@ -71,6 +71,13 @@ to the same fixed two fields, but the existing local JSON reader accepts
 only ordinary UTF-8 without BOM. It verifies the exact explicitly selected
 input/produced-file bytes, no diagnostic subprocess or network, and generic
 localized re-open errors. See [status JSON encoding](docs/platform-verification.md#keep-status-json-as-utf-8-without-bom).
+Explicit UTF-8 text-output failures are checked using synthetic streams,
+an actual closed stdout pipe, and on Linux the local `/dev/full` failing
+output device. The latter verifies exit 1 when stdout, localized-error
+stderr, or both native destinations fail; the CLI does not repeat the
+write against those failed destinations at interpreter shutdown. Custom
+streams and library calls are not redirected. A failed write can leave
+partial output; discard it rather than treating it as a complete summary.
 No site-package installation or real diagnosis is needed.
 
 The maintained documentation also has a repository-local link and anchor
