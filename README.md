@@ -128,6 +128,11 @@ In this source revision, running the CLI with no arguments also displays help
 without sending requests. If an older script relied on a bare invocation to
 start a summary, use the explicit `summary` command instead.
 
+For a short offline guide to local reports, privacy and status-only sharing,
+run `python -m netscope guide` (English by default) or
+`python -m netscope guide --locale tg`. It prints static guidance without
+opening a report, writing a file or running diagnostics.
+
 See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in nine languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
@@ -164,7 +169,9 @@ The current source has three distinct kinds of language support:
 language in the web interface to translate its controls and status
 messages. In the six additional locales, a visible notice explains that
 new diagnosis explanations use English. The existing service continues
-to generate explanation prose in `tg`, `ru` or `en`; CLI help is in English.
+to generate explanation prose in `tg`, `ru` or `en`; CLI help and errors are in English.
+The offline `guide --locale` command and saved-report status text support
+the nine guide languages (`uz` for Uzbek Latin).
 A completed report retains the language chosen when its check began;
 changing the interface language does not translate that report or send
 another request. The explanation-language note identifies the language

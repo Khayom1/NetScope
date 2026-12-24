@@ -330,6 +330,14 @@ def main() -> None:
         help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt",
     )
     _add_version_option(report_status)
+    guide = sub.add_parser(
+        "guide", help="show a static offline local report and privacy guide",
+    )
+    guide.add_argument(
+        "--locale", metavar="LOCALE", default="en",
+        help="guide language: en, tg, ru, uz, tr, es, fr, de, pt (default: en)",
+    )
+    _add_version_option(guide)
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         _add_version_option(command)
         report = command.add_argument_group(
@@ -342,6 +350,16 @@ def main() -> None:
                             help="save one UTF-8 file (.json for JSON, otherwise text); overwrites existing files")
         report.add_argument("--save-format", choices=SAVED_REPORT_FORMATS,
                             help="override the saved file format; requires --output")
+
+    if len(sys.argv) > 1 and sys.argv[1] == "guide":
+        args, extra = parser.parse_known_args()
+        if extra:
+            parser.error("guide accepts only --locale, --help or --version")
+        from .local_guide import GUIDE_LOCALES, local_report_guide
+        if args.locale not in GUIDE_LOCALES:
+            parser.error("guide locale must be one of " + ", ".join(GUIDE_LOCALES))
+        _print_terminal(local_report_guide(args.locale), sys.stdout)
+        return
 
     if len(sys.argv) > 1 and sys.argv[1] == "report-status":
         # Do not echo accidentally supplied additional file names in errors.
