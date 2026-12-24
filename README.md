@@ -49,7 +49,7 @@ A successful check is not a security assessment.
 | **Ping** | Reports ICMP reachability and parses packet-loss and latency statistics when the system ping utility is available. |
 | **IPv6 diagnostics** | Separates IPv6 DNS record availability from actual TCP/443 connectivity. |
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
-| **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download, status-only copy/download and print/PDF. |
+| **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download, status-only JSON or localized text copy/download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
 | **Multilingual experience** | Nine web-interface languages and nine installation-guide languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
@@ -226,9 +226,14 @@ saved copy.
 
 ### Share just the completed status
 
-Expand **Share status only** beneath the completed result, review the
-two-field preview, then copy or download the summary. It omits addresses and other report details,
-does not rerun the diagnosis, and is not a full anonymized report.
+Expand **Share status only** beneath the completed result and review
+the preview before copying or downloading. In **Summary format**, the
+default **JSON (EN)** gives two fixed fields, and **Text**
+gives the same canonical status and caveat in the interface language.
+Suggested filenames are `netscope-status.json` and `netscope-status.txt`;
+a new check or clear resets the choice to JSON. Both omit addresses and
+other report details, do not rerun the diagnosis, and are not anonymized
+full reports.
 See the [status-sharing guide in nine languages](docs/status-sharing.md)
 for the exact controls, older-version fallback and local saved-JSON
 workflow.
@@ -373,13 +378,28 @@ with a dash). The command opens only a regular UTF-8 JSON file of at most
 1 MiB. URLs, network-share paths, symlinks, directories and other special
 files are not accepted; choose a file stored locally, not a remote mount.
 
-Only the fixed status and caveat are written to stdout as JSON. A report
-without a recognized summary status produces `unavailable`; its other
+By default, only the fixed status code and English caveat are written to
+stdout as the original two-field JSON. For human-readable text in a preferred
+language, supply an explicit locale:
+
+```bash
+python -m netscope report-status REPORT.json --locale tg
+```
+
+The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
+`uz` (Uzbek, Latin), `tr` (Turkish), `es` (Spanish), `fr` (French),
+`de` (German) and `pt` (Portuguese). It shows the unchanged canonical
+status code alongside a translated label and the same caveat. This is
+only a presentation of the stored status, not a translation or new
+diagnosis of the full report. CLI help and input errors remain English.
+Omit `--locale` when a script expects the canonical JSON format.
+
+A report without a recognized summary status produces `unavailable`; its other
 fields are not used to make a new diagnosis. This does not verify who
 created the file or whether its recorded status is accurate or current.
-Unreadable, malformed or oversized files produce a generic error (exit `1`) without printing the
-path or report contents. No output file is created, no input is changed,
-and no request or diagnostic is made.
+Unreadable, malformed or oversized files produce a generic error (exit
+`1`) without printing the path or report contents. No output file is
+created, no input is changed, and no request or diagnostic is made.
 
 For more detailed support, share only a relevant finding or HTTP code
 rather than the full report. Before sharing a saved file or screenshot,
