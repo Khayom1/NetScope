@@ -104,8 +104,9 @@ python -m netscope.cli diagnose example.com
 From the checkout, `python -m netscope` accepts the same commands and options as
 `python -m netscope.cli`. Try `python -m netscope --help` or
 `python -m netscope --version` to check the setup without sending any requests.
-Include one of those flags for an offline setup check: running the CLI with no
-arguments starts the default summary diagnostic rather than displaying help.
+In this source revision, running the CLI with no arguments also displays help
+without sending requests. If an older script relied on a bare invocation to
+start a summary, use the explicit `summary` command instead.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
@@ -150,6 +151,14 @@ After clearing a completed result, focus returns to **Diagnose connection**.
 NetScope also follows the browser's text-size preference. You can enlarge
 text through your browser's display settings.
 
+### Match a completed report to its address
+
+The **Diagnosis target** caption identifies the address used for the
+displayed report. Editing the address field does not change an existing
+report or its downloadable JSON. If you type a different address, check the
+caption before saving or printing so you don't mistake the earlier result
+for a new one. The next diagnosis replaces the displayed report.
+
 ### Save JSON from the browser
 
 When a diagnosis finishes, open **Technical details (JSON)** and choose
@@ -174,8 +183,9 @@ background, even when the screen uses a dark theme.
 
 Close **Technical details (JSON)** for a shorter printout, or leave it open
 to include the raw JSON. Closing it is not redaction: the report heading,
-entered address and findings still print. Review the preview for private
-information and check where the browser will save or send the document.
+address from the displayed report and findings still print. Review the preview
+for private information and check where the browser will save or send the
+document.
 
 ### Clear a result on a shared screen
 

@@ -36,9 +36,10 @@ Help and version commands do not run diagnostics. You can also check the
 version after a subcommand, for example: python -m netscope.cli dns --version.
 No hostname is needed for that check.
 
-Do not run the CLI without arguments merely to verify the installation. A bare
-invocation starts the default summary diagnostic and may contact remote services;
-use `--help` or `--version` for an offline setup check.
+In this source revision, a bare CLI invocation shows the same help as
+`--help` without starting diagnostics. If an older script intentionally used
+a bare invocation to run the summary diagnostic, add the explicit `summary`
+command.
 
 ## 3. Open the local web interface (optional)
 

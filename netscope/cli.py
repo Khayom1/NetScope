@@ -332,7 +332,7 @@ def main() -> None:
     save_format = getattr(args, "save_format", None)
     if save_format is not None and output is None:
         parser.error("--save-format requires --output PATH")
-    if args.command in (None, "summary"):
+    if args.command == "summary":
         data = build_report(getattr(args, "host", "example.com"))
     elif args.command == "dns":
         data = dns_lookup(args.host, socket.AF_INET6 if args.ipv6 else socket.AF_UNSPEC)

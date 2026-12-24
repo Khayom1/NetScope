@@ -48,6 +48,11 @@ const cardNames={
   en:["Smart diagnosis","DNS lookup","TCP port check","Ping","IPv6 check","Traceroute"],
 };
 const actionName=lang=>uiWords[lang].button.replace(/ ↗$/,"");
+const draftNoticeWords={
+  tg:"Суроға дар майдон аз суроғаи фиристодашуда фарқ мекунад. Тағйирот ҳанӯз санҷида нашудааст.",
+  ru:"Адрес в поле отличается от отправленного. Изменения ещё не проверены.",
+  en:"The address in the field differs from the submitted address. Edits have not been checked.",
+};
 const appearanceWords = {
   tg:["Намуд","Торик","Равшан","Мисли дастгоҳ"],
   ru:["Оформление","Тёмное","Светлое","Как в системе"],
@@ -285,6 +290,7 @@ try {
     await page.goto(fixtureOrigin + "/");
     const get = id => page.locator("#" + id);
     assert.equal(await get("resultTarget").isVisible(), false, "no target caption before submission");
+    assert.equal(await get("resultDraft").isHidden(),true,"no draft notice without a submitted address");
     assert.equal(await get("clearResult").count(), 1, "the completed report can be cleared");
     assert.equal(await get("clearResult").isHidden(), true, "no clear action before the first result");
     const exerciseClear = async (locale,otherLocale) => {
@@ -297,6 +303,8 @@ try {
       assert.equal(await get("result").isHidden(), true);
       assert.equal(await get("clearResult").isHidden(), true);
       assert.equal(await get("resultTargetHost").textContent(), "");
+      assert.equal(await get("resultDraft").isHidden(),true);
+      assert.equal(await get("result").getAttribute("aria-describedby"),"resultTarget");
       assert.equal(await get("resultTitle").textContent(), "");
       assert.equal(await get("resultTag").textContent(), "");
       assert.equal(await get("checks").textContent(), "");
@@ -393,11 +401,17 @@ try {
         assert.equal(await caption.locator("span").textContent(), targetLabelWords[uiLanguage]);
         assert.equal(await caption.locator("bdi").textContent(), host);
         assert.equal(await caption.locator("bdi").getAttribute("dir"), "auto");
-        assert.equal(await get("result").getAttribute("aria-describedby"), "resultTarget");
+        const differs=(await get("target").inputValue()).trim()!==host;
+        const draft=get("resultDraft");
+        assert.equal(await draft.isVisible(),differs,"show the draft warning only when the addresses differ");
+        if(differs)assert.equal(await draft.textContent(),draftNoticeWords[uiLanguage]);
+        assert.equal(await get("result").getAttribute("aria-describedby"),
+          differs?"resultTarget resultDraft":"resultTarget");
         const {root} = await cdp.send("DOM.getDocument");
         const {nodeId} = await cdp.send("DOM.querySelector", {nodeId:root.nodeId,selector:"#result"});
         const {nodes} = await cdp.send("Accessibility.getPartialAXTree", {nodeId,fetchRelatives:false});
-        assert.equal(nodes[0].description?.value, targetLabelWords[uiLanguage] + " " + host);
+        assert.equal(nodes[0].description?.value,
+          targetLabelWords[uiLanguage] + " " + host + (differs?" "+draftNoticeWords[uiLanguage]:""));
         const fits = await caption.evaluate(el => el.scrollWidth <= el.clientWidth);
         assert.equal(fits, true, "long target fits within result caption");
         targetCases += 1;
@@ -457,6 +471,10 @@ try {
       await expectPendingLanguage(nextLanguage);
       await expectDocumentTitle(nextLanguage);
       await expectTarget("first.example.invalid", nextLanguage, "pending after editing input");
+      await get("target").fill("  first.example.invalid  ");
+      await expectTarget("first.example.invalid",nextLanguage,"reverted to submitted address");
+      await get("target").fill("draft.example.invalid");
+      await expectTarget("first.example.invalid",nextLanguage,"edited again");
       assert.equal(requests.length, firstCount + 1, "editing or changing language does not submit during success");
       // A local diagnostic can quote an unbroken hostname or OS token.
       const sourceFinding = {...localizedFinding[lang], why:localizedFinding[lang].why + " " + longTarget};
@@ -548,6 +566,7 @@ try {
       await get("target").fill("  " + longTarget + "  ");
       await get("target").press("Enter");
       await second;
+      assert.equal(await get("resultDraft").isHidden(),true,"a new explicit submission is no longer a draft");
       await get("language").selectOption(nextLanguage);
       await expectPendingLanguage(nextLanguage);
       await get("target").fill("another-draft.example.invalid");
@@ -757,6 +776,8 @@ try {
     await page.waitForFunction(() => document.querySelector("#result").getAttribute("aria-busy") === "false");
     if(scheme==="light") await page.locator("#details summary").click();
     const raw=await page.locator("#raw").textContent();
+    await page.locator("#target").fill("unsubmitted-print-draft.example.invalid");
+    assert.equal(await page.locator("#resultDraft").isVisible(),true);
     await page.emulateMedia({media:"print"});
     const palette=await page.evaluate(() => ({
       text:getComputedStyle(document.querySelector("#resultTitle")).color,
@@ -765,7 +786,7 @@ try {
     }));
     assert.deepEqual(palette,{text:"rgb(22, 22, 22)",resultBackground:"rgb(255, 255, 255)",colorScheme:"light"},
       "a report prints with dark text on white even when screen appearance is dark");
-    for(const selector of ["#theme","#target","#diagnose","#downloadReport","#clearResult",".grid"])
+    for(const selector of ["#theme","#target","#diagnose","#downloadReport","#clearResult","#resultDraft",".grid"])
       assert.equal(await page.locator(selector).isHidden(),true, "print omits unnecessary control " + selector);
     assert.equal(await page.locator("#resultTargetHost").innerText(),report.host);
     assert.equal(await page.getByText("Printable finding",{exact:true}).isVisible(),true);
@@ -777,6 +798,7 @@ try {
     await page.emulateMedia({media:"screen"});
     await expectTheme(page,scheme,scheme);
     assert.equal(await page.locator("#diagnose").isVisible(),true);
+    assert.equal(await page.locator("#resultDraft").isVisible(),true);
     assert.equal(await page.locator("#raw").textContent(),raw,"print does not change the report");
     assert.equal(requests.length,before+1,"printing never re-diagnoses");
     printCases++;
@@ -952,7 +974,7 @@ try {
   assert.equal(findingLanguageCases, 18);
   assert.equal(emptyHostCases, 18);
   assert.equal(pendingFocusCases, 9);
-  assert.equal(targetCases, 36);
+  assert.equal(targetCases, 54);
   assert.equal(serviceErrorCases, 45);
   assert.equal(resultPlacementCases, 18);
   assert.equal(addressLabelCases, 9);
@@ -963,7 +985,7 @@ try {
   assert.equal(largeTextCases,3);
   assert.equal(visibleFocusCases,20);
   assert.equal(requests.length, 216, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/36 diagnosis-target captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/20 visible keyboard focus states, no external requests.`);
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/20 visible keyboard focus states, no external requests.`);
 } finally {
   await browser.close();
 }
