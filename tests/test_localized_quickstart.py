@@ -11,7 +11,7 @@ from netscope import __version__
 
 REPO = Path(__file__).resolve().parents[1]
 GUIDE_PATH = REPO / "docs" / "quick-start-languages.md"
-LOCALES = ("tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az")
+LOCALES = ("tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az", "zh", "hi", "ja")
 EXPECTED_FENCES = (
     "git clone https://github.com/Khayom1/NetScope.git\ncd NetScope",
     "python --version\npython -m netscope --version\npython -m netscope --help",
@@ -48,7 +48,7 @@ class LocalizedQuickStartTests(unittest.TestCase):
                                 "`tg`, `ru`, `en`"):
                     self.assertIn(literal, section)
 
-    def test_status_guide_links_and_local_examples_cover_all_twelve_languages(self):
+    def test_status_guide_links_and_local_examples_cover_all_fifteen_languages(self):
         sharing_path = REPO / "docs" / "status-sharing.md"
         guide = sharing_path.read_text(encoding="utf-8")
         head, *sections = re.split(r"^## ([a-z]{2}|Commands)$", guide, flags=re.MULTILINE)
@@ -66,7 +66,7 @@ class LocalizedQuickStartTests(unittest.TestCase):
                 self.assertIn("netscope-status.txt", section)
                 self.assertIn("1 MiB", section)
         quickstart = GUIDE_PATH.read_text(encoding="utf-8")
-        for locale in ("it", "id", "az"):
+        for locale in ("it", "id", "az", "zh", "hi", "ja"):
             self.assertIn(f"](status-sharing.md#{locale})", quickstart)
             self.assertIn(f"python -m netscope guide --locale {locale}", quickstart)
 

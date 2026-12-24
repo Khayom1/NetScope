@@ -1,6 +1,6 @@
 # NetScope — quick start / оғози кор
 
-[English](../INSTALL.txt) · [Тоҷикӣ](#tg) · [Русский](#ru) · [Oʻzbekcha](#uz) · [Türkçe](#tr) · [Español](#es) · [Français](#fr) · [Deutsch](#de) · [Português](#pt) · [Italiano](#it) · [Bahasa Indonesia](#id) · [Azərbaycanca](#az)
+[English](../INSTALL.txt) · [Тоҷикӣ](#tg) · [Русский](#ru) · [Oʻzbekcha](#uz) · [Türkçe](#tr) · [Español](#es) · [Français](#fr) · [Deutsch](#de) · [Português](#pt) · [Italiano](#it) · [Bahasa Indonesia](#id) · [Azərbaycanca](#az) · [简体中文](#zh) · [हिन्दी](#hi) · [日本語](#ja)
 
 These are translations of the source installation and offline setup instructions.
 The commands are the same in every language. Translating the guide does not add
@@ -10,7 +10,7 @@ interface language choices depend on the installed revision. See the
 [main README](../README.md), [local test guide](../TESTING.md), and
 [platform verification](platform-verification.md) for launcher examples and
 actual tested versus unverified environments.
-For completed-report sharing, see the [12-language status-sharing guide](status-sharing.md).
+For completed-report sharing, see the [15-language status-sharing guide](status-sharing.md).
 The same three diagnostic-prose languages remain available; other supported
 interface locales use English explanations, with an explicit notice. Check
 the installed language selector and `guide --help` before using a locale
@@ -668,3 +668,175 @@ dillərində yeni izahlar ingiliscədir. CLI köməyi ingilis dilində qalır.
 `az` seçimini göstərirsə, `python -m netscope guide --locale az`
 hesabat açmadan və diaqnostika aparmadan yerli bələdçini azərbaycanca
 göstərir. Həmçinin [yalnız vəziyyətin paylaşılmasına](status-sharing.md#az) baxın.
+
+
+## zh
+
+**简体中文 — NetScope 快速入门**
+
+### 1. 准备工作
+
+需要 Python 3.10 或更新版本。使用 Git 克隆仓库时才需要 Git；运行
+NetScope 不需要 pip 安装额外的软件包。在 Android 的 Termux 中，可先执行
+`pkg install python git`。
+
+如果使用 Git 获取源代码：
+
+```bash
+git clone https://github.com/Khayom1/NetScope.git
+cd NetScope
+```
+
+如果已下载源代码压缩包，请完整解压。在包含 `netscope/` 和
+`README.md` 的目录中打开终端。
+
+### 2. 不访问远程主机即可确认安装
+
+```bash
+python --version
+python -m netscope --version
+python -m netscope --help
+```
+
+若 Linux 或 macOS 使用 `python3` 启动 Python，请在所有示例中替换
+`python`。Windows 上可使用 `py -3`。三个命令分别显示 Python 版本、
+NetScope 版本和命令帮助。本源代码版本中，不带参数的
+`python -m netscope` 也只显示帮助，不执行网络诊断。
+
+### 3. 本地网页界面（可选）
+
+```bash
+python -m netscope.web
+```
+
+在**同一台设备**的浏览器中打开 http://127.0.0.1:8765/ 和
+http://127.0.0.1:8765/api/health。前一个页面应显示界面；后一个应显示
+`"ok": true` 和版本号。如果健康检查成功但界面缺失，请确认完整解压了
+`netscope/static/index.html`。在终端按 Ctrl+C 停止服务。
+
+这只是本地安装检查，不要输入远程地址或提交诊断。仅检查您拥有或获准
+检查的系统。完整报告可能包含地址和其他本地信息；分享前请先查看。
+
+**语言：** 这是安装指南的翻译。诊断说明仍仅支持塔吉克语、俄语和英语
+（`tg`, `ru`, `en`）；其他界面语言的说明会明确回退到英语。CLI 帮助和
+用法错误为英语；网页和 CLI 的可选语言取决于实际版本。如果
+`guide --help` 列出 `zh`，使用 `python -m netscope guide --locale zh`
+可阅读简体中文的本地指南，不打开报告、不执行诊断。另见
+[仅分享状态](status-sharing.md#zh)。
+
+## hi
+
+**हिन्दी — NetScope की शुरुआत**
+
+### 1. तैयारी
+
+Python 3.10 या नया संस्करण चाहिए। केवल Git से स्रोत क्लोन करने के लिए Git
+ज़रूरी है; NetScope चलाने के लिए pip से अतिरिक्त पैकेज इंस्टॉल करने की ज़रूरत नहीं।
+Android पर Termux में `pkg install python git` चलाएँ।
+
+यदि स्रोत Git से लेते हैं:
+
+```bash
+git clone https://github.com/Khayom1/NetScope.git
+cd NetScope
+```
+
+यदि स्रोत आर्काइव पहले से डाउनलोड किया है, तो उसे पूरी तरह निकालें।
+उस फ़ोल्डर में टर्मिनल खोलें जिसमें `netscope/` और `README.md` हों।
+
+### 2. दूरस्थ होस्ट से संपर्क किए बिना सेटअप जाँचें
+
+```bash
+python --version
+python -m netscope --version
+python -m netscope --help
+```
+
+यदि Linux या macOS पर Python का कमांड `python3` है, तो सभी उदाहरणों में
+`python` की जगह वही लिखें। Windows पर `py -3` इस्तेमाल कर सकते हैं।
+पहला कमांड Python का संस्करण, दूसरा NetScope का संस्करण और तीसरा सहायता
+दिखाता है। इस स्रोत संस्करण में बिना आर्ग्युमेंट `python -m netscope`
+भी केवल सहायता दिखाता है; निदान नहीं चलाता।
+
+### 3. स्थानीय वेब इंटरफ़ेस (वैकल्पिक)
+
+```bash
+python -m netscope.web
+```
+
+**उसी डिवाइस** के ब्राउज़र में http://127.0.0.1:8765/ और
+http://127.0.0.1:8765/api/health खोलें। पहले पर इंटरफ़ेस, दूसरे पर
+`"ok": true` और संस्करण दिखाई देना चाहिए। यदि स्वास्थ्य जाँच सफल है लेकिन
+इंटरफ़ेस नहीं दिखता, तो देखें कि `netscope/static/index.html` भी निकाला गया है।
+सेवा बंद करने के लिए टर्मिनल में Ctrl+C दबाएँ।
+
+इस स्थानीय सेटअप जाँच के लिए कोई दूरस्थ पता न डालें और निदान न चलाएँ।
+केवल अपने या जिनकी जाँच की अनुमति है, उन सिस्टमों की जाँच करें। पूरी
+रिपोर्ट में पते और अन्य स्थानीय जानकारी हो सकती है; साझा करने से पहले देखें।
+
+**भाषाएँ:** यह स्थापना मार्गदर्शिका का अनुवाद है। निदान के स्पष्टीकरण केवल
+ताजिक, रूसी और अंग्रेज़ी (`tg`, `ru`, `en`) में हैं; अन्य इंटरफ़ेस भाषाओं में
+स्पष्ट सूचना के साथ अंग्रेज़ी में दिखेंगे। CLI सहायता और उपयोग संबंधी त्रुटियाँ
+अंग्रेज़ी में हैं; उपलब्ध वेब/CLI भाषाएँ स्थापित संस्करण पर निर्भर हैं।
+यदि `guide --help` में `hi` है, तो `python -m netscope guide --locale hi`
+रिपोर्ट खोले या निदान चलाए बिना स्थानीय हिन्दी मार्गदर्शिका दिखाता है।
+[केवल स्थिति साझा करना](status-sharing.md#hi) भी देखें।
+
+## ja
+
+**日本語 — NetScope のクイックスタート**
+
+### 1. 準備
+
+Python 3.10 以降が必要です。Git はリポジトリをクローンする場合だけ
+使用します。NetScope の実行に追加の pip パッケージは不要です。
+Android の Termux では `pkg install python git` を実行してください。
+
+Git でソースコードを取得する場合：
+
+```bash
+git clone https://github.com/Khayom1/NetScope.git
+cd NetScope
+```
+
+ソースアーカイブを取得済みの場合は、すべて展開してください。
+`netscope/` と `README.md` があるディレクトリで端末を開きます。
+
+### 2. リモートホストに接続せずにセットアップを確認
+
+```bash
+python --version
+python -m netscope --version
+python -m netscope --help
+```
+
+Linux や macOS で Python の起動名が `python3` の場合は、すべての例の
+`python` を置き換えてください。Windows では `py -3` も使用できます。
+最初は Python のバージョン、次は NetScope のバージョン、
+最後はコマンドのヘルプを表示します。このソース版では引数なしの
+`python -m netscope` もヘルプのみを表示し、診断を実行しません。
+
+### 3. ローカル Web インターフェース（任意）
+
+```bash
+python -m netscope.web
+```
+
+**同じ端末**のブラウザーで http://127.0.0.1:8765/ と
+http://127.0.0.1:8765/api/health を開きます。前者で画面、後者で
+`"ok": true` とバージョンを確認します。ヘルスチェックに成功しても
+画面がない場合は、`netscope/static/index.html` が展開されているか
+確認してください。端末で Ctrl+C を押すとサービスを停止できます。
+
+このローカルセットアップの確認では、リモートアドレスを入力したり、
+診断を送信したりしないでください。所有する、または確認を許可された
+システムだけを確認してください。完全なレポートにはアドレスなどの
+ローカル情報が含まれる可能性があるため、共有前に確認してください。
+
+**言語：** これはインストールガイドの翻訳です。診断の説明はタジク語、
+ロシア語、英語（`tg`, `ru`, `en`）のみです。他の画面言語では明示的な
+通知とともに英語で表示されます。CLI のヘルプと使用方法のエラーは
+英語です。Web/CLI の選択肢は実際のバージョンによります。
+`guide --help` に `ja` があれば、`python -m netscope guide --locale ja`
+でレポートを開いたり診断したりせず、日本語のローカルガイドを表示
+できます。[状態のみの共有](status-sharing.md#ja)も参照してください。

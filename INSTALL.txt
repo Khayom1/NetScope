@@ -1,7 +1,8 @@
 # Install NetScope from source
 
 Localized setup guides (Тоҷикӣ, Русский, Oʻzbekcha, Türkçe, Español,
-Français, Deutsch, Português, Italiano, Bahasa Indonesia, Azərbaycanca):
+Français, Deutsch, Português, Italiano, Bahasa Indonesia, Azərbaycanca,
+简体中文, हिन्दी, 日本語):
 docs/quick-start-languages.md.
 These are guide translations, not additional diagnostic-language support.
 
