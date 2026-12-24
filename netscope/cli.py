@@ -325,6 +325,10 @@ def main() -> None:
         "file", metavar="FILE",
         help="one local regular UTF-8 JSON report (maximum 1 MiB)",
     )
+    report_status.add_argument(
+        "--locale", metavar="LOCALE",
+        help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt",
+    )
     _add_version_option(report_status)
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         _add_version_option(command)
@@ -344,6 +348,9 @@ def main() -> None:
         args, extra = parser.parse_known_args()
         if extra:
             parser.error("report-status requires exactly one local JSON file")
+        from .status_locale import STATUS_TEXT_LOCALES, localized_status_text
+        if args.locale is not None and args.locale not in STATUS_TEXT_LOCALES:
+            parser.error("report-status locale must be one of " + ", ".join(STATUS_TEXT_LOCALES))
         from .local_report_status import status_from_local_report
         try:
             status = status_from_local_report(args.file)
@@ -353,7 +360,10 @@ def main() -> None:
                 sys.stderr,
             )
             raise SystemExit(1) from None
-        print_result(status, as_json=True)
+        if args.locale is None:
+            print_result(status, as_json=True)
+        else:
+            _print_terminal(localized_status_text(status["status"], args.locale), sys.stdout)
         return
 
     args = parser.parse_args()

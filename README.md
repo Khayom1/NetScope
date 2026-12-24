@@ -373,13 +373,28 @@ with a dash). The command opens only a regular UTF-8 JSON file of at most
 1 MiB. URLs, network-share paths, symlinks, directories and other special
 files are not accepted; choose a file stored locally, not a remote mount.
 
-Only the fixed status and caveat are written to stdout as JSON. A report
-without a recognized summary status produces `unavailable`; its other
+By default, only the fixed status code and English caveat are written to
+stdout as the original two-field JSON. For human-readable text in a preferred
+language, supply an explicit locale:
+
+```bash
+python -m netscope report-status REPORT.json --locale tg
+```
+
+The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
+`uz` (Uzbek, Latin), `tr` (Turkish), `es` (Spanish), `fr` (French),
+`de` (German) and `pt` (Portuguese). It shows the unchanged canonical
+status code alongside a translated label and the same caveat. This is
+only a presentation of the stored status, not a translation or new
+diagnosis of the full report. CLI help and input errors remain English.
+Omit `--locale` when a script expects the canonical JSON format.
+
+A report without a recognized summary status produces `unavailable`; its other
 fields are not used to make a new diagnosis. This does not verify who
 created the file or whether its recorded status is accurate or current.
-Unreadable, malformed or oversized files produce a generic error (exit `1`) without printing the
-path or report contents. No output file is created, no input is changed,
-and no request or diagnostic is made.
+Unreadable, malformed or oversized files produce a generic error (exit
+`1`) without printing the path or report contents. No output file is
+created, no input is changed, and no request or diagnostic is made.
 
 For more detailed support, share only a relevant finding or HTTP code
 rather than the full report. Before sharing a saved file or screenshot,
