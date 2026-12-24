@@ -29,7 +29,7 @@ input::placeholder{color:var(--muted);opacity:1}
 .status-only{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
 .status-only label{display:block;color:var(--text);font-size:.8125rem;margin:10px 0 6px}
 .status-only select{display:block;max-width:100%;min-block-size:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
-.status-only textarea{display:block;width:100%;min-width:0;resize:vertical;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:.8125rem/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.status-only textarea{display:block;width:100%;min-width:0;min-block-size:5.5rem;field-sizing:content;resize:vertical;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:.8125rem/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
 .status-only-actions{display:flex;flex-wrap:wrap;gap:8px}
 .status-only-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .download-status{margin:6px 0 0;color:var(--text);font-size:.8125rem}
@@ -839,6 +839,7 @@ const statusOnlyTextPacks={
   ]
 };
 let statusOnlyPresentation="",statusOnlyRevision=0;
+const nativeStatusPreviewSizing=typeof CSS!=="undefined"&&typeof CSS.supports==="function"&&CSS.supports("field-sizing","content");
 function setActionLabel(t,pending=false){
  $("diagnoseLabel").textContent=pending?t.checking:t.button;
  $("diagnoseGlyph").textContent=pending?"":" ↗";
@@ -996,6 +997,16 @@ function statusOnlyPayload(format=statusOnlyFormat()){
  }
  return JSON.stringify({status:code,note:statusOnlyCaveat},null,2);
 }
+// Keep the whole fixed preview readable, including on engines without field-sizing.
+// Fit only a visible readonly field; never alter its value, selection or export data.
+function fitStatusOnlyPreview(){
+ if(nativeStatusPreviewSizing)return;
+ const share=$("statusOnly"),preview=$("statusOnlyText");
+ if(share.hidden||!share.open||!preview.getClientRects().length)return;
+ preview.style.height="auto";
+ const borders=preview.offsetHeight-preview.clientHeight;
+ preview.style.height=Math.ceil(preview.scrollHeight+borders)+"px";
+}
 function updateStatusOnlyPresentation(t=words[lang]){
  const choice=$("statusOnlyFormat"),format=statusOnlyFormat(),isText=format==="text",
   previewLanguage=isText?lang:"en",presentation=format+":"+previewLanguage;
@@ -1010,7 +1021,7 @@ function updateStatusOnlyPresentation(t=words[lang]){
  $("downloadStatusOnly").textContent=isText?t.statusOnlyTextDownload:t.statusOnlyDownload;
  const text=$("statusOnlyText"),payload=statusOnlyPayload(format);
  text.lang=previewLanguage;
- if(text.value!==payload)text.value=payload;
+ if(text.value!==payload){text.value=payload;fitStatusOnlyPreview()}
  updateStatusOnlyFeedback(t);
 }
 function openStatusOnlyPayload(format=statusOnlyFormat()){
@@ -1063,6 +1074,7 @@ function clearResultContents(){
  downloadFeedback="";updateDownloadFeedback();
  const share=$("statusOnly");
  share.open=false;share.hidden=true;$("statusOnlyText").value="";
+ $("statusOnlyText").style.removeProperty("height");
  $("statusOnlyFormat").value="json";$("statusOnlyFormat").disabled=true;
  $("copyStatusOnly").disabled=true;$("downloadStatusOnly").disabled=true;
  statusOnlyRevision++;statusOnlyFeedback="";updateStatusOnlyPresentation();
@@ -1173,6 +1185,16 @@ else systemLight.addListener(followSystemTheme);
 $("diagnose").addEventListener("click",diagnose);
 $("clearResult").addEventListener("click",dismissResult);
 $("downloadReport").addEventListener("click",downloadReport);
+if(!nativeStatusPreviewSizing){
+ $("statusOnly").addEventListener("toggle",fitStatusOnlyPreview);
+ window.addEventListener("resize",fitStatusOnlyPreview);
+ // Observe the visible label, which changes size with text preferences and
+ // available width, not the textarea whose own height this function updates.
+ if(typeof ResizeObserver==="function"){
+  const statusPreviewObserver=new ResizeObserver(fitStatusOnlyPreview);
+  statusPreviewObserver.observe($("statusOnlyLabel"));
+ }
+}
 $("statusOnlyFormat").addEventListener("change",()=>{
  if($("statusOnly").hidden){$("statusOnlyFormat").value="json";return}
  updateStatusOnlyPresentation();
