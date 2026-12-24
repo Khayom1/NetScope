@@ -1,8 +1,8 @@
 # NetScope — share only a completed status
 
-[English](#en) · [Тоҷикӣ](#tg) · [Русский](#ru) · [Oʻzbekcha](#uz) · [Türkçe](#tr) · [Español](#es) · [Français](#fr) · [Deutsch](#de) · [Português](#pt) · [Italiano](#it) · [Bahasa Indonesia](#id) · [Azərbaycanca](#az)
+[English](#en) · [Тоҷикӣ](#tg) · [Русский](#ru) · [Oʻzbekcha](#uz) · [Türkçe](#tr) · [Español](#es) · [Français](#fr) · [Deutsch](#de) · [Português](#pt) · [Italiano](#it) · [Bahasa Indonesia](#id) · [Azərbaycanca](#az) · [简体中文](#zh) · [हिन्दी](#hi) · [日本語](#ja)
 
-[Installation in 12 languages](quick-start-languages.md) · [Main README](../README.md#share-only-what-is-needed) · [Platform evidence](platform-verification.md)
+[Installation in 15 languages](quick-start-languages.md) · [Main README](../README.md#share-only-what-is-needed) · [Platform evidence](platform-verification.md)
 
 ## en
 
@@ -171,9 +171,42 @@ Panel hanya muncul untuk hasil yang selesai, bukan saat menunggu, terjadi kesala
 
 Bölmə yalnız tamamlanmış nəticədə görünür; gözləmə, xəta və təmizləmə zamanı görünmür. Bölmə və ya `report-status` yoxdursa, tam hesabatı deyil, yalnız görünən vəziyyəti paylaşın. `diagnose --status-only` fərqlidir: bir diaqnostika apararaq nəticənin təqdimatını məhdudlaşdırır.
 
+## zh
+
+**简体中文 — 只分享必要的信息**
+
+- **已打开的报告：** 在已完成的结果下展开 **仅分享状态**，查看两个字段的预览。选择 **复制仅状态 JSON** 或 **下载仅状态 JSON**（文件名 `netscope-status.json`）。如浏览器无法复制或下载，可手动选择并复制预览中的文字。分享前查看下载的文件。这些操作只使用已经完成的结果；不会再次诊断或发送报告。修改地址栏不会更改该结果。如果存在 **摘要格式** 选项，**JSON (EN)** 为默认值；选择 **文本** 可显示界面语言的两行状态，再选择 **复制状态文本** 或 **下载状态文本**（文件名 `netscope-status.txt`）。切换语言不启动诊断；新检查开始或清除结果时格式重置为 JSON。旧版本没有格式选择时，使用原来的 JSON 预览。
+- **已保存的 JSON：** 查看安装版本的帮助和 [共同命令](#commands)，选择一个普通本地 UTF-8 JSON 对象文件，大小不超过 1 MiB。不要选择 URL、网络共享、符号链接或远程挂载。命令只读取并显示摘要，不修改原报告或创建另一文件。不可读或无效的文件会得到通用错误。
+- **JSON 或文本：** 如果脚本需要 JSON，省略 `--locale`，以保留原始两个字段和固定英语提示。如果 `report-status --help` 先列出 `zh`，`python -m netscope report-status "REPORT.json" --locale zh` 会显示两行简体中文，规范状态代码不变；这不是整份报告的翻译。旧版本中请省略不支持的选项。诊断说明仍仅支持塔吉克语、俄语、英语，其他界面语言明确回退英语。
+- **发送之前：** 仅包含记录的状态和提示，不含地址或其他报告细节。这不是匿名化的完整报告、当前连接状态的证明或安全评估。妥善保存原报告，并单独检查截图、终端历史记录和完整报告。CLI 帮助、用法错误和导出的代码仍为英语；明确指定支持的语言时，通用读取错误也会本地化。
+
+面板仅在成功获得已完成结果时出现，不会出现在等待、错误或清空之后。如果旧版本没有该面板或 `report-status`，只分享已显示的状态文字，不默认分享完整报告。`diagnose --status-only` 则不同：它会执行一次诊断并限制结果的呈现。简体中文在语言选择器中为 `简体中文`，本地 CLI 代码为 `zh`；中文文本使用语义标签 `zh-Hans`，JSON 仍为英语。
+
+## hi
+
+**हिन्दी — केवल आवश्यक जानकारी साझा करें**
+
+- **खुली रिपोर्ट:** पूरा परिणाम मिलने पर **केवल स्थिति साझा करें** खोलें। दो फ़ील्ड का पूर्वावलोकन देखें। **केवल स्थिति वाला JSON कॉपी करें** या **केवल स्थिति वाला JSON डाउनलोड करें** चुनें (फ़ाइल `netscope-status.json`)। यदि ब्राउज़र कॉपी/डाउनलोड नहीं कर सकता, तो दिख रहे पाठ को चुनकर कॉपी करें। साझा करने से पहले फ़ाइल देखें। इससे निदान फिर नहीं चलता और रिपोर्ट भेजी नहीं जाती; पता बदलने से पूरा परिणाम नहीं बदलता। यदि **सारांश का प्रारूप** है, तो **JSON (EN)** डिफ़ॉल्ट है। **टेक्स्ट** चुनकर इंटरफ़ेस की भाषा में दो पंक्तियाँ तथा **स्थिति का टेक्स्ट कॉपी करें** या **स्थिति का टेक्स्ट डाउनलोड करें** उपयोग करें (फ़ाइल `netscope-status.txt`)। भाषा बदलने पर नया निदान नहीं चलता। नई जाँच या परिणाम मिटाने पर JSON वापस आता है। पुराने संस्करण में चयन न हो, तो मूल JSON पूर्वावलोकन उपयोग करें।
+- **सहेजा गया JSON:** स्थापित संस्करण की सहायता और [साझा कमांड](#commands) देखें। अधिकतम 1 MiB का UTF-8 JSON ऑब्जेक्ट रखने वाली एक सामान्य स्थानीय फ़ाइल चुनें। URL, नेटवर्क शेयर, सांकेतिक लिंक या दूरस्थ माउंट न चुनें। कमांड सारांश दिखाता है; मूल फ़ाइल नहीं बदलता, नई फ़ाइल नहीं लिखता। अमान्य या अपठनीय फ़ाइल पर सामान्य त्रुटि मिलती है।
+- **JSON या टेक्स्ट:** स्क्रिप्ट JSON माँगती है तो `--locale` न दें, जिससे मूल दो फ़ील्ड और निश्चित अंग्रेज़ी सूचना रहें। यदि `report-status --help` में `hi` है, तो `python -m netscope report-status "REPORT.json" --locale hi` दो पंक्तियाँ हिन्दी में दिखाता है। मानक स्थिति कोड जस का तस रहता है; पूरी रिपोर्ट का अनुवाद नहीं होता। पुराने संस्करण में असमर्थित विकल्प न दें। निदान के स्पष्टीकरण ताजिक, रूसी और अंग्रेज़ी तक सीमित हैं; अन्य भाषाओं में स्पष्ट अंग्रेज़ी फ़ॉलबैक है।
+- **भेजने से पहले:** केवल दर्ज स्थिति और सूचना शामिल हैं, पते या दूसरे विवरण नहीं। यह गुमनाम की हुई पूरी रिपोर्ट, अभी कनेक्टिविटी का प्रमाण या सुरक्षा आकलन नहीं है। मूल रिपोर्ट निजी रखें; स्क्रीनशॉट, टर्मिनल इतिहास और पूरी रिपोर्ट अलग से जाँचें। CLI सहायता, उपयोग त्रुटियाँ और निर्यात किए गए कोड अंग्रेज़ी में हैं; स्पष्ट रूप से समर्थित भाषा देने पर सामान्य फ़ाइल-पठन त्रुटि भी स्थानीयकृत होती है।
+
+पैनल केवल पूर्ण सफल परिणाम में दिखता है, प्रतीक्षा, त्रुटि या साफ़ करने के बाद नहीं। पुराने संस्करण में पैनल या `report-status` न हो, तो पूरी रिपोर्ट के बजाय दिख रही स्थिति ही साझा करें। `diagnose --status-only` अलग है: वह एक निदान चलाकर प्रस्तुति सीमित करता है। भाषा चयनकर्ता में `हिन्दी` तथा CLI में `hi` है; JSON अंग्रेज़ी में रहता है।
+
+## ja
+
+**日本語 — 必要な情報だけを共有する**
+
+- **開いているレポート：** 完了した結果の下にある **状態のみを共有** を展開し、2 フィールドのプレビューを確認します。**状態のみの JSON をコピー** または **状態のみの JSON をダウンロード**（ファイル名 `netscope-status.json`）を選択します。ブラウザーでコピー/ダウンロードできない場合はプレビューの文字を選択してコピーしてください。共有前にファイルを確認します。これらの操作で再診断やレポート送信は行われません。アドレス欄を編集しても完了した結果は変わりません。**概要の形式** がある場合は **JSON (EN)** が既定です。**テキスト** を選ぶと画面言語の 2 行を表示し、**状態テキストをコピー** または **状態テキストをダウンロード**（ファイル名 `netscope-status.txt`）が使えます。言語の変更で診断は行われません。新しい確認や結果の消去で JSON に戻ります。旧版に選択肢がなければ元の JSON プレビューを使用します。
+- **保存した JSON：** インストール済みのヘルプと [共通コマンド](#commands) を確認し、1 MiB 以下の UTF-8 JSON オブジェクトを含む通常のローカルファイルを 1 つ選びます。URL、ネットワーク共有、シンボリックリンク、リモートマウントは選択しません。コマンドは概要を表示するだけで、元のレポートの変更や新規ファイルの作成はしません。無効または読み取れないファイルには一般的なエラーを返します。
+- **JSON またはテキスト：** スクリプトが JSON を必要とする場合は `--locale` を省略し、元の 2 フィールドと固定の英語の注意を維持します。`report-status --help` に `ja` があれば、`python -m netscope report-status "REPORT.json" --locale ja` は日本語の 2 行を表示します。正規の状態コードは変わらず、完全なレポートを翻訳するものではありません。旧版では未対応のオプションを省略してください。診断の説明はタジク語、ロシア語、英語のみで、他の画面言語では明示的に英語に戻ります。
+- **送信する前に：** 記録された状態と注意事項だけが含まれ、アドレスや他のレポート詳細は含まれません。匿名化した完全レポート、現在の接続の証明、セキュリティ評価ではありません。元レポートは非公開で保管し、スクリーンショット、端末の履歴、完全なレポートは個別に確認してください。CLI のヘルプ、使用方法のエラー、出力コードは英語のままです。対応言語を明示した場合、一般的なファイル読み取りエラーもその言語になります。
+
+パネルは正常に完了した結果だけに表示され、処理中、エラー、消去後には表示されません。旧版にパネルや `report-status` がなければ、完全なレポートではなく表示済みの状態だけを共有してください。`diagnose --status-only` は別機能で、診断を 1 回行って結果の表示範囲を限定します。言語選択は `日本語`、CLI のコードは `ja` です。JSON は英語のままです。
+
 ## Commands
 
-Commands are shared by all 12 translations. Use `python3` or `py -3`
+Commands are shared by all 15 translations. Use `python3` or `py -3`
 instead of `python` if that is your installed Python launcher.
 The first help command does not read a report or start diagnostics.
 When the installed help lists `report-status`, check its options next:
@@ -193,9 +226,10 @@ python -m netscope report-status "REPORT.json" --locale tg
 ```
 
 Supported locale codes: `en`, `tg`, `ru`, `uz` (Latin script), `tr`,
-`es`, `fr`, `de`, `pt`, `it`, `id`, `az` (Azerbaijani Latin).
+`es`, `fr`, `de`, `pt`, `it`, `id`, `az` (Azerbaijani Latin),
+`zh` (Simplified Chinese), `hi` (Hindi), `ja` (Japanese).
 The translations are supplied here even when an older installed version
-has fewer interface or CLI locales. Check the actual installed selector
+has fewer interface or CLI locales. The browser and CLI lists are separate; only their actually available options are supported by that installed revision. Check the actual installed selector
 and help before selecting one. Only the two report-status examples that include
 a filename read the one selected local report. Neither one performs a
 diagnostic, makes a request, writes a report or modifies the input. Both

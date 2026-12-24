@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -12,10 +13,12 @@ from pathlib import Path
 
 
 from netscope import __version__
-from netscope.local_guide import local_report_guide
-from netscope.status_locale import localized_report_error, localized_status_text
+from netscope.local_guide import GUIDE_LOCALES, local_report_guide
+from netscope.status_locale import STATUS_TEXT_LOCALES, localized_report_error, localized_status_text
 
 
+ARCHIVE_LOCALES = ("en", "tg", "ru", "uz", "tr", "es", "fr", "de", "pt",
+                   "it", "id", "az", "zh", "hi", "ja")
 REPO = Path(__file__).resolve().parents[1]
 MOCKED_ENTRY = r"""
 import runpy
@@ -261,6 +264,17 @@ def extract_source(root):
 
 
 class SourceArchiveCLITests(unittest.TestCase):
+    def expected_locales(self):
+        # Require exact 15-locale support by default. A known prior source
+        # must opt into the 12-locale baseline rather than silently dropping
+        # locales from the ordinary or restricted-stream matrices.
+        count = os.environ.get("NETSCOPE_SOURCE_ARCHIVE_EXPECT_LOCALES", "15")
+        self.assertIn(count, ("12", "15"))
+        expected = ARCHIVE_LOCALES[:int(count)]
+        self.assertEqual(GUIDE_LOCALES, expected)
+        self.assertEqual(STATUS_TEXT_LOCALES, expected)
+        return expected
+
     def test_extracted_source_runs_and_saves_report_without_install(self):
         with tempfile.TemporaryDirectory() as folder:
             extracted = extract_source(Path(folder))
@@ -318,7 +332,7 @@ class SourceArchiveCLITests(unittest.TestCase):
             env["PYTHONIOENCODING"] = "utf-8"
             env["PYTHONUTF8"] = "1"
             env["PYTHONDONTWRITEBYTECODE"] = "1"
-            locales = ("en", "tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az")
+            locales = self.expected_locales()
             commands = [
                 [], ["--help"], ["--version"], ["guide", "--help"], ["report-status", "--help"],
                 ["report-status", str(report)],
@@ -326,14 +340,18 @@ class SourceArchiveCLITests(unittest.TestCase):
                 *[["report-status", str(report), "--locale", locale] for locale in locales],
             ]
 
-            def run(directory, module, flags):
+            def run(directory, module, flags, code=0):
                 result = subprocess.run(
                     [sys.executable, "-B", "-S", "-c", OFFLINE_REPORT_ENTRY, module, *flags],
                     cwd=directory, env=env, capture_output=True, timeout=15, check=False,
                 )
-                self.assertEqual(result.returncode, 0, result.stderr.decode("utf-8"))
-                self.assertEqual(result.stderr, b"")
-                self.assertNotIn(b"fixture-not-for-sharing", result.stdout)
+                self.assertEqual(result.returncode, code, result.stderr.decode("utf-8"))
+                self.assertNotIn(b"fixture-not-for-sharing", result.stdout + result.stderr)
+                if code == 0:
+                    self.assertEqual(result.stderr, b"")
+                else:
+                    self.assertEqual(result.stdout, b"")
+                    self.assertTrue(result.stderr)
                 return result.stdout
 
             # Compare to the actual long entry point in the current source,
@@ -348,6 +366,24 @@ class SourceArchiveCLITests(unittest.TestCase):
                         )
 
             self.assertEqual(expected[()], expected[("--help",)])
+            guide_help = " ".join(expected[("guide", "--help")].decode("utf-8").split())
+            status_help = " ".join(expected[("report-status", "--help")].decode("utf-8").split())
+            guide_codes = re.search(r"guide language: ([a-z, ]+?) \(default: en\)", guide_help)
+            status_codes = re.search(r"show localized text rather than default JSON: ([a-z, ]+?) --version",
+                                     status_help)
+            self.assertIsNotNone(guide_codes)
+            self.assertIsNotNone(status_codes)
+            for match in (guide_codes, status_codes):
+                self.assertEqual(tuple(code.strip() for code in match.group(1).split(",")), locales)
+            # Exact prior-locale baseline: new locale options must reject
+            # before producing text rather than silently fall back to EN.
+            for locale in ARCHIVE_LOCALES[len(locales):]:
+                for directory in (REPO, extracted):
+                    for module in ("netscope", "netscope.cli"):
+                        for flags in (["guide", "--locale", locale],
+                                      ["report-status", str(report), "--locale", locale]):
+                            with self.subTest(locale=locale, module=module, source=directory == REPO):
+                                self.assertEqual(run(directory, module, flags, 2), b"")
             canonical = json.loads(expected[("report-status", str(report))])
             self.assertEqual(canonical, {
                 "status": "limited",
@@ -367,13 +403,13 @@ class SourceArchiveCLITests(unittest.TestCase):
 
     def test_ascii_redirected_offline_archive_output(self):
         """Keep default output safe even when a reader cannot encode Unicode."""
-        # On baseline revisions, only the default contract is tested. The
-        # explicit opt-in gate requires the newer flag and must fail if absent;
-        # it is never inferred from help or silently skipped when requested.
-        mode = os.environ.get("NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8", "0")
+        # Current revisions require the explicit UTF-8 flag. Only a pinned
+        # historical source that predates the flag may opt out explicitly.
+        # The gate is never inferred from help or silently skipped.
+        mode = os.environ.get("NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8", "1")
         self.assertIn(mode, ("0", "1"))
         expect_utf8 = mode == "1"
-        locales = ("en", "tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az")
+        locales = self.expected_locales()
         marker = b"private-ascii-fixture"
         canonical = {
             "status": "limited",

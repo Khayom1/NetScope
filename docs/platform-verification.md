@@ -149,8 +149,13 @@ check source extraction in a path containing spaces and Cyrillic text,
 normal CLI entry points, mock report content in UTF-8, the local setup page,
 and the installed documentation's language navigation. The offline archive
 regression also executes both CLI entry modules without site packages
-(`-S -B`), comparing help/version, all 12 static guide languages and
-12 saved-report status text languages plus canonical JSON to the source.
+(`-S -B`), comparing help/version, all 15 static guide languages and
+15 saved-report status text languages plus canonical JSON to the source.
+The default requires exact 15-locale registry and help coverage; for an
+explicitly pinned older 12-locale source set
+`NETSCOPE_SOURCE_ARCHIVE_EXPECT_LOCALES=12`. The older check also requires
+the three newly documented locale choices to be absent from help and rejected
+without output, not silently rendered in another language.
 It feeds one local synthetic saved report, forbids socket/subprocess
 operations, and checks the input and extracted files remain unchanged. A passing UTF-8 test
 does not guarantee that every platform terminal/font displays every script.
@@ -226,7 +231,7 @@ If Tajik, Russian, or other non-ASCII text appears as literal
 `\u0440` or similar escapes, the default command is preserving the
 characters safely for your terminal's output encoding. This is not a
 failed diagnosis. Use a UTF-8-aware terminal or text editor. The Web
-interface and the [12 installation guides](quick-start-languages.md) provide
+interface and the [15 installation guides](quick-start-languages.md) provide
 another way to read the localized instructions. A font may still lack
 some glyphs even if encoding is correct.
 
@@ -243,7 +248,8 @@ The examples use ordinary shell redirection (`>` replaces an existing
 file), so choose new output names and keep the input file separate.
 Open the output using UTF-8. Replace `tg` with your preferred supported
 locale: `en`, `tg`, `ru`, `uz`, `tr`, `es`, `fr`, `de`, `pt`, `it`,
-`id`, or `az`. On revisions whose installed command help lists `--utf8`,
+`id`, `az`, `zh`, `hi`, or `ja` (only when the installed help lists that locale).
+On revisions whose installed command help lists `--utf8`,
 that explicit flag is an alternative for these fixed human-text commands;
 `report-status --utf8` requires `--locale`. Omit the flag on older releases
 and omit both options for canonical status JSON. The flag does not change
@@ -257,15 +263,16 @@ The source-archive suite above includes an independent ASCII-output
 regression. It uses `LC_ALL=C`, disables Python UTF-8 locale coercion,
 sets `PYTHONIOENCODING=ascii`, and confirms both actual child streams
 have ASCII encoding. It redirects stdout and stderr to temporary local
-files and checks exact escaped bytes for 12 guides, 12 saved-status texts
-and 12 generic missing-file errors, as well as the unchanged canonical
+files and checks exact escaped bytes for 15 guides, 15 saved-status texts
+and 15 generic missing-file errors, as well as the unchanged canonical
 two-field JSON. Both entry modules run from the source and the package
-extracted into a Unicode/space path (148 child invocations). The synthetic
+extracted into a Unicode/space path (184 default-output child invocations
+for the full locale matrix). The synthetic
 report is unchanged, no private fixture marker is echoed and no socket or
 diagnostic subprocess is allowed.
 
-For source versions whose help includes the explicit `--utf8` option,
-run the stronger gate (POSIX shell example):
+Current versions require the explicit UTF-8 gate by default (the following
+POSIX shell example sets it explicitly):
 
 ```sh
 NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1 python3 -m unittest discover -s tests -p 'test_source_archive_cli.py' -v
@@ -273,11 +280,15 @@ NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1 python3 -m unittest discover -s tests -p '
 
 This gate requires exact UTF-8/LF output for those same localized
 success and failure cases despite the ASCII stream, and checks rejection
-of `report-status --utf8` without a locale (296 child invocations in total
-for this regression). It fails if the flag is missing. Without the
-environment setting, the regression checks the original escaped text
-and JSON contract only, so the basic suite still works on the preceding
-source revision. Test each installed interpreter separately.
+of `report-status --utf8` without a locale (368 child invocations in total
+for the full 15-locale regression). It fails if the flag is missing.
+A pinned 12-locale revision with the UTF-8 option uses
+`NETSCOPE_SOURCE_ARCHIVE_EXPECT_LOCALES=12` (296 restricted-output
+invocations, exact old registry and help required). Only for an even
+older revision before the explicit UTF-8 flag, set
+`NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=0` as well to check its original
+escaped text and JSON contract. Neither prior expectation is inferred
+automatically. Test each actual installed interpreter separately.
 
 ## Record a new platform result
 
@@ -306,4 +317,6 @@ For instructions in your preferred language, return to the
 [Türkçe](quick-start-languages.md#tr) · [Español](quick-start-languages.md#es) ·
 [Français](quick-start-languages.md#fr) · [Deutsch](quick-start-languages.md#de) ·
 [Português](quick-start-languages.md#pt) · [Italiano](quick-start-languages.md#it) ·
-[Bahasa Indonesia](quick-start-languages.md#id) · [Azərbaycanca](quick-start-languages.md#az).
+[Bahasa Indonesia](quick-start-languages.md#id) · [Azərbaycanca](quick-start-languages.md#az) ·
+[简体中文](quick-start-languages.md#zh) · [हिन्दी](quick-start-languages.md#hi) ·
+[日本語](quick-start-languages.md#ja).

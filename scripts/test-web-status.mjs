@@ -160,7 +160,7 @@ try {
   mobilePage.on("pageerror", error => errors.push(error.message));
   await mobilePage.goto(fixtureOrigin + "/");
   assert.equal(await mobilePage.title(), pageTitles.tg, "first visit uses the Tajik title");
-  assert.equal(await mobilePage.locator("#language option").count(),12,"twelve named interface languages");
+  assert.equal(await mobilePage.locator("#language option").count(),15,"fifteen named interface languages");
   const mobileTheme = mobilePage.locator("#theme");
   const expectTheme = async (page, preference, appearance) => {
     await page.waitForFunction(value => document.documentElement.dataset.theme === value, appearance);
@@ -1005,6 +1005,9 @@ try {
     "it":{"name":"Italiano","language":"Lingua","theme":"Aspetto","action":"Verifica la connessione","checking":"Verifica in corso…","healthy":"La connessione sicura è accessibile","clear":"Cancella risultato","download":"Scarica JSON","explanation":"Lingua delle spiegazioni:","rate":"Troppe richieste. Attendi un minuto.","fallback":"L’interfaccia è in italiano. Le spiegazioni delle nuove verifiche sono ancora generate in inglese. I rapporti precedenti mantengono la propria lingua.","localUnavailable":"Impossibile contattare il servizio locale NetScope. Verifica che NetScope sia in esecuzione e riprova.","invalidReply":"Impossibile leggere la risposta del servizio locale NetScope. Ricarica la pagina e riprova."},
     "id":{"name":"Bahasa Indonesia","language":"Bahasa","theme":"Tampilan","action":"Periksa koneksi","checking":"Memeriksa…","healthy":"Koneksi aman dapat diakses","clear":"Hapus hasil","download":"Unduh JSON","explanation":"Bahasa penjelasan:","rate":"Terlalu banyak permintaan. Tunggu satu menit.","fallback":"Antarmuka menggunakan bahasa Indonesia. Penjelasan untuk pemeriksaan baru masih diberikan dalam bahasa Inggris. Laporan sebelumnya mempertahankan bahasanya.","localUnavailable":"Tidak dapat menghubungi layanan NetScope lokal. Pastikan NetScope sedang berjalan lalu coba lagi.","invalidReply":"Respons layanan NetScope lokal tidak dapat dibaca. Muat ulang halaman lalu coba lagi."},
     "az":{"name":"Azərbaycanca","language":"Dil","theme":"Görünüş","action":"Bağlantını yoxla","checking":"Yoxlanılır…","healthy":"Təhlükəsiz bağlantı əlçatandır","clear":"Nəticəni təmizlə","download":"JSON-u endir","explanation":"İzahların dili:","rate":"Həddindən çox sorğu var. Bir dəqiqə gözləyin.","fallback":"İnterfeys Azərbaycan dilindədir. Yeni yoxlamaların izahları hələ ingilis dilində verilir. Əvvəlki hesabatlar öz dilini saxlayır.","localUnavailable":"Yerli NetScope xidmətinə qoşulmaq mümkün olmadı. NetScope-un işlədiyini yoxlayın və yenidən cəhd edin.","invalidReply":"Yerli NetScope xidmətinin cavabı oxunmadı. Səhifəni yenidən yükləyin və cəhd edin."},
+    "zh":{"name":"简体中文","language":"语言","theme":"外观","action":"诊断连接","checking":"正在检查…","healthy":"你的安全连接可访问","clear":"清除结果","download":"下载 JSON","explanation":"说明语言：","rate":"请求过多。请等待一分钟。","fallback":"界面使用简体中文。新的诊断说明目前仍以英文生成。先前的报告保留原语言。","localUnavailable":"无法连接到本地 NetScope 服务。请确认 NetScope 正在运行，然后重试。","invalidReply":"无法读取本地 NetScope 服务的响应。请重新加载页面后重试。"},
+    "hi":{"name":"हिन्दी","language":"भाषा","theme":"दिखावट","action":"कनेक्शन जाँचें","checking":"जाँच हो रही है…","healthy":"आपका सुरक्षित कनेक्शन उपलब्ध है","clear":"नतीजा हटाएँ","download":"JSON डाउनलोड करें","explanation":"स्पष्टीकरण की भाषा:","rate":"बहुत ज़्यादा अनुरोध। एक मिनट इंतज़ार करें।","fallback":"इंटरफ़ेस हिंदी में है। नई जाँचों के स्पष्टीकरण अभी अंग्रेज़ी में तैयार होते हैं। पिछली रिपोर्टें अपनी भाषा बनाए रखती हैं।","localUnavailable":"स्थानीय NetScope सेवा से जुड़ नहीं सके। जाँचें कि NetScope चल रहा है, फिर दोबारा कोशिश करें।","invalidReply":"स्थानीय NetScope सेवा का जवाब पढ़ा नहीं जा सका। पेज फिर से लोड करके दोबारा कोशिश करें।"},
+    "ja":{"name":"日本語","language":"言語","theme":"外観","action":"接続を診断","checking":"チェック中…","healthy":"安全な接続はアクセス可能です","clear":"結果を消去","download":"JSON をダウンロード","explanation":"説明の言語：","rate":"リクエストが多すぎます。1 分お待ちください。","fallback":"画面は日本語です。新しい診断の説明は現在も英語で生成されます。以前のレポートは元の言語のままです。","localUnavailable":"ローカルの NetScope サービスに接続できませんでした。NetScope が実行中か確認して再試行してください。","invalidReply":"ローカルの NetScope サービスの応答を読み取れませんでした。ページを再読み込みして再試行してください。"},
   };
   let expandedLocaleCases=0;
   await page.setViewportSize({width:320,height:900});
@@ -1016,10 +1019,11 @@ try {
     return Object.fromEntries(Object.keys(value).sort().map(key=>[key,shape(value[key])]));
   };
   const localeCodes=["tg","ru","en",...Object.keys(extras)];
-  assert.deepEqual(Object.keys(packs).sort(),[...localeCodes].sort(),"all twelve UI packs exist");
+  const localeTag=locale=>locale==="zh"?"zh-Hans":locale;
+  assert.deepEqual(Object.keys(packs).sort(),[...localeCodes].sort(),"all fifteen UI packs exist");
   for(const lang of localeCodes)assert.deepEqual(shape(packs[lang]),shape(packs.en),"complete UI messages: "+lang);
   assert.deepEqual(await page.locator("#language option").evaluateAll(options=>
-    options.map(option=>[option.value,option.lang])),localeCodes.map(lang=>[lang,lang]),
+    options.map(option=>[option.value,option.lang])),localeCodes.map(lang=>[lang,localeTag(lang)]),
     "native language choices have appropriate language metadata");
   for(const [locale,expected] of Object.entries(extras)){
     await page.goto(fixtureOrigin + "/");
@@ -1028,7 +1032,7 @@ try {
     const fits=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320,
       "new locale stays readable at 320 CSS pixels: "+locale);
     await get("language").selectOption(locale);
-    assert.equal(await page.locator("html").getAttribute("lang"),locale);
+    assert.equal(await page.locator("html").getAttribute("lang"),localeTag(locale));
     assert.equal(await page.title(),pack.pageTitle);
     assert.equal(await get("language").locator("option:checked").textContent(),expected.name);
     assert.equal(await page.getByRole("combobox",{name:expected.language,exact:true}).count(),1);
@@ -1112,7 +1116,7 @@ try {
     assert.equal(await get("diagnosisStatus").textContent(),pack.resultCleared);
     assert.equal(await get("result").isHidden(),true);
     await page.reload();
-    assert.equal(await page.locator("html").getAttribute("lang"),locale,"local preference persists");
+    assert.equal(await page.locator("html").getAttribute("lang"),localeTag(locale),"local preference persists");
     assert.equal(await get("languageFallback").isVisible(),true);
     assert.equal(requests.length,before+(expected.localUnavailable?4:2),"only explicit user activations send requests");
     expandedLocaleCases++;
@@ -1201,8 +1205,8 @@ try {
   await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
   await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   assert.equal(requests.length,beforePreferences,"changing language, theme, text size and focus does not diagnose");
-  assert.equal(preferenceCases,96);
-  assert.equal(preferenceForcedCases,96);
+  assert.equal(preferenceCases,120);
+  assert.equal(preferenceForcedCases,120);
   console.log(`Preference accessibility: ${preferenceCases} normal + ${preferenceForcedCases} forced-color layouts; minimum placeholder contrast dark ${lowestContrast.dark.toFixed(3)}:1, light ${lowestContrast.light.toFixed(3)}:1; shortest selector ${shortestSelector}px; zero diagnoses.`);
   // The four existing result tiles must adapt to actual browser text preferences:
   // ordinary localized words should not split just because the grid is fixed at two columns.
@@ -1242,13 +1246,20 @@ try {
               for(const dd of dds){
                 const node=dd.firstChild;
                 // Inspect actual line boxes, not only page overflow (overflow-wrap can hide mid-word breaks).
-                for(const word of node.textContent.matchAll(/[\p{L}\p{M}\p{N}]+/gu)){
-                  if(word[0].length<2)continue;
+                const tag=document.documentElement.lang,cjk=/^(zh|ja)(-|$)/.test(tag);
+                // CJK may wrap naturally between grapheme clusters. Keep the
+                // original lexical-word check for other languages, including Hindi.
+                const tokens=cjk
+                  ? [...new Intl.Segmenter(tag,{granularity:"grapheme"}).segment(node.textContent)]
+                    .filter(item=>/[\p{L}\p{M}\p{N}]/u.test(item.segment)).map(item=>({text:item.segment,index:item.index}))
+                  : [...node.textContent.matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+                    .filter(word=>word[0].length>=2).map(word=>({text:word[0],index:word.index}));
+                for(const token of tokens){
                   const range=document.createRange();
-                  range.setStart(node,word.index);range.setEnd(node,word.index+word[0].length);
+                  range.setStart(node,token.index);range.setEnd(node,token.index+token.text.length);
                   const lines=new Set([...range.getClientRects()].filter(rect=>rect.width>.5)
                     .map(rect=>Math.round(rect.top*10)));
-                  if(lines.size>1)broken.push(word[0]);
+                  if(lines.size>1)broken.push(token.text);
                 }
               }
               return {
@@ -1299,12 +1310,12 @@ try {
   await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
   await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   assert.equal(requests.length,beforeCheckLayouts+2,"only two explicit synthetic reports, no rechecks");
-  assert.equal(checkLayouts,288);
-  assert.equal(checkKeyboardObservations,288);
+  assert.equal(checkLayouts,360);
+  assert.equal(checkKeyboardObservations,360);
   assert.equal(splitCheckLayouts.length,0,
     `broken localized words in ${splitCheckLayouts.length}/${checkLayouts} check layouts; examples: ${JSON.stringify(splitCheckLayouts.slice(0,5))}`);
   assert.deepEqual(wrongCheckColumns,[],"retain compact normal-size/desktop columns and adapt narrow large-text columns");
-  console.log(`Check value legibility: ${checkLayouts}/288 layouts without mid-word splits, min large-text mobile cell ${smallestLargeMobileCell}px; ${checkKeyboardObservations} keyboard focus observations; original report unchanged.`);
+  console.log(`Check value legibility: ${checkLayouts}/360 layouts without mid-word splits, min large-text mobile cell ${smallestLargeMobileCell}px; ${checkKeyboardObservations} keyboard focus observations; original report unchanged.`);
   // A status-only export is a new fixed-vocabulary summary of the existing result,
   // not a filtered copy of the report. All data here are synthetic and intercepted.
   const statusOnlyLabels={
@@ -1320,6 +1331,9 @@ try {
     "it":["Condividi solo lo stato","Copia il JSON del solo stato","Scarica il JSON del solo stato"],
     "id":["Bagikan status saja","Salin JSON khusus status","Unduh JSON khusus status"],
     "az":["Yalnız vəziyyəti paylaş","Yalnız vəziyyət JSON-unu kopyala","Yalnız vəziyyət JSON-unu endir"],
+    "zh":["仅分享状态","复制仅状态 JSON","下载仅状态 JSON"],
+    "hi":["केवल स्थिति साझा करें","केवल स्थिति वाला JSON कॉपी करें","केवल स्थिति वाला JSON डाउनलोड करें"],
+    "ja":["状態のみを共有","状態のみの JSON をコピー","状態のみの JSON をダウンロード"],
   };
   const cliCaveat="Status only; not a full diagnostic report or a security assessment.";
   // Fixed strings from the CLI's status_locale.py (lane04 95b3d87); uz-Latn uses its uz vocabulary.
@@ -1443,6 +1457,36 @@ try {
       "unavailable": "Qeydə alınmış vəziyyət mövcud deyil"
     },
     "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil."
+  ],
+  "zh": [
+    "状态",
+    {
+      "healthy": "可访问",
+      "limited": "部分可访问",
+      "problem": "存在问题",
+      "unavailable": "记录的状态不可用"
+    },
+    "仅包含状态；这不是完整的诊断报告，也不是安全评估。"
+  ],
+  "hi": [
+    "स्थिति",
+    {
+      "healthy": "उपलब्ध",
+      "limited": "आंशिक उपलब्धता",
+      "problem": "समस्या",
+      "unavailable": "दर्ज स्थिति उपलब्ध नहीं है"
+    },
+    "केवल स्थिति; यह पूरी निदान रिपोर्ट या सुरक्षा आकलन नहीं है।"
+  ],
+  "ja": [
+    "状態",
+    {
+      "healthy": "アクセス可能",
+      "limited": "一部アクセス可能",
+      "problem": "問題あり",
+      "unavailable": "記録された状態は利用できません"
+    },
+    "状態のみの概要です。完全な診断レポートやセキュリティ評価ではありません。"
   ]
 };
   const statusFormatLabels={
@@ -1541,13 +1585,37 @@ try {
     "Yalnız vəziyyət mətni",
     "Vəziyyət mətnini kopyala",
     "Vəziyyət mətnini endir"
+  ],
+  "zh": [
+    "摘要格式",
+    "JSON (EN)",
+    "文本",
+    "仅状态文本",
+    "复制状态文本",
+    "下载状态文本"
+  ],
+  "hi": [
+    "सारांश का प्रारूप",
+    "JSON (EN)",
+    "टेक्स्ट",
+    "केवल स्थिति का टेक्स्ट",
+    "स्थिति का टेक्स्ट कॉपी करें",
+    "स्थिति का टेक्स्ट डाउनलोड करें"
+  ],
+  "ja": [
+    "概要の形式",
+    "JSON (EN)",
+    "テキスト",
+    "状態のみのテキスト",
+    "状態テキストをコピー",
+    "状態テキストをダウンロード"
   ]
 };
 
   const fixtureSentinels=["private-fixture.invalid","192.0.2.45","2001:db8::45","private-error-fixture",
     "private-finding-fixture","private-path-fixture","private-ping-fixture","private-key-fixture",
     "private-time-fixture","private-id-fixture","private-status-fixture","private-draft.invalid"];
-  const exportedStatusCases=["healthy","limited","problem",fixtureSentinels[10],undefined,"__proto__",null,"HEALTHY",0,"healthy","limited","problem"];
+  const exportedStatusCases=["healthy","limited","problem",fixtureSentinels[10],undefined,"__proto__",null,"HEALTHY",0,"healthy","limited","problem","healthy","limited","problem"];
   const safeStatuses=new Set(["healthy","limited","problem"]);
   const expectedStatus=(status)=>JSON.stringify({status:safeStatuses.has(status)?status:"unavailable",note:cliCaveat},null,2);
   const expectedTextStatus=(status,locale)=>{
@@ -1726,7 +1794,7 @@ try {
     await formatChoice.selectOption("text");
     const expectedText=expectedTextStatus(state,locale);
     assert.equal(await shareText.inputValue(),expectedText);noPrivateText(expectedText);
-    assert.equal(await shareText.getAttribute("lang"),locale,"local language metadata for the selected text");
+    assert.equal(await shareText.getAttribute("lang"),localeTag(locale),"local language metadata for the selected text");
     assert.equal(await statusPage.getByRole("textbox",{name:textLabel,exact:true}).count(),1);
     assert.equal(await statusPage.getByRole("button",{name:textCopy,exact:true}).count(),1);
     assert.equal(await statusPage.getByRole("button",{name:textDownload,exact:true}).count(),1);
@@ -1739,7 +1807,7 @@ try {
       for(const nextLocale of localeCodes){
         await statusGet("language").selectOption(nextLocale);
         assert.equal(await formatChoice.inputValue(),"text");
-        assert.equal(await shareText.getAttribute("lang"),nextLocale);
+        assert.equal(await shareText.getAttribute("lang"),localeTag(nextLocale));
         const displayed=await shareText.inputValue();
         assert.equal(displayed,expectedTextStatus(state,nextLocale),"exact CLI two-line presentation");
         noPrivateText(displayed);localizedTextMatrix++;
@@ -1848,14 +1916,14 @@ try {
   assert.equal(statusFiles.length,2*localeCodes.length);
   await statusGet("clearResult").press("Enter");
   await hiddenStatus();
-  assert.equal(requests.length,beforeStatusOnly+13,"only twelve explicit fixture reports and one explicit retry");
-  assert.equal(statusOnlyCases,12);
+  assert.equal(requests.length,beforeStatusOnly+16,"only fifteen explicit fixture reports and one explicit retry");
+  assert.equal(statusOnlyCases,15);
   assert.deepEqual(statusFiles,localeCodes.flatMap(()=>["netscope-status.json","netscope-status.txt"]));
-  assert.equal(statusTextCases,12);
-  assert.equal(localizedTextMatrix,48);
+  assert.equal(statusTextCases,15);
+  assert.equal(localizedTextMatrix,60);
   await statusCdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   if(extraStatusContext)await extraStatusContext.close();
-  console.log("Status-only sharing: 12 reports, 12 unchanged JSON + 12 localized text downloads, 48 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion, 320/390px at 200% text, no implicit requests or private fields.");
+  console.log("Status-only sharing: 15 reports, 15 unchanged JSON + 15 localized text downloads, 60 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion, 320/390px at 200% text, no implicit requests or private fields.");
   // The shareable summary is short and fixed; all of it, including the caveat,
   // should be readable in the native readonly textbox without nested scrolling.
   const beforePreviewSizing=requests.length;
@@ -1927,7 +1995,7 @@ try {
                 assert.ok(state.scrollWidth-state.width<=1,name+" horizontal preview clipping");
                 const expected=format==="text"?expectedTextStatus(previewReport.status,locale):expectedStatus(previewReport.status);
                 assert.equal(await field.inputValue(),expected,name+" exact fixed summary bytes");
-                assert.equal(await field.getAttribute("lang"),format==="text"?locale:"en");
+                assert.equal(await field.getAttribute("lang"),format==="text"?localeTag(locale):"en");
                 assert.equal(await get("raw").textContent(),raw,"preview layout cannot change full report");
                 if(fontSize===32&&width===320){
                   const {nodes}=await previewCdp.send("Accessibility.getPartialAXTree",{nodeId,fetchRelatives:false});
@@ -2000,14 +2068,14 @@ try {
   }
   assert.equal(requests.length,beforePreviewSizing+2,"only two explicit synthetic reports; no sizing requests");
   assert.equal(previewDownloads,0,"layout and keyboard navigation never download");
-  assert.equal(previewLayouts,384);
-  assert.equal(previewAXCases,96);
-  assert.equal(previewSelections,96);
-  assert.equal(previewFocusChecks,288);
+  assert.equal(previewLayouts,480);
+  assert.equal(previewAXCases,120);
+  assert.equal(previewSelections,120);
+  assert.equal(previewFocusChecks,360);
   assert.equal(stableResizeChecks,6);
   assert.equal(clippedPreviews.length,0,
     `nested preview scrolling in ${clippedPreviews.length}/${previewLayouts} layouts; worst ${largestHiddenPreview}px: ${JSON.stringify(clippedPreviews.slice(0,4))}`);
-  console.log(`Status preview sizing: ${previewLayouts}/384 complete views without internal clipping (native + simulated older browser), ${previewAXCases} accessible textbox values, ${previewSelections} exact keyboard selections, ${previewFocusChecks} focus checks + ${stableResizeChecks} same-value resize/reopen checks; no new export or automatic request.`);
+  console.log(`Status preview sizing: ${previewLayouts}/480 complete views without internal clipping (native + simulated older browser), ${previewAXCases} accessible textbox values, ${previewSelections} exact keyboard selections, ${previewFocusChecks} focus checks + ${stableResizeChecks} same-value resize/reopen checks; no new export or automatic request.`);
   // The existing full JSON remains local and unchanged. An explicit selection
   // action and a shortcut scoped to its focused region make the manual-copy
   // fallback accessible without writing to the clipboard or creating a file.
@@ -2083,6 +2151,24 @@ try {
     "Tam JSON-da məxfi şəbəkə ünvanları və hesabatın digər təfərrüatları ola bilər. Paylaşmazdan əvvəl onu yoxlayın. Bu JSON sahəsi aktiv olduqda Ctrl+A və ya Command+A yalnız bu JSON-u seçir.",
     "Göstərilən JSON mətni seçildi. Kopyalamaq istəyirsinizsə, adi klaviatura qısayolunuzdan istifadə edin.",
     "JSON-u avtomatik seçmək mümkün olmadı. Mətni əllə seçin və ya endirmə düyməsindən istifadə edin."
+  ],
+  "zh": [
+    "选择 JSON 文本",
+    "完整 JSON 可能包含私有网络地址和其他报告详情。分享前请先检查。此 JSON 区域获得焦点时，Ctrl+A 或 Command+A 只选择此处的 JSON。",
+    "已选择显示的 JSON 文本。如需复制，请使用常用的复制快捷键。",
+    "无法自动选择 JSON。请手动选择文本或使用下载按钮。"
+  ],
+  "hi": [
+    "JSON टेक्स्ट चुनें",
+    "पूरे JSON में निजी नेटवर्क पते और रिपोर्ट के अन्य विवरण हो सकते हैं। साझा करने से पहले इसे जाँचें। JSON क्षेत्र पर फ़ोकस होने पर Ctrl+A या Command+A केवल इसी JSON को चुनता है।",
+    "दिखाया गया JSON टेक्स्ट चुना गया है। कॉपी करने के लिए अपना सामान्य शॉर्टकट इस्तेमाल करें।",
+    "JSON को अपने आप चुनना संभव नहीं हुआ। टेक्स्ट स्वयं चुनें या डाउनलोड बटन इस्तेमाल करें।"
+  ],
+  "ja": [
+    "JSON テキストを選択",
+    "完全な JSON には非公開のネットワークアドレスやレポートのその他の詳細が含まれる場合があります。共有する前に確認してください。この JSON 領域にフォーカスがあるとき、Ctrl+A または Command+A はこの JSON のみを選択します。",
+    "表示中の JSON テキストを選択しました。コピーする場合は通常のコピー操作を使ってください。",
+    "JSON を自動で選択できませんでした。手動で選択するか、ダウンロードボタンを使用してください。"
   ]
 };
   const beforeFullSelection=requests.length;
@@ -2243,13 +2329,13 @@ try {
   }finally{
     await selectionContext.close();
   }
-  assert.equal(fullSelectionCases,96);
-  assert.equal(fullSelectionAXCases,96);
-  assert.equal(scopedShortcutCases,192);
-  assert.equal(selectionFailureCases,12);
+  assert.equal(fullSelectionCases,120);
+  assert.equal(fullSelectionAXCases,120);
+  assert.equal(scopedShortcutCases,240);
+  assert.equal(selectionFailureCases,15);
   assert.equal(selectionDownloads,0,"selecting the existing full report creates no files");
   assert.equal(requests.length,beforeFullSelection+2,"only two explicit intercepted fixture reports");
-  console.log(`Full JSON keyboard fallback: ${fullSelectionCases}/96 accessible layouts, ${fullSelectionAXCases} named warning/region AX checks, ${scopedShortcutCases} exact scoped Ctrl/Command+A selections, ${selectionFailureCases} localized selection failures; no new copy, export, or request.`);
+  console.log(`Full JSON keyboard fallback: ${fullSelectionCases}/120 accessible layouts, ${fullSelectionAXCases} named warning/region AX checks, ${scopedShortcutCases} exact scoped Ctrl/Command+A selections, ${selectionFailureCases} localized selection failures; no new copy, export, or request.`);
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -2329,9 +2415,9 @@ try {
   assert.equal(printCases,2);
   assert.equal(largeTextCases,3);
   assert.equal(visibleFocusCases,26);
-  assert.equal(expandedLocaleCases,9);
-  assert.equal(requests.length, 259, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/26 visible keyboard focus states, ${expandedLocaleCases}/9 extra interface locales, no external requests.`);
+  assert.equal(expandedLocaleCases,12);
+  assert.equal(requests.length, 274, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/26 visible keyboard focus states, ${expandedLocaleCases}/12 extra interface locales, no external requests.`);
 } finally {
   await browser.close();
 }

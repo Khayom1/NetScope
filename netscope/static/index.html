@@ -8,6 +8,8 @@
 <style>
 :root{color-scheme:dark;--bg:#09111f;--panel:#111f32;--line:#263a52;--text:#edf5ff;--muted:#9aacc1;--mint:#5de0c5;--blue:#6cb8ff;--red:#ff8791;--amber:#ffd27a;--focus:#bdefff}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#15334c 0,transparent 40%),var(--bg);color:var(--text);overflow-wrap:anywhere;font:.9375rem/1.55 system-ui,sans-serif}
+/* Use local Simplified Chinese glyph variants where available; never fetch a font. */
+:root[lang="zh-Hans"] body{font-family:system-ui,"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif}
 .wrap{max-width:1050px;margin:auto;padding:22px 16px 48px}.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:36px}
 .top-tools{display:flex;flex-wrap:wrap;align-items:center;gap:9px;min-width:0;max-width:100%}.top-tools label{color:var(--muted);font-size:0.75rem}.top-tools select{max-width:100%;min-block-size:44px;background:#0b1728;border:1px solid #30465f;border-radius:9px;color:var(--text);padding:8px;font-family:inherit;font-size:.833333rem}.top-tools .pill{max-width:100%;overflow-wrap:anywhere}
 .brand{display:flex;align-items:center;gap:11px;max-width:100%;min-width:0;font-size:1.375rem;font-weight:850}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--mint),var(--blue));display:grid;place-items:center;color:#06131d;font-size:23px}
@@ -31,6 +33,7 @@ input::placeholder{color:var(--muted);opacity:1}
 .status-only label{display:block;color:var(--text);font-size:.8125rem;margin:10px 0 6px}
 .status-only select{display:block;max-width:100%;min-block-size:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
 .status-only textarea{display:block;width:100%;min-width:0;min-block-size:5.5rem;field-sizing:content;resize:vertical;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:.8125rem/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
+.status-only textarea[lang="zh-Hans"]{font-family:ui-monospace,"Noto Sans Mono CJK SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei",monospace}
 .status-only-actions{display:flex;flex-wrap:wrap;gap:8px}
 .status-only-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 .download-status{margin:6px 0 0;color:var(--text);font-size:.8125rem}
@@ -83,7 +86,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <header class="top">
  <div class="brand"><div class="logo" aria-hidden="true">⌁</div>NetScope</div>
  <div class="top-tools">
-  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg" lang="tg">Тоҷикӣ</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uz-Latn" lang="uz-Latn">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="de" lang="de">Deutsch</option><option value="pt" lang="pt">Português</option><option value="it" lang="it">Italiano</option><option value="id" lang="id">Bahasa Indonesia</option><option value="az" lang="az">Azərbaycanca</option></select></div>
+  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg" lang="tg">Тоҷикӣ</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en">English</option><option value="uz-Latn" lang="uz-Latn">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="de" lang="de">Deutsch</option><option value="pt" lang="pt">Português</option><option value="it" lang="it">Italiano</option><option value="id" lang="id">Bahasa Indonesia</option><option value="az" lang="az">Azərbaycanca</option><option value="zh" lang="zh-Hans">简体中文</option><option value="hi" lang="hi">हिन्दी</option><option value="ja" lang="ja">日本語</option></select></div>
   <div class="top-choice"><label for="theme" id="themeLabel">Appearance</label><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div>
   <span class="pill" id="privacyPill"><span aria-hidden="true">● </span><span id="privacyLabel">PRIVATE · LOCAL</span></span>
  </div>
@@ -727,11 +730,214 @@ tg:{selectReportText:"Интихоби матни JSON",rawSelectionNote:"JSON-�
   languageFallback:"İnterfeys Azərbaycan dilindədir. Yeni yoxlamaların izahları hələ ingilis dilində verilir. Əvvəlki hesabatlar öz dilini saxlayır.",
   explanationLanguage:"İzahların dili:",
 },
+  "zh":{
+  selectReportText:"选择 JSON 文本",
+  rawSelectionNote:"完整 JSON 可能包含私有网络地址和其他报告详情。分享前请先检查。此 JSON 区域获得焦点时，Ctrl+A 或 Command+A 只选择此处的 JSON。",
+  reportTextSelected:"已选择显示的 JSON 文本。如需复制，请使用常用的复制快捷键。",
+  reportTextSelectionUnavailable:"无法自动选择 JSON。请手动选择文本或使用下载按钮。",
+  statusOnlyFormatLabel:"摘要格式",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"文本",
+  statusOnlyTextLabel:"仅状态文本",
+  statusOnlyTextCopy:"复制状态文本",
+  statusOnlyTextDownload:"下载状态文本",
+  statusOnlyTextCopied:"已复制状态文本。",
+  statusOnlyTextCopyUnavailable:"无法自动复制。请选择并复制状态文本。",
+  statusOnlyTextDownloadUnavailable:"无法下载。你可以选择并复制状态文本。",
+  statusOnlyShare:"仅分享状态",
+  statusOnlyNote:"仅包含已完成报告的状态和固定说明。JSON 保持英文；文本使用界面语言。不包含地址或其他报告详情。这不是匿名化的完整报告，也不是安全评估。",
+  statusOnlyJson:"仅状态 JSON（英文）",
+  statusOnlyCopy:"复制仅状态 JSON",
+  statusOnlyDownload:"下载仅状态 JSON",
+  statusOnlyCopied:"已复制仅状态 JSON。",
+  statusOnlyCopyUnavailable:"无法自动复制。请选择并复制 JSON 文本。",
+  license:"MIT 许可证",
+  downloadRequested:"已请求下载。请查看浏览器的下载记录。",
+  downloadUnavailable:"无法下载。你可以选择并复制 JSON 文本。",
+  draftNotice:"输入框中的地址与已提交的地址不同。修改尚未检查。",
+  downloadReport:"下载 JSON",
+  downloadNote:"文件可能包含网络地址。",
+  clearResult:"清除结果",
+  resultCleared:"结果已清除。",
+  themeLabel:"外观",
+  themes:{"dark":"深色","light":"浅色","system":"跟随系统"},
+  pageTitle:"NetScope — 了解你的网络连接",
+  rateLimited:"请求过多。请等待一分钟。",
+  localUnavailable:"无法连接到本地 NetScope 服务。请确认 NetScope 正在运行，然后重试。",
+  invalidReply:"无法读取本地 NetScope 服务的响应。请重新加载页面后重试。",
+  language:"语言",
+  targetCaption:"诊断地址：",
+  pill:"私密 · 本地",
+  headline:"网络有问题？<br>找出原因。",
+  intro:"免费的网络检查，提供清晰易懂的说明。诊断结果保留在此设备上。",
+  hostLabel:"要检查的网站或主机",
+  emptyHost:"请输入网站或主机地址以开始诊断。",
+  placeholder:"输入网站，例如 example.com",
+  button:"诊断连接",
+  checking:"正在检查…",
+  cards:[["智能诊断","检查 DNS、安全连接、HTTPS 和 ping，然后解释结果。"],["DNS 查询","查找主机名返回的 IP 地址。"],["TCP 端口检查","检查选定的主机和端口是否可访问。"],["Ping","ICMP 可用时，测量丢包率和往返时间。"],["IPv6 检查","区分 IPv6 DNS 记录与实际连通性。"],["Traceroute","显示到达目标的路径中有响应的中间节点。"]],
+  privacy:"隐私：本地服务器仅监听 127.0.0.1。结果不会上传到互联网。某些网络会阻止 ping，因此仅凭 ping 没有响应并不意味着互联网连接中断。仅检查你拥有或获准检查的系统。",
+  technical:"技术详情（JSON）",
+  try:"请尝试： ",
+  healthy:"你的安全连接可访问",
+  problem:"发现连接问题",
+  limited:"连接部分可访问",
+  badge:{"healthy":"可访问","limited":"部分可访问","problem":"存在问题"},
+  running:"正在检查",
+  passed:"通过",
+  failed:"失败",
+  noReply:"无响应",
+  pingUnavailable:"结果不可用",
+  partialLoss:"部分丢包",
+  errorTitle:"无法完成诊断",
+  resultTitle:"诊断结果",
+  footer:"创建者",
+  openSource:"GitHub 上的开源代码",
+  status:"状态",
+  languageFallback:"界面使用简体中文。新的诊断说明目前仍以英文生成。先前的报告保留原语言。",
+  explanationLanguage:"说明语言：",
+},
+  "hi":{
+  selectReportText:"JSON टेक्स्ट चुनें",
+  rawSelectionNote:"पूरे JSON में निजी नेटवर्क पते और रिपोर्ट के अन्य विवरण हो सकते हैं। साझा करने से पहले इसे जाँचें। JSON क्षेत्र पर फ़ोकस होने पर Ctrl+A या Command+A केवल इसी JSON को चुनता है।",
+  reportTextSelected:"दिखाया गया JSON टेक्स्ट चुना गया है। कॉपी करने के लिए अपना सामान्य शॉर्टकट इस्तेमाल करें।",
+  reportTextSelectionUnavailable:"JSON को अपने आप चुनना संभव नहीं हुआ। टेक्स्ट स्वयं चुनें या डाउनलोड बटन इस्तेमाल करें।",
+  statusOnlyFormatLabel:"सारांश का प्रारूप",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"टेक्स्ट",
+  statusOnlyTextLabel:"केवल स्थिति का टेक्स्ट",
+  statusOnlyTextCopy:"स्थिति का टेक्स्ट कॉपी करें",
+  statusOnlyTextDownload:"स्थिति का टेक्स्ट डाउनलोड करें",
+  statusOnlyTextCopied:"स्थिति का टेक्स्ट कॉपी हुआ।",
+  statusOnlyTextCopyUnavailable:"अपने आप कॉपी नहीं हो सका। स्थिति का टेक्स्ट चुनकर कॉपी करें।",
+  statusOnlyTextDownloadUnavailable:"डाउनलोड उपलब्ध नहीं है। स्थिति का टेक्स्ट चुनकर कॉपी कर सकते हैं।",
+  statusOnlyShare:"केवल स्थिति साझा करें",
+  statusOnlyNote:"इसमें केवल पूरी हुई रिपोर्ट की स्थिति और एक तय टिप्पणी शामिल है। JSON अंग्रेज़ी में रहता है; टेक्स्ट इंटरफ़ेस की भाषा इस्तेमाल करता है। पते और रिपोर्ट के अन्य विवरण शामिल नहीं हैं। यह अनाम बनाई गई पूरी रिपोर्ट या सुरक्षा आकलन नहीं है।",
+  statusOnlyJson:"केवल स्थिति वाला JSON (अंग्रेज़ी)",
+  statusOnlyCopy:"केवल स्थिति वाला JSON कॉपी करें",
+  statusOnlyDownload:"केवल स्थिति वाला JSON डाउनलोड करें",
+  statusOnlyCopied:"केवल स्थिति वाला JSON कॉपी हुआ।",
+  statusOnlyCopyUnavailable:"अपने आप कॉपी नहीं हो सका। JSON टेक्स्ट चुनकर कॉपी करें।",
+  license:"MIT लाइसेंस",
+  downloadRequested:"डाउनलोड का अनुरोध किया गया। ब्राउज़र के डाउनलोड देखें।",
+  downloadUnavailable:"डाउनलोड उपलब्ध नहीं है। JSON टेक्स्ट चुनकर कॉपी कर सकते हैं।",
+  draftNotice:"फ़ील्ड का पता भेजे गए पते से अलग है। बदलावों की जाँच अभी नहीं हुई है।",
+  downloadReport:"JSON डाउनलोड करें",
+  downloadNote:"फ़ाइल में नेटवर्क पते हो सकते हैं।",
+  clearResult:"नतीजा हटाएँ",
+  resultCleared:"नतीजा हटा दिया गया।",
+  themeLabel:"दिखावट",
+  themes:{"dark":"गहरा","light":"हल्का","system":"सिस्टम के अनुसार"},
+  pageTitle:"NetScope — अपना नेटवर्क कनेक्शन समझें",
+  rateLimited:"बहुत ज़्यादा अनुरोध। एक मिनट इंतज़ार करें।",
+  localUnavailable:"स्थानीय NetScope सेवा से जुड़ नहीं सके। जाँचें कि NetScope चल रहा है, फिर दोबारा कोशिश करें।",
+  invalidReply:"स्थानीय NetScope सेवा का जवाब पढ़ा नहीं जा सका। पेज फिर से लोड करके दोबारा कोशिश करें।",
+  language:"भाषा",
+  targetCaption:"जाँच का पता:",
+  pill:"निजी · स्थानीय",
+  headline:"इंटरनेट में परेशानी?<br>कारण पता करें।",
+  intro:"आसान भाषा में स्पष्टीकरण के साथ मुफ़्त नेटवर्क जाँच। आपके नतीजे इसी डिवाइस पर रहते हैं।",
+  hostLabel:"जाँचने के लिए वेबसाइट या होस्ट",
+  emptyHost:"जाँच शुरू करने के लिए वेबसाइट या होस्ट का पता दर्ज करें।",
+  placeholder:"वेबसाइट दर्ज करें, जैसे example.com",
+  button:"कनेक्शन जाँचें",
+  checking:"जाँच हो रही है…",
+  cards:[["स्मार्ट निदान","DNS, सुरक्षित कनेक्शन, HTTPS और पिंग की जाँच करता है, फिर नतीजे समझाता है।"],["DNS लुकअप","होस्टनाम के लिए लौटाए गए IP पते ढूँढता है।"],["TCP पोर्ट जाँच","जाँचता है कि चुने गए होस्ट और पोर्ट तक पहुँचा जा सकता है या नहीं।"],["पिंग","ICMP उपलब्ध होने पर पैकेट हानि और आने-जाने का समय मापता है।"],["IPv6 जाँच","IPv6 DNS रिकॉर्ड को वास्तविक कनेक्टिविटी से अलग करता है।"],["Traceroute","गंतव्य तक जाने वाले मार्ग में जवाब देने वाले मध्यवर्ती नोड दिखाता है।"]],
+  privacy:"गोपनीयता: स्थानीय सर्वर सिर्फ़ 127.0.0.1 पर सुनता है। नतीजे इंटरनेट पर अपलोड नहीं होते। कुछ नेटवर्क पिंग को रोकते हैं, इसलिए सिर्फ़ पिंग का जवाब न मिलना इंटरनेट बंद होने का प्रमाण नहीं है। केवल अपने सिस्टम या वे सिस्टम जाँचें जिनकी जाँच की अनुमति आपके पास है।",
+  technical:"तकनीकी विवरण (JSON)",
+  try:"यह आज़माएँ: ",
+  healthy:"आपका सुरक्षित कनेक्शन उपलब्ध है",
+  problem:"कनेक्शन की समस्या मिली",
+  limited:"कनेक्शन आंशिक रूप से उपलब्ध है",
+  badge:{"healthy":"उपलब्ध","limited":"आंशिक","problem":"समस्या"},
+  running:"जाँच जारी",
+  passed:"सफल",
+  failed:"विफल",
+  noReply:"कोई जवाब नहीं",
+  pingUnavailable:"नतीजा उपलब्ध नहीं है",
+  partialLoss:"आंशिक पैकेट हानि",
+  errorTitle:"जाँच पूरी नहीं हो सकी",
+  resultTitle:"निदान",
+  footer:"निर्माता",
+  openSource:"GitHub पर ओपन सोर्स",
+  status:"स्थिति",
+  languageFallback:"इंटरफ़ेस हिंदी में है। नई जाँचों के स्पष्टीकरण अभी अंग्रेज़ी में तैयार होते हैं। पिछली रिपोर्टें अपनी भाषा बनाए रखती हैं।",
+  explanationLanguage:"स्पष्टीकरण की भाषा:",
+},
+  "ja":{
+  selectReportText:"JSON テキストを選択",
+  rawSelectionNote:"完全な JSON には非公開のネットワークアドレスやレポートのその他の詳細が含まれる場合があります。共有する前に確認してください。この JSON 領域にフォーカスがあるとき、Ctrl+A または Command+A はこの JSON のみを選択します。",
+  reportTextSelected:"表示中の JSON テキストを選択しました。コピーする場合は通常のコピー操作を使ってください。",
+  reportTextSelectionUnavailable:"JSON を自動で選択できませんでした。手動で選択するか、ダウンロードボタンを使用してください。",
+  statusOnlyFormatLabel:"概要の形式",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"テキスト",
+  statusOnlyTextLabel:"状態のみのテキスト",
+  statusOnlyTextCopy:"状態テキストをコピー",
+  statusOnlyTextDownload:"状態テキストをダウンロード",
+  statusOnlyTextCopied:"状態テキストをコピーしました。",
+  statusOnlyTextCopyUnavailable:"自動でコピーできませんでした。状態テキストを選択してコピーしてください。",
+  statusOnlyTextDownloadUnavailable:"ダウンロードできません。状態テキストを選択してコピーできます。",
+  statusOnlyShare:"状態のみを共有",
+  statusOnlyNote:"完了したレポートの状態と固定の注意書きのみが含まれます。JSON は英語のままで、テキストは画面の表示言語を使用します。アドレスやレポートのその他の詳細は含まれません。匿名化した完全なレポートやセキュリティ評価ではありません。",
+  statusOnlyJson:"状態のみの JSON（英語）",
+  statusOnlyCopy:"状態のみの JSON をコピー",
+  statusOnlyDownload:"状態のみの JSON をダウンロード",
+  statusOnlyCopied:"状態のみの JSON をコピーしました。",
+  statusOnlyCopyUnavailable:"自動でコピーできませんでした。JSON テキストを選択してコピーしてください。",
+  license:"MIT ライセンス",
+  downloadRequested:"ダウンロードを要求しました。ブラウザーのダウンロード一覧を確認してください。",
+  downloadUnavailable:"ダウンロードできません。JSON テキストを選択してコピーできます。",
+  draftNotice:"入力欄のアドレスが送信したアドレスと異なります。変更内容はまだ確認されていません。",
+  downloadReport:"JSON をダウンロード",
+  downloadNote:"ファイルにネットワークアドレスが含まれる場合があります。",
+  clearResult:"結果を消去",
+  resultCleared:"結果を消去しました。",
+  themeLabel:"外観",
+  themes:{"dark":"ダーク","light":"ライト","system":"システム設定"},
+  pageTitle:"NetScope — ネットワーク接続を理解する",
+  rateLimited:"リクエストが多すぎます。1 分お待ちください。",
+  localUnavailable:"ローカルの NetScope サービスに接続できませんでした。NetScope が実行中か確認して再試行してください。",
+  invalidReply:"ローカルの NetScope サービスの応答を読み取れませんでした。ページを再読み込みして再試行してください。",
+  language:"言語",
+  targetCaption:"診断対象：",
+  pill:"プライベート · ローカル",
+  headline:"インターネットに問題？<br>原因を調べましょう。",
+  intro:"わかりやすい説明付きの無料ネットワークチェック。診断結果はこの端末内に留まります。",
+  hostLabel:"診断するウェブサイトまたはホスト",
+  emptyHost:"診断を開始するにはウェブサイトまたはホストを入力してください。",
+  placeholder:"ウェブサイトを入力（例：example.com）",
+  button:"接続を診断",
+  checking:"チェック中…",
+  cards:[["スマート診断","DNS、安全な接続、HTTPS、ping を確認し、結果を説明します。"],["DNS ルックアップ","ホスト名に対して返された IP アドレスを表示します。"],["TCP ポートチェック","選択したホストとポートにアクセスできるか確認します。"],["Ping","ICMP が利用可能な場合にパケット損失と往復時間を測定します。"],["IPv6 チェック","IPv6 DNS レコードと実際の接続可能性を区別します。"],["Traceroute","宛先までの経路で応答する中間ノードを表示します。"]],
+  privacy:"プライバシー：ローカルサーバーは 127.0.0.1 のみで待ち受けます。結果はインターネットにアップロードされません。一部のネットワークは ping をブロックするため、ping に応答がないことだけでインターネットが切断されたとは限りません。自分が所有するか、検査の許可を得たシステムのみを確認してください。",
+  technical:"技術的な詳細（JSON）",
+  try:"お試しください： ",
+  healthy:"安全な接続はアクセス可能です",
+  problem:"接続の問題が見つかりました",
+  limited:"接続は一部アクセス可能です",
+  badge:{"healthy":"アクセス可能","limited":"一部アクセス可能","problem":"問題あり"},
+  running:"チェック中",
+  passed:"成功",
+  failed:"失敗",
+  noReply:"応答なし",
+  pingUnavailable:"結果を利用できません",
+  partialLoss:"一部損失",
+  errorTitle:"診断を完了できませんでした",
+  resultTitle:"診断結果",
+  footer:"作成者",
+  openSource:"GitHub のオープンソース",
+  status:"状態",
+  languageFallback:"画面は日本語です。新しい診断の説明は現在も英語で生成されます。以前のレポートは元の言語のままです。",
+  explanationLanguage:"説明の言語：",
+},
 };
 // Interface locales are independent of the diagnostic service's three existing prose locales.
 const diagnosticLocales=["tg","ru","en"];
 const diagnosticLocaleNames={tg:"Тоҷикӣ",ru:"Русский",en:"English"};
 const interfaceLocale=code=>Object.prototype.hasOwnProperty.call(words,code);
+// The internal zh code matches the CLI; mark its actual Simplified script in the DOM.
+const interfaceLanguageTag=code=>code==="zh"?"zh-Hans":code;
 let lang="tg",reportLanguage="";
 let theme="dark";
 const themeChoices=["dark","light","system"];
@@ -873,6 +1079,36 @@ const statusOnlyTextPacks={
       "unavailable": "Qeydə alınmış vəziyyət mövcud deyil"
     },
     "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil."
+  ],
+  "zh": [
+    "状态",
+    {
+      "healthy": "可访问",
+      "limited": "部分可访问",
+      "problem": "存在问题",
+      "unavailable": "记录的状态不可用"
+    },
+    "仅包含状态；这不是完整的诊断报告，也不是安全评估。"
+  ],
+  "hi": [
+    "स्थिति",
+    {
+      "healthy": "उपलब्ध",
+      "limited": "आंशिक उपलब्धता",
+      "problem": "समस्या",
+      "unavailable": "दर्ज स्थिति उपलब्ध नहीं है"
+    },
+    "केवल स्थिति; यह पूरी निदान रिपोर्ट या सुरक्षा आकलन नहीं है।"
+  ],
+  "ja": [
+    "状態",
+    {
+      "healthy": "アクセス可能",
+      "limited": "一部アクセス可能",
+      "problem": "問題あり",
+      "unavailable": "記録された状態は利用できません"
+    },
+    "状態のみの概要です。完全な診断レポートやセキュリティ評価ではありません。"
   ]
 };
 let statusOnlyPresentation="",statusOnlyRevision=0;
@@ -912,7 +1148,7 @@ function updateLanguageNotes(t=words[lang]){
  else name.removeAttribute("lang");
 }
 function applyLanguage(){
- const t=words[lang];document.documentElement.lang=lang;$("language").value=lang;
+ const t=words[lang];document.documentElement.lang=interfaceLanguageTag(lang);$("language").value=lang;
  document.title=t.pageTitle;
  updateLanguageNotes(t);
  $("resultTargetLabel").textContent=t.targetCaption;
@@ -1048,7 +1284,7 @@ function fitStatusOnlyPreview(){
 }
 function updateStatusOnlyPresentation(t=words[lang]){
  const choice=$("statusOnlyFormat"),format=statusOnlyFormat(),isText=format==="text",
-  previewLanguage=isText?lang:"en",presentation=format+":"+previewLanguage;
+  previewLanguage=isText?interfaceLanguageTag(lang):"en",presentation=format+":"+previewLanguage;
  if(presentation!==statusOnlyPresentation){
   statusOnlyPresentation=presentation;statusOnlyRevision++;statusOnlyFeedback="";
  }

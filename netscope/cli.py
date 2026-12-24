@@ -375,7 +375,7 @@ def main() -> None:
     )
     report_status.add_argument(
         "--locale", metavar="LOCALE",
-        help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az",
+        help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az, zh, hi, ja",
     )
     _add_version_option(report_status)
     report_status.add_argument(
@@ -387,7 +387,7 @@ def main() -> None:
     )
     guide.add_argument(
         "--locale", metavar="LOCALE", default="en",
-        help="guide language: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az (default: en)",
+        help="guide language: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az, zh, hi, ja (default: en)",
     )
     _add_version_option(guide)
     guide.add_argument(

@@ -15,7 +15,7 @@
 
 **[Quick start](#quick-start) · [Capabilities](#product-capabilities) · [Languages](#language-coverage) · [Web interface](#mobile-friendly-web-interface) · [Reports](#reports-and-evidence) · [Peer comparison](docs/peer-comparison.md) · [Testing](TESTING.md) · [Security](SECURITY.md)**
 
-**12 interface languages · 12 installation and status-sharing guide languages · 12 offline CLI guide/status-text languages · 3 diagnosis-explanation languages**
+**15 interface languages · 15 installation and status-sharing guide languages · 15 offline CLI guide/status-text languages · 3 diagnosis-explanation languages**
 
 [Read the multilingual installation guide](docs/quick-start-languages.md)
 
@@ -51,7 +51,7 @@ A successful check is not a security assessment.
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
 | **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download, status-only JSON or localized text copy/download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
-| **Multilingual experience** | 12 web-interface, installation-guide, status-sharing guide and offline CLI guide/status-text languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
+| **Multilingual experience** | 15 web-interface, installation-guide, status-sharing guide and offline CLI guide/status-text languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
 ## How the diagnosis works
 
@@ -141,7 +141,7 @@ exits with code `1` rather than retrying or silently escaping it. Partial
 bytes may already have been delivered; check the exit code before using
 the output.
 
-See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 12 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
+See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 15 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
@@ -159,7 +159,7 @@ The web server binds to loopback only. It is not a public website and is not exp
 
 ### Language coverage
 
-The current source supports 12 web-interface and installation-guide languages, with distinct coverage for diagnosis explanations:
+The current source supports 15 web-interface and installation-guide languages, with distinct coverage for diagnosis explanations:
 
 | Web interface | Installation guide | Smart diagnosis explanations |
 | --- | --- | --- |
@@ -175,23 +175,31 @@ The current source supports 12 web-interface and installation-guide languages, w
 | Italiano — Italian (`it`) | [Italiano](docs/quick-start-languages.md#it) | English fallback |
 | Bahasa Indonesia — Indonesian (`id`) | [Bahasa Indonesia](docs/quick-start-languages.md#id) | English fallback |
 | Azərbaycanca — Azerbaijani, Latin (`az`) | [Azərbaycanca](docs/quick-start-languages.md#az) | English fallback |
+| 简体中文 — Simplified Chinese (`zh`, browser language tag `zh-Hans`) | [简体中文](docs/quick-start-languages.md#zh) | English fallback |
+| हिन्दी — Hindi (`hi`) | [हिन्दी](docs/quick-start-languages.md#hi) | English fallback |
+| 日本語 — Japanese (`ja`) | [日本語](docs/quick-start-languages.md#ja) | English fallback |
 
 **Translated controls do not imply translated diagnostic prose.** Select a
 language in the web interface to translate its controls and status
-messages. In the nine other interface locales, a visible notice explains that
+messages. In the twelve other interface locales, a visible notice explains that
 new diagnosis explanations use English. The existing service continues
 to generate explanation prose in `tg`, `ru` or `en`; CLI help and usage
 errors remain English. The generic saved-report read error follows an explicit
 supported `report-status --locale`.
 The offline `guide --locale` command and saved-report status text support
-12 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
+15 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
 (`uz`), Turkish (`tr`), Spanish (`es`), French (`fr`), German (`de`),
-Portuguese (`pt`), Italian (`it`), Indonesian (`id`) and Azerbaijani
-Latin (`az`).
+Portuguese (`pt`), Italian (`it`), Indonesian (`id`), Azerbaijani
+Latin (`az`), Simplified Chinese (`zh`), Hindi (`hi`) and Japanese (`ja`).
+The generic saved-report read error follows the same 15 explicit CLI locales.
 A completed report retains the language chosen when its check began;
 changing the interface language does not translate that report or send
 another request. The explanation-language note identifies the language
 when it differs from the current interface.
+The interface uses locally installed fonts, including language-specific
+glyph fallbacks where available; it neither bundles nor downloads fonts.
+Unicode and layout checks are local fixture evidence, not certification of
+every device's glyph coverage or an independent native-speaker language review.
 
 ### Appearance
 
@@ -266,7 +274,7 @@ Suggested filenames are `netscope-status.json` and `netscope-status.txt`;
 a new check or clear resets the choice to JSON. Both omit addresses and
 other report details, do not rerun the diagnosis, and are not anonymized
 full reports.
-See the [status-sharing guide in 12 languages](docs/status-sharing.md)
+See the [status-sharing guide in 15 languages](docs/status-sharing.md)
 for the exact controls, older-version fallback and local saved-JSON
 workflow.
 
@@ -423,8 +431,9 @@ python -m netscope report-status REPORT.json --locale tg
 
 The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
 `uz` (Uzbek, Latin), `tr` (Turkish), `es` (Spanish), `fr` (French),
-`de` (German), `pt` (Portuguese), `it` (Italian), `id` (Indonesian) and
-`az` (Azerbaijani, Latin). It shows the unchanged canonical
+`de` (German), `pt` (Portuguese), `it` (Italian), `id` (Indonesian),
+`az` (Azerbaijani, Latin), `zh` (Simplified Chinese), `hi` (Hindi) and
+`ja` (Japanese). It shows the unchanged canonical
 status code alongside a translated label and the same caveat. This is
 only a presentation of the stored status, not a translation or new
 diagnosis of the full report. CLI help and usage errors remain English.
@@ -504,8 +513,8 @@ The [platform verification guide](docs/platform-verification.md) records actual 
 CPython 3.12 and 3.13 checkout and extracted-source ZIP checks; other Python versions,
 operating systems and physical devices require their own verification.
 For this revision, the [restricted-output archive regression](docs/platform-verification.md#reproduce-the-restricted-output-regression)
-can explicitly test the opt-in `--utf8` flag under ASCII stream encodings
-by setting `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1`. Source-launch provenance
+tests all 15 locales and explicit `--utf8` under ASCII stream encodings by
+default. The linked guide documents explicit legacy-revision options. Source-launch provenance
 and selected-file access are tested with synthetic local reports. Browser
 fixture registration synchronization is a test-only reliability check, not
 a change to product networking.
@@ -537,7 +546,7 @@ NetScope/
 │   ├── quick-start-languages.md # Localized setup guides
 │   ├── peer-comparison.md       # Evidence-based peer reference and UX priorities
 │   ├── platform-verification.md # Actual and unverified platform evidence
-│   └── status-sharing.md        # Privacy-conscious sharing guide in 12 languages
+│   └── status-sharing.md        # Privacy-conscious sharing guide in 15 languages
 ├── tests/                  # Unit tests
 ├── scripts/test.sh         # Local quality checks
 ├── assets/

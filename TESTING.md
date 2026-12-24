@@ -41,14 +41,18 @@ the Python commands above.
 3. Exits with a non-zero status if a check fails.
 
 The standard-library suite includes an extracted source archive check for
-all 12 offline guide and saved-report status text locales, and both entry
+all 15 offline guide and saved-report status text locales, and both entry
 modules without site packages. These commands read only a synthetic local
 saved report; the test forbids external socket and subprocess operations.
 A separate restricted-ASCII output and file-redirection regression checks
-the same 12 locales, generic missing-file errors and canonical JSON from both
-entry modules in source and extraction. The stricter explicit UTF-8 flag
-test requires `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1` on a revision whose
-help includes the flag; see the [restricted-output test instructions](docs/platform-verification.md#reproduce-the-restricted-output-regression).
+the same 15 locales, generic missing-file errors and canonical JSON from both
+entry modules in source and extraction. Both the exact locale matrix and
+explicit UTF-8 flag are required by default. For a pinned earlier 12-locale
+revision set `NETSCOPE_SOURCE_ARCHIVE_EXPECT_LOCALES=12`; only on a revision
+before the UTF-8 option set `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=0`.
+The prior locale gate checks exact old help and rejection of unsupported
+locale choices, not a silently reduced current test. See
+[the restricted-output test instructions](docs/platform-verification.md#reproduce-the-restricted-output-regression).
 Actual `-m` source/ZIP entry tests also use a saved report in a separate
 Unicode/space directory: they check package provenance, exact selected-file
 access and unchanged inputs. The POSIX-only scoped directory-change
@@ -104,21 +108,23 @@ The test gives the **same four synthetic saved reports** to the real local
 `python -m netscope report-status` command and the browser's intercepted
 fixture. For the four known output categories (healthy, limited, problem,
 unavailable), the full matrix checks four canonical JSON CLI outputs and
-48 localized text CLI outputs (12 locales × four categories). It compares
-96 browser previews and 96 user-triggered file downloads to those actual
-CLI results (12 locales × four categories × two formats), ignoring only
+60 localized text CLI outputs (15 locales × four categories). It compares
+120 browser previews and 120 user-triggered file downloads to those actual
+CLI results (15 locales × four categories × two formats), ignoring only
 the CLI's terminal line ending. The CLI help locale list and displayed
 web language options must match the expected locale matrix exactly.
-The actual UI labels must also match the localized sharing guide. For checking an older
-nine-locale source revision explicitly, set
-`NETSCOPE_STATUS_PARITY_EXPECT_LOCALES=9` before invocation (36 localized
-CLI outputs and 72 previews/downloads). The default remains 12; missing
-locales must fail, rather than lower the coverage silently. Unknown input
+The actual UI labels must also match the localized sharing guide; the
+Chinese selector code `zh` must use semantic `zh-Hans` for the document
+and localized text preview, with English for JSON. For a pinned older
+12- or nine-locale revision, set `NETSCOPE_STATUS_PARITY_EXPECT_LOCALES=12`
+or `9` explicitly (48 or 36 localized CLI outputs; 96 or 72
+previews/downloads). The default is 15; missing locales must fail,
+rather than lower the coverage silently. Unknown input
 status and private fixture sentinels are never echoed in either format. It checks generic filenames, unchanged
 saved inputs and completed full report, and zero unmocked requests. Fresh
 isolated browser contexts contain three locales each; they use only one
-intercepted synthetic report submission per context (16 total in the full
-matrix, 12 for the older baseline), with no
+intercepted synthetic report submission per context (20 total in the full
+matrix, 16 or 12 for the older 12/9-locale baselines), with no
 additional submissions when changing language/format or downloading/clearing.
 No browser permissions or download policy are changed.
 

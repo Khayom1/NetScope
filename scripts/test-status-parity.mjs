@@ -29,11 +29,12 @@ const localeMapping = [
   ["en","en"], ["tg","tg"], ["ru","ru"], ["uz","uz-Latn"], ["tr","tr"],
   ["es","es"], ["fr","fr"], ["de","de"], ["pt","pt"],
   ["it","it"], ["id","id"], ["az","az"],
+  ["zh","zh","zh-Hans"], ["hi","hi"], ["ja","ja"],
 ];
 // Default to the full matrix so an accidental loss of a locale cannot
-// silently lower coverage. Earlier nine-locale revision checks must opt in.
-const expectedLocaleCount = process.env.NETSCOPE_STATUS_PARITY_EXPECT_LOCALES ?? "12";
-assert.ok(["9","12"].includes(expectedLocaleCount),"Expected locale count must be 9 (older baseline) or 12 (current)");
+// silently lower coverage. Earlier 9/12-locale revision checks must opt in.
+const expectedLocaleCount = process.env.NETSCOPE_STATUS_PARITY_EXPECT_LOCALES ?? "15";
+assert.ok(["9","12","15"].includes(expectedLocaleCount),"Expected locale count must be 9 or 12 (older baseline) or 15 (current)");
 const locales = localeMapping.slice(0,Number(expectedLocaleCount));
 const note = "Status only; not a full diagnostic report or a security assessment.";
 const sentinels = [
@@ -210,8 +211,12 @@ try {
         const raw=await get("raw").textContent();
         assert.deepEqual(JSON.parse(raw),input.report,"completed full report retained locally");
         await share.locator("summary").click();
-        for (const [locale,uiLocale] of group) {
+        for (const [locale,uiLocale,semanticLocale=uiLocale] of group) {
           await get("language").selectOption(uiLocale);
+          assert.equal(await page.locator("html").getAttribute("lang"),semanticLocale);
+          if(locale==="zh") {
+            assert.equal(await get("language").locator('option[value="zh"]').getAttribute("lang"),"zh-Hans");
+          }
           await choice.selectOption("json");
           assert.equal(await preview.getAttribute("lang"),"en");
           documentedLabels(locale,[
@@ -223,7 +228,7 @@ try {
           ]);
           await compareCurrent(input.canonical,"netscope-status.json");
           await choice.selectOption("text");
-          assert.equal(await preview.getAttribute("lang"),uiLocale);
+          assert.equal(await preview.getAttribute("lang"),semanticLocale);
           documentedLabels(locale,[
             await choice.locator('option[value="text"]').textContent(),
             await get("copyStatusOnly").textContent(),
