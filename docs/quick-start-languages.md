@@ -11,6 +11,7 @@ interface language choices depend on the installed revision. See the
 [platform verification](platform-verification.md) for launcher examples and
 actual tested versus unverified environments.
 For completed-report sharing, see the [15-language status-sharing guide](status-sharing.md).
+When saving status JSON, see [UTF-8 without BOM](platform-verification.md#keep-status-json-as-utf-8-without-bom) for the actual input-encoding compatibility check.
 The same three diagnostic-prose languages remain available; other supported
 interface locales use English explanations, with an explicit notice. Check
 the installed language selector and `guide --help` before using a locale

@@ -65,6 +65,12 @@ a literal `--version` file from the version option, checks all 15 localized
 status outputs and canonical JSON, and confirms the selected file is opened
 only when requested. See the
 [relative-path examples](docs/platform-verification.md#relative-paths-and-filenames-beginning-with-a-hyphen).
+An independent status-JSON encoding regression tests actual binary stdout
+redirection under UTF-8, UTF-8 with BOM and UTF-16. All three streams decode
+to the same fixed two fields, but the existing local JSON reader accepts
+only ordinary UTF-8 without BOM. It verifies the exact explicitly selected
+input/produced-file bytes, no diagnostic subprocess or network, and generic
+localized re-open errors. See [status JSON encoding](docs/platform-verification.md#keep-status-json-as-utf-8-without-bom).
 No site-package installation or real diagnosis is needed.
 
 The maintained documentation also has a repository-local link and anchor
