@@ -349,6 +349,29 @@ summary, **not an anonymized full report** or a way to remove information
 from an existing file. Review what you share, including any terminal
 history that may contain the address you typed.
 
+#### Share the status of an already saved JSON report
+
+To get the same short summary from an existing local JSON report without
+running another diagnosis, use:
+
+```bash
+python -m netscope report-status REPORT.json
+```
+
+Replace `REPORT.json` with the one report file you chose on your device
+(quote the path if it contains spaces; use `--` before a name starting
+with a dash). The command opens only a regular UTF-8 JSON file of at most
+1 MiB. URLs, network-share paths, symlinks, directories and other special
+files are not accepted; choose a file stored locally, not a remote mount.
+
+Only the fixed status and caveat are written to stdout as JSON. A report
+without a recognized summary status produces `unavailable`; its other
+fields are not used to make a new diagnosis. This does not verify who
+created the file or whether its recorded status is accurate or current.
+Unreadable, malformed or oversized files produce a generic error (exit `1`) without printing the
+path or report contents. No output file is created, no input is changed,
+and no request or diagnostic is made.
+
 For more detailed support, share only a relevant finding or HTTP code
 rather than the full report. Before sharing a saved file or screenshot,
 review it for hostnames, IP addresses and error text.
