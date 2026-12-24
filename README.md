@@ -226,9 +226,14 @@ saved copy.
 
 ### Share just the completed status
 
-Expand **Share status only** beneath the completed result, review the
-two-field preview, then copy or download the summary. It omits addresses and other report details,
-does not rerun the diagnosis, and is not a full anonymized report.
+Expand **Share status only** beneath the completed result and review
+the preview before copying or downloading. Where **Summary format** is
+available, the default **JSON (EN)** gives two fixed fields, and **Text**
+gives the same canonical status and caveat in the interface language.
+Suggested filenames are `netscope-status.json` and `netscope-status.txt`;
+a new check or clear resets the choice to JSON. Both omit addresses and
+other report details, do not rerun the diagnosis, and are not anonymized
+full reports.
 See the [status-sharing guide in nine languages](docs/status-sharing.md)
 for the exact controls, older-version fallback and local saved-JSON
 workflow.
