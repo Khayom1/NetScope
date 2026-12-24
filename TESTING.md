@@ -58,6 +58,28 @@ Unicode/space directory: they check package provenance, exact selected-file
 access and unchanged inputs. The POSIX-only scoped directory-change
 regression verifies the caller remains in the original directory. See
 [the source-only external-report example](docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder).
+The maintained documentation also has a repository-local link and anchor
+regression. It checks inline Markdown links/images, HTML `href` and `src`
+attributes, and referenced local assets in README, root testing/security/
+contribution documents and `docs/*.md`. Fenced command examples and external
+URLs are not crawled. The README check expects English labels for all 15
+installation-guide links and separately checks CLI locales, Web language
+tags, and the three-language diagnosis explanation scope. It prevents the
+known native-language navigation from returning to the English landing page;
+it is not an automatic proof of editorial quality or natural language.
+
+Run the focused check without any network connection:
+
+```bash
+python -m unittest discover -s tests -p test_docs_navigation.py -v
+```
+
+Only when testing a pinned earlier revision whose README still uses native
+labels, explicitly set `NETSCOPE_DOCS_EXPECT_ENGLISH_README=0`. This checks
+that the old labels and all 15 guide destinations exist rather than falsely
+certifying the new English landing page. The strict default requires the
+English README and its actual local English-interface image.
+
 Most tests use mocks and do not need a working internet connection. A passing unit-test suite does not replace manual checks on each supported operating system.
 
 The [platform verification guide](docs/platform-verification.md) gives copyable
