@@ -224,6 +224,16 @@ mode used by the command-line tool does not apply to browser downloads.
 Review the JSON before sharing it, and check the access permissions of any
 saved copy.
 
+### Share just the completed status
+
+For a version with the **Share status only** browser panel, expand it
+beneath the completed result, review the two-field preview, then copy
+or download the summary. It omits addresses and other report details,
+does not rerun the diagnosis, and is not a full anonymized report.
+See the [status-sharing guide in nine languages](docs/status-sharing.md)
+for the exact controls, older-version fallback and local saved-JSON
+workflow.
+
 ### Print a report or save it as a PDF
 
 Use the browser's Print or Save as PDF action after the diagnosis finishes.

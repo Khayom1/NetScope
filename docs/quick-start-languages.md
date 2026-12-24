@@ -10,6 +10,7 @@ interface language choices depend on the installed revision. See the
 [main README](../README.md), [local test guide](../TESTING.md), and
 [platform verification](platform-verification.md) for launcher examples and
 actual tested versus unverified environments.
+For completed-report sharing, see the [nine-language status-sharing guide](status-sharing.md).
 
 ## tg
 
