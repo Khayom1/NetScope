@@ -20,7 +20,11 @@ cd NetScope
 
 If you downloaded the source archive instead, extract it and open a terminal in
 the extracted folder containing `netscope/` and `README.md`. Run the remaining
-commands from that folder.
+commands from that folder. For a report kept elsewhere, pass its quoted
+absolute local path while running the CLI in the chosen source directory.
+See the scoped POSIX shell example and platform limits in
+`docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder`.
+No global PYTHONPATH change or report move is needed.
 
 ## 2. Check the CLI without contacting a remote host
 

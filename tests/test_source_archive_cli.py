@@ -2,6 +2,7 @@
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -10,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 
+from netscope import __version__
 from netscope.local_guide import local_report_guide
 from netscope.status_locale import localized_report_error, localized_status_text
 
@@ -142,6 +144,106 @@ import sys
 if sys.stdout.encoding != "ascii" or sys.stderr.encoding != "ascii":
     raise AssertionError("test requires ASCII stdout and stderr")
 """ + OFFLINE_REPORT_ENTRY
+
+
+# Loaded only by the actual -m subprocesses in the selected-source
+# portability fixture. Confirm what package/entry was loaded without
+# importing it in the guard. The unrelated report directory is synthetic.
+EXTERNAL_REPORT_GUARD = r"""
+import atexit
+import os
+import sys
+
+def normalized(value):
+    return os.path.normcase(os.path.abspath(os.fsdecode(value)))
+
+source = normalized(os.environ["NS_FIXTURE_SOURCE"])
+folder = normalized(os.environ["NS_FIXTURE_REPORT_FOLDER"])
+selected = normalized(os.environ["NS_FIXTURE_SELECTED"])
+expected_reads = int(os.environ["NS_FIXTURE_READS"])
+module_name = os.environ["NS_FIXTURE_MODULE"]
+reads = 0
+
+def in_report_folder(value):
+    if not isinstance(value, (str, bytes, os.PathLike)):
+        return False
+    try:
+        return os.path.commonpath([folder, normalized(value)]) == folder
+    except ValueError:
+        return False
+
+def audit(event, args):
+    global reads
+    if event.startswith(("socket.", "subprocess.")) or event in (
+        "os.exec", "os.fork", "os.forkpty", "os.posix_spawn", "os.system"
+    ):
+        raise AssertionError(f"unexpected external action: {event}")
+    if event in ("os.listdir", "os.scandir") and in_report_folder(args[0]):
+        raise AssertionError("unrelated report directory must not be enumerated")
+    if event == "open" and in_report_folder(args[0]):
+        if normalized(args[0]) != selected or not expected_reads:
+            raise AssertionError("unexpected local report read")
+        flags = args[2]
+        if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND):
+            raise AssertionError("selected report must not be written")
+        reads += 1
+
+def verify_at_exit():
+    package = sys.modules.get("netscope")
+    entry = sys.modules.get("__main__")
+    expected_entry = "__main__.py" if module_name == "netscope" else "cli.py"
+    if (package is None or normalized(package.__file__) !=
+            normalized(os.path.join(source, "netscope", "__init__.py"))):
+        raise AssertionError("CLI did not load the selected local package")
+    if (entry is None or normalized(entry.__file__) !=
+            normalized(os.path.join(source, "netscope", expected_entry))):
+        raise AssertionError("CLI did not use the selected module entry")
+    if reads != expected_reads:
+        raise AssertionError(f"expected {expected_reads} selected report opens, got {reads}")
+    # Explicit test-only evidence that sitecustomize and the exit audit ran.
+    sys.stderr.write("external report fixture: audit verified\n")
+
+sys.addaudithook(audit)
+atexit.register(verify_at_exit)
+"""
+
+
+EXTERNAL_REPORT_AUDIT = ("external report fixture: audit verified" + os.linesep).encode()
+
+
+def external_report_env(guard, directory, folder, selected, reads, module):
+    env = os.environ.copy()
+    # This PYTHONPATH is a test-only audit guard, never a NetScope install
+    # method nor a global path change. The actual package must come from cwd.
+    for name in ("PYTHONOPTIMIZE", "PYTHONSAFEPATH", "PYTHONHOME"):
+        env.pop(name, None)
+    env.update({
+        "PYTHONPATH": str(guard),
+        "PYTHONNOUSERSITE": "1",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "NS_FIXTURE_SOURCE": str(directory),
+        "NS_FIXTURE_REPORT_FOLDER": str(folder),
+        "NS_FIXTURE_SELECTED": str(selected),
+        "NS_FIXTURE_READS": str(reads),
+        "NS_FIXTURE_MODULE": module,
+    })
+    return env
+
+
+def external_report_fixture(root):
+    extracted = extract_source(root)
+    working = root / "Separate reports Хатлон"
+    working.mkdir()
+    selected = working / "Ҳолат laporan.json"
+    decoy = working / "Other private fixture.json"
+    selected.write_bytes(b'{"status":"limited","private":"selected-private-marker"}\n')
+    decoy.write_bytes(b'{"status":"problem","private":"decoy-private-marker"}\n')
+    guard = root / "entry audit"
+    guard.mkdir()
+    (guard / "sitecustomize.py").write_text(EXTERNAL_REPORT_GUARD, encoding="utf-8")
+    return extracted, working, selected, decoy, guard
 
 
 def extract_source(root):
@@ -366,3 +468,121 @@ class SourceArchiveCLITests(unittest.TestCase):
                 sorted(path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()),
                 initial_files,
             )
+
+    def test_actual_module_uses_selected_source_and_external_saved_report(self):
+        """No package install, global path adjustment or report-directory scan."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            extracted, working, selected, decoy, guard = external_report_fixture(root)
+            original = selected.read_bytes()
+            other = decoy.read_bytes()
+            missing = working / "missing private fixture.json"
+            canonical = {
+                "status": "limited",
+                "note": "Status only; not a full diagnostic report or a security assessment.",
+            }
+            # Demonstrate why a source-only installation cannot assume a
+            # module is installed in the caller's report folder. Inspect the
+            # isolated import specification, never run an unknown module.
+            env = os.environ.copy()
+            for name in ("PYTHONPATH", "PYTHONHOME"):
+                env.pop(name, None)
+            result = subprocess.run(
+                [sys.executable, "-B", "-S", "-c",
+                 "import importlib.util; print(importlib.util.find_spec('netscope') is None)"],
+                cwd=working, env=env, capture_output=True, timeout=15, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.strip(), b"True")
+            self.assertEqual(result.stderr, b"")
+
+            def encoded(text):
+                return (text + "\n").replace("\n", os.linesep).encode("utf-8")
+
+            cases = [
+                (["--version"], 0, 0, encoded("netscope " + __version__), b""),
+                (["guide", "--locale", "tg"], 0, 0, encoded(local_report_guide("tg")), b""),
+                (["guide", "--locale", "az"], 0, 0, encoded(local_report_guide("az")), b""),
+                (["report-status", str(selected)], 1, 0,
+                 encoded(json.dumps(canonical, indent=2)), b""),
+                (["report-status", str(selected), "--locale", "tg"], 1, 0,
+                 encoded(localized_status_text("limited", "tg")), b""),
+                (["report-status", str(selected), "--locale", "az"], 1, 0,
+                 encoded(localized_status_text("limited", "az")), b""),
+                (["report-status", str(missing), "--locale", "tg"], 0, 1,
+                 b"", encoded(localized_report_error("tg"))),
+            ]
+            package_files = sorted(
+                path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()
+            )
+            for directory in (REPO, extracted):
+                for module in ("netscope", "netscope.cli"):
+                    for flags, reads, code, expected, stderr in cases:
+                        with self.subTest(source=directory == REPO, module=module, flags=flags):
+                            env = external_report_env(
+                                guard, directory, working, selected, reads, module
+                            )
+                            result = subprocess.run(
+                                [sys.executable, "-B", "-m", module, *flags],
+                                cwd=directory, env=env, capture_output=True,
+                                timeout=15, check=False,
+                            )
+                            self.assertEqual(result.returncode, code, result.stderr)
+                            self.assertEqual(result.stderr, stderr + EXTERNAL_REPORT_AUDIT)
+                            self.assertEqual(result.stdout, expected)
+                            for marker in (b"selected-private-marker", b"decoy-private-marker"):
+                                self.assertNotIn(marker, result.stdout + result.stderr)
+            self.assertEqual(selected.read_bytes(), original)
+            self.assertEqual(decoy.read_bytes(), other)
+            self.assertEqual(sorted(working.iterdir()), sorted((selected, decoy)))
+            self.assertEqual(
+                sorted(path.relative_to(extracted) for path in extracted.rglob("*") if path.is_file()),
+                package_files,
+            )
+
+    @unittest.skipUnless(os.name == "posix" and shutil.which("sh"), "requires a POSIX shell")
+    def test_posix_source_subshell_preserves_caller_folder(self):
+        """Use the documented scoped cd from a separate synthetic report folder."""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            extracted, working, selected, decoy, guard = external_report_fixture(root)
+            originals = (selected.read_bytes(), decoy.read_bytes())
+            # Fixed local shell block, not dynamically evaluated documentation.
+            # Choose the absolute report path before entering the source.
+            block = r"""
+source_dir=$1
+python=$2
+module=$3
+report_file="$PWD/$4"
+shift 4
+caller=$PWD
+(cd "$source_dir" && "$python" -B -m "$module" report-status "$report_file" "$@")
+status=$?
+[ "$PWD" = "$caller" ] || exit 99
+exit "$status"
+"""
+            canonical = {
+                "status": "limited",
+                "note": "Status only; not a full diagnostic report or a security assessment.",
+            }
+            for directory in (REPO, extracted):
+                for module in ("netscope", "netscope.cli"):
+                    for flags, expected in [
+                        ([], json.dumps(canonical, indent=2)),
+                        (["--locale", "tg"], localized_status_text("limited", "tg")),
+                    ]:
+                        with self.subTest(source=directory == REPO, module=module, flags=flags):
+                            env = external_report_env(
+                                guard, directory, working, selected, 1, module
+                            )
+                            result = subprocess.run(
+                                [shutil.which("sh"), "-c", block, "sh", str(directory),
+                                 sys.executable, module, selected.name, *flags],
+                                cwd=working, env=env, capture_output=True, timeout=15,
+                                check=False,
+                            )
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(result.stderr, EXTERNAL_REPORT_AUDIT)
+                            self.assertEqual(result.stdout, (expected + "\n").encode("utf-8"))
+            self.assertEqual((selected.read_bytes(), decoy.read_bytes()), originals)
+            self.assertEqual(sorted(working.iterdir()), sorted((selected, decoy)))
