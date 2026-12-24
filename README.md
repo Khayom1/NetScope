@@ -171,7 +171,10 @@ messages. In the six additional locales, a visible notice explains that
 new diagnosis explanations use English. The existing service continues
 to generate explanation prose in `tg`, `ru` or `en`; CLI help and errors are in English.
 The offline `guide --locale` command and saved-report status text support
-the nine guide languages (`uz` for Uzbek Latin).
+12 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
+(`uz`), Turkish (`tr`), Spanish (`es`), French (`fr`), German (`de`),
+Portuguese (`pt`), Italian (`it`), Indonesian (`id`) and Azerbaijani
+Latin (`az`).
 A completed report retains the language chosen when its check began;
 changing the interface language does not translate that report or send
 another request. The explanation-language note identifies the language

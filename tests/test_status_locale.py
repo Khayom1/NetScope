@@ -58,6 +58,18 @@ EXPECTED = {
         "Estado", ("Acessível", "Parcial", "Problema", "Estado registrado indisponível"),
         "Apenas o estado; não é um relatório completo de diagnóstico nem uma avaliação de segurança.",
     ),
+    "it": (
+        "Stato", ("Accessibile", "Parziale", "Problema", "Stato registrato non disponibile"),
+        "Solo lo stato; non è un rapporto diagnostico completo né una valutazione della sicurezza.",
+    ),
+    "id": (
+        "Status", ("Dapat diakses", "Terbatas", "Masalah", "Status tercatat tidak tersedia"),
+        "Hanya status; ini bukan laporan diagnostik lengkap atau penilaian keamanan.",
+    ),
+    "az": (
+        "Vəziyyət", ("Əlçatandır", "Qismən əlçatan", "Problem", "Qeydə alınmış vəziyyət mövcud deyil"),
+        "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil.",
+    ),
 }
 
 
@@ -91,7 +103,7 @@ class LocalizedStatusTests(unittest.TestCase):
             capture_output=True, timeout=10, check=False, env=env,
         )
 
-    def test_fixed_translations_cover_exactly_nine_locales_and_all_existing_codes(self):
+    def test_fixed_translations_cover_exactly_twelve_locales_and_all_existing_codes(self):
         self.assertEqual(STATUS_TEXT_LOCALES, tuple(EXPECTED))
         for locale in STATUS_TEXT_LOCALES:
             for code in CODES:
@@ -102,7 +114,7 @@ class LocalizedStatusTests(unittest.TestCase):
                     self.assertEqual(localized_status_text(PRIVATE[0], locale) + "\n",
                                      expected_line(locale, "unavailable"))
 
-    def test_actual_both_cli_launchers_nine_locales_times_four_statuses(self):
+    def test_actual_both_cli_launchers_twelve_locales_times_four_statuses(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / ("Маълумоти " + PRIVATE[4] + ".json")
             for locale in STATUS_TEXT_LOCALES:
@@ -172,27 +184,29 @@ class LocalizedStatusTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "report.json"
             path.write_text(json.dumps(fixture("limited")), encoding="utf-8")
-            stdout, stderr = io.StringIO(), io.StringIO()
-            with (
-                patch.object(sys, "argv", ["netscope", "report-status", str(path), "--locale", "tg"]),
-                patch("netscope.local_report_status.status_from_local_report",
-                      wraps=status_from_local_report) as read,
-                patch("netscope.smart.diagnose") as diagnose,
-                patch("netscope.cli.build_report") as summary,
-                patch("netscope.cli.dns_lookup") as dns,
-                patch("netscope.cli.check_port") as port,
-                patch("netscope.cli.ping_host") as ping,
-                patch("netscope.cli.traceroute_host") as trace,
-                patch("netscope.cli.ipv6_check") as ipv6,
-                patch("netscope.cli.save_report") as save,
-                redirect_stdout(stdout), redirect_stderr(stderr),
-            ):
-                runpy.run_module("netscope", run_name="__main__", alter_sys=True)
-            read.assert_called_once_with(str(path))
-            for function in (diagnose, summary, dns, port, ping, trace, ipv6, save):
-                function.assert_not_called()
-            self.assertEqual(stdout.getvalue(), expected_line("tg", "limited"))
-            self.assertEqual(stderr.getvalue(), "")
+            for locale in STATUS_TEXT_LOCALES:
+                with self.subTest(locale=locale):
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    with (
+                        patch.object(sys, "argv", ["netscope", "report-status", str(path), "--locale", locale]),
+                        patch("netscope.local_report_status.status_from_local_report",
+                              wraps=status_from_local_report) as read,
+                        patch("netscope.smart.diagnose") as diagnose,
+                        patch("netscope.cli.build_report") as summary,
+                        patch("netscope.cli.dns_lookup") as dns,
+                        patch("netscope.cli.check_port") as port,
+                        patch("netscope.cli.ping_host") as ping,
+                        patch("netscope.cli.traceroute_host") as trace,
+                        patch("netscope.cli.ipv6_check") as ipv6,
+                        patch("netscope.cli.save_report") as save,
+                        redirect_stdout(stdout), redirect_stderr(stderr),
+                    ):
+                        runpy.run_module("netscope", run_name="__main__", alter_sys=True)
+                    read.assert_called_once_with(str(path))
+                    for function in (diagnose, summary, dns, port, ping, trace, ipv6, save):
+                        function.assert_not_called()
+                    self.assertEqual(stdout.getvalue(), expected_line(locale, "limited"))
+                    self.assertEqual(stderr.getvalue(), "")
 
     def test_ascii_terminal_fallback_preserves_status_code_without_crashing(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -22,6 +22,9 @@ HEADINGS = {
     "fr": "NetScope — guide du rapport local",
     "de": "NetScope — Leitfaden für lokale Berichte",
     "pt": "NetScope — guia do relatório local",
+    "it": "NetScope — guida al rapporto locale",
+    "id": "NetScope — panduan laporan lokal",
+    "az": "NetScope — yerli hesabat bələdçisi",
 }
 PRIVACY = {
     "en": "Share only what is needed.",
@@ -33,6 +36,9 @@ PRIVACY = {
     "fr": "Ne partagez que le nécessaire.",
     "de": "Teilen Sie nur das Nötige.",
     "pt": "Compartilhe apenas o necessário.",
+    "it": "Condividi solo ciò che serve.",
+    "id": "Bagikan hanya informasi yang diperlukan.",
+    "az": "Yalnız lazım olan məlumatı paylaşın.",
 }
 PRIVATE = "private-guide-input-fixture.invalid"
 
@@ -44,7 +50,7 @@ class LocalGuideTests(unittest.TestCase):
             capture_output=True, check=False, timeout=10, env=env,
         )
 
-    def test_static_guide_nine_locales_only_existing_safe_command_examples(self):
+    def test_static_guide_twelve_locales_only_existing_safe_command_examples(self):
         self.assertEqual(local_guide.GUIDE_LOCALES, tuple(HEADINGS))
         self.assertEqual(local_guide.GUIDE_LOCALES, status_locale.STATUS_TEXT_LOCALES)
         for locale, heading in HEADINGS.items():
@@ -70,7 +76,7 @@ class LocalGuideTests(unittest.TestCase):
                 )
                 self.assertTrue(all(len(line) <= 76 for line in lines), locale)
 
-    def test_both_actual_cli_launchers_all_nine_locales_default_english(self):
+    def test_both_actual_cli_launchers_all_twelve_locales_default_english(self):
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
         for module in ("netscope", "netscope.cli"):

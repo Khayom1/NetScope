@@ -327,7 +327,7 @@ def main() -> None:
     )
     report_status.add_argument(
         "--locale", metavar="LOCALE",
-        help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt",
+        help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az",
     )
     _add_version_option(report_status)
     guide = sub.add_parser(
@@ -335,7 +335,7 @@ def main() -> None:
     )
     guide.add_argument(
         "--locale", metavar="LOCALE", default="en",
-        help="guide language: en, tg, ru, uz, tr, es, fr, de, pt (default: en)",
+        help="guide language: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az (default: en)",
     )
     _add_version_option(guide)
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
