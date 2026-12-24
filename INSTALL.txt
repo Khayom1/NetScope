@@ -49,8 +49,14 @@ python -m netscope.web
 
 Open http://127.0.0.1:8765/ in a browser **on the same device**. To confirm the
 server started without running a network diagnosis, visit
-http://127.0.0.1:8765/api/health and look for `"ok": true`. Press Ctrl+C in the
-terminal to stop the server.
+http://127.0.0.1:8765/api/health and look for `"ok": true`. Also open the main
+page at http://127.0.0.1:8765/ and check that the NetScope interface appears.
+A successful health check alone does not verify that the web page files are
+present. If the health endpoint works but the page says "Web interface files
+are missing", make sure your source extraction includes
+`netscope/static/index.html` in the package directory next to the Python
+files. Re-extract the complete source archive (not only its Python files).
+Press Ctrl+C in the terminal to stop the server.
 
 The web interface binds only to loopback. Opening the page or health endpoint
 does not run diagnostics; submitting a diagnosis contacts the destination you

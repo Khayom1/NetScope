@@ -135,10 +135,10 @@ when local storage is available; otherwise they apply to the current page.
 Changing appearance does not run a new diagnosis.
 
 <p align="center">
-  <img src="assets/netscope-preview.png" alt="Screenshot of the actual NetScope mobile web interface" width="100%">
+  <img src="assets/netscope-mobile-interface.jpg" alt="NetScope's first-visit mobile interface in Tajik, showing language and appearance selectors, an empty address field, and the Diagnose connection button." width="390">
 </p>
 
-<sub>Actual interface screenshot. The animated SVG above is a product capability illustration, not a live network dashboard.</sub>
+<sub>Screenshot of the actual first-visit interface in a mobile-sized browser (390 × 844), captured from source revision <code>f3a4249</code> offline without diagnostics. The animated SVG above and the <a href="assets/netscope-preview.png">concept artwork</a> are illustrations, not screenshots or live network dashboards.</sub>
 
 ### Use the interface with a keyboard
 
@@ -364,8 +364,9 @@ NetScope/
 ├── tests/                  # Unit tests
 ├── scripts/test.sh         # Local quality checks
 ├── assets/
-│   ├── netscope-showcase.svg
-│   └── netscope-preview.png
+│   ├── netscope-showcase.svg        # Product illustration
+│   ├── netscope-preview.png         # Concept artwork
+│   └── netscope-mobile-interface.jpg # Actual first-visit UI screenshot
 ├── SECURITY.md
 ├── TESTING.md
 └── README.md

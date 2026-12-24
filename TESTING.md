@@ -42,16 +42,35 @@ the Python commands above.
 
 Most tests use mocks and do not need a working internet connection. A passing unit-test suite does not replace manual checks on each supported operating system.
 
-## Optional network smoke test
+## Optional offline installation smoke test
 
-After the unit tests pass and you have an internet connection:
+Check the CLI and start the local web interface without diagnosing any host:
 
 ```bash
-python -m netscope.cli diagnose example.com
+python -m netscope --version
+python -m netscope --help
 python -m netscope.web
 ```
 
-Open `http://127.0.0.1:8765` on the same device. Network smoke tests contact the host you specify; use a host you are allowed to test.
+Open both `http://127.0.0.1:8765/api/health` and
+`http://127.0.0.1:8765/` on the same device. The health endpoint should return
+`"ok": true` and the NetScope version; the main page should display the
+interface. A successful health check alone does not confirm that the web page
+files were included in your source extraction. If the interface files are
+missing, re-extract the complete source, including
+`netscope/static/index.html`. These GET requests only contact the local
+NetScope service. Do not submit a diagnosis for this offline check. Press
+Ctrl+C in the terminal to stop the server.
+
+## Optional network smoke test
+
+This is separate from the offline installation checks. After they pass,
+run a live diagnosis only when you intend to contact a destination you own
+or have permission to check. For example, replace `HOST` with that destination:
+
+```bash
+python -m netscope.cli diagnose HOST
+```
 
 ## Cost policy
 

@@ -36,6 +36,11 @@ const downloadWords = {
   ru:["Скачать JSON","Файл может содержать сетевые адреса."],
   en:["Download JSON","The file may contain network addresses."],
 };
+const downloadFeedbackWords={
+  tg:["Боргирӣ дархост шуд. Бахши боргириҳои браузерро бинед.","Боргирӣ дастрас нест. Метавонед матни JSON-ро интихоб ва нусхабардорӣ кунед."],
+  ru:["Запрошено сохранение файла. Проверьте загрузки браузера.","Сохранение недоступно. Можно выделить и скопировать текст JSON."],
+  en:["Download requested. Check your browser’s downloads.","Download unavailable. You can select and copy the JSON text."],
+};
 const clearWords = {
   tg:["Пок кардани натиҷа","Натиҷа пок шуд."],
   ru:["Очистить результат","Результат очищен."],
@@ -202,6 +207,10 @@ try {
     assert.equal(await saveButton.isVisible(), true, "a finished report can be saved");
     assert.equal(await saveButton.getAttribute("aria-describedby"), "downloadNote");
     assert.equal(await mobilePage.locator("#downloadNote").textContent(), downloadNote);
+    const feedback=mobilePage.locator("#downloadStatus");
+    assert.equal(await feedback.count(),1,"a local live region explains the result of a download action");
+    assert.equal(await feedback.textContent(),"","a new report has no old download feedback");
+    assert.equal(await feedback.getAttribute("role"),"status");
     const raw = await mobilePage.locator("#raw").textContent();
     const file = mobilePage.waitForEvent("download", {timeout:3000});
     if(i === 0) await saveButton.tap();
@@ -212,6 +221,24 @@ try {
     assert.equal(await fs.readFile(await saved.path(),"utf8"),raw, "the file preserves the displayed JSON");
     assert.equal(JSON.parse(raw).host, host);
     assert.equal(await mobilePage.locator("#raw").textContent(),raw, "saving does not change the current report");
+    assert.equal(await feedback.textContent(),downloadFeedbackWords[lang][0],"announce the request, not an unconfirmed save");
+    await mobilePage.locator("#language").selectOption(switchTo[lang]);
+    assert.equal(await feedback.textContent(),downloadFeedbackWords[switchTo[lang]][0]);
+    await mobilePage.locator("#language").selectOption(lang);
+    if(i===0){
+      await mobilePage.evaluate(()=>{
+        window.fixtureOriginalCreate=URL.createObjectURL;
+        URL.createObjectURL=()=>{throw new Error("fixture unavailable")};
+      });
+      try{
+        await saveButton.press("Enter");
+        assert.equal(await feedback.textContent(),downloadFeedbackWords[lang][1],
+          "when local download fails, give a readable fallback");
+        assert.equal(await mobilePage.locator("#raw").textContent(),raw,"a failed save preserves the report");
+      }finally{
+        await mobilePage.evaluate(()=>{URL.createObjectURL=window.fixtureOriginalCreate;delete window.fixtureOriginalCreate});
+      }
+    }
     await summary.press("Enter");
     assert.equal(await details.evaluate(el => el.open), false, "Enter closes native details");
     assert.equal(await mobilePage.locator("#raw").isVisible(), false);
@@ -244,6 +271,7 @@ try {
   assert.equal(await mobilePage.locator("#result").isHidden(), true, "touch can clear the report");
   assert.equal(await mobilePage.locator("#raw").textContent(), "");
   assert.equal(await mobilePage.locator("#downloadReport").isHidden(),true,"a cleared report is not available to download");
+  assert.equal(await mobilePage.locator("#downloadStatus").textContent(),"","clearing also clears download feedback");
   await mobilePage.reload();
   await expectTheme(mobilePage,"light","light");
   await mobilePage.emulateMedia({colorScheme:"dark"});
