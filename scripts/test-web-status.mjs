@@ -162,6 +162,44 @@ async function observeControlBoundaries(page,ids,context){
     controlBoundaryObservations.push({...sample,context});
   }
 }
+// Inline footer links need a visible non-color cue even without hover/focus.
+const footerLinkObservations=[];
+async function observeFooterLinks(page,sourceLabel,context){
+  const links=await page.locator(".foot a").evaluateAll(elements=>elements.map(el=>{
+    const style=getComputedStyle(el);
+    const rgb=value=>value.match(/[\d.]+/g).map(Number);
+    const luminance=v=>v.slice(0,3).map(c=>{
+      c/=255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
+    }).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>{
+      const A=luminance(a),B=luminance(b);
+      return (Math.max(A,B)+.05)/(Math.min(A,B)+.05);
+    };
+    const surface=getComputedStyle(document.body);
+    const adjacent=[surface.backgroundColor,...(surface.backgroundImage.match(/rgba?\([^)]+\)/g)??[])]
+      .map(rgb).filter(c=>(c[3]??1)===1);
+    const rectangles=[...el.getClientRects()];
+    return {name:el.textContent,href:el.getAttribute("href"),target:el.target,rel:el.rel,
+      underline:style.textDecorationLine.split(" ").includes("underline"),
+      palette:style.forcedColorAdjust,style:style.textDecorationStyle,
+      offset:parseFloat(style.textUnderlineOffset),ratio:Math.min(...adjacent.map(c=>contrast(rgb(style.color),c))),
+      visible:rectangles.length>0&&rectangles.every(r=>r.width>0&&r.height>0),
+      print:matchMedia("print").matches,forced:matchMedia("(forced-colors: active)").matches};
+  }));
+  assert.deepEqual(links.map(({name,href,target,rel})=>[name,href,target,rel]),[
+    ["Khayom1","https://github.com/Khayom1","_blank","noopener"],
+    [sourceLabel,"https://github.com/Khayom1/NetScope","_blank","noopener"]
+  ],context+" existing destinations and names are unchanged");
+  for(const link of links){
+    assert.ok(link.visible,context+" footer link remains visible");
+    assert.ok(link.underline&&link.style==="solid"&&link.offset>0,
+      context+" resting link is recognizable without color, hover or focus");
+    assert.equal(link.palette,"auto",context+" retain the user's system palette");
+    assert.ok(Number.isFinite(link.ratio)&&link.ratio>=4.5,context+" readable link foreground");
+    assert.equal(await page.getByRole("link",{name:link.name,exact:true}).count(),1);
+    footerLinkObservations.push({...link,context});
+  }
+}
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.NETSCOPE_CHROMIUM,
@@ -1164,6 +1202,7 @@ try {
   }
   // Preferences remain readable and touch-friendly at narrow widths and actual 200% browser text.
   let preferenceCases=0, preferenceForcedCases=0;
+  let footerLinkFocusCases=0;
   const lowestContrast={dark:Infinity,light:Infinity};
   let shortestSelector=Infinity;
   const beforePreferences=requests.length;
@@ -1226,6 +1265,7 @@ try {
               preferenceForcedCases++;
             }
             await observeControlBoundaries(page,["language","theme","target"],contextLabel);
+            await observeFooterLinks(page,packs[locale].openSource,contextLabel);
             // Real Tab traversal in every locale/layout, not a programmatic focus assertion alone.
             await page.locator("#theme").focus();
             await page.keyboard.press("Shift+Tab");
@@ -1239,6 +1279,19 @@ try {
               });
               assert.ok(focus,contextLabel+" keyboard focus: "+selector);
             }
+            // Navigate to each existing link but never activate an external destination.
+            for(const selector of [".foot a:first-of-type",".foot a:last-of-type"]){
+              await page.keyboard.press("Tab");
+              const focus=await page.locator(selector).evaluate(el=>{
+                const css=getComputedStyle(el);
+                return el===document.activeElement&&el.matches(":focus-visible")&&
+                  css.textDecorationLine.includes("underline")&&
+                  parseFloat(css.outlineWidth)>=(matchMedia("(forced-colors: active)").matches?2:3)&&
+                  parseFloat(css.outlineOffset)>=2&&css.outlineStyle==="solid";
+              });
+              assert.ok(focus,contextLabel+" footer link retains native keyboard focus: "+selector);
+              footerLinkFocusCases++;
+            }
           }
         }
       }
@@ -1249,6 +1302,25 @@ try {
   assert.equal(requests.length,beforePreferences,"changing language, theme, text size and focus does not diagnose");
   assert.equal(preferenceCases,120);
   assert.equal(preferenceForcedCases,120);
+  assert.equal(footerLinkFocusCases,480);
+  // Measure the same persistent cue in print for both saved themes and all
+  // translations. Choose the locale in screen mode (print hides those controls).
+  for(const scheme of ["dark","light"]){
+    await page.emulateMedia({media:"screen",forcedColors:"none",colorScheme:scheme});
+    await page.locator("#theme").selectOption(scheme);
+    for(const locale of localeCodes){
+      await page.emulateMedia({media:"screen"});
+      await page.locator("#language").selectOption(locale);
+      await page.emulateMedia({media:"print"});
+      await observeFooterLinks(page,packs[locale].openSource,locale+" "+scheme+" print");
+    }
+  }
+  await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
+  assert.equal(requests.length,beforePreferences,"footer visibility, focus and print never open an external link or diagnose");
+  assert.equal(footerLinkObservations.filter(item=>!item.print&&!item.forced).length,240);
+  assert.equal(footerLinkObservations.filter(item=>!item.print&&item.forced).length,240);
+  assert.equal(footerLinkObservations.filter(item=>item.print).length,60);
+  console.log(`Footer link accessibility: 240 screen + 240 simulated forced-color + 60 print observations, 480 native keyboard focus checks, persistent non-color cue in all 15 languages; minimum text contrast ${Math.min(...footerLinkObservations.map(item=>item.ratio)).toFixed(3)}:1. Existing targets only, no external activations.`);
   console.log(`Preference accessibility: ${preferenceCases} normal + ${preferenceForcedCases} forced-color layouts; minimum placeholder contrast dark ${lowestContrast.dark.toFixed(3)}:1, light ${lowestContrast.light.toFixed(3)}:1; shortest selector ${shortestSelector}px; zero diagnoses.`);
   // The four existing result tiles must adapt to actual browser text preferences:
   // ordinary localized words should not split just because the grid is fixed at two columns.
