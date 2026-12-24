@@ -155,18 +155,24 @@ for a new one. The next diagnosis replaces the displayed report.
 ### Save JSON from the browser
 
 When a diagnosis finishes, open **Technical details (JSON)** and choose
-**Download JSON**. This saves the displayed result without another network
-check. The suggested filename is `netscope-report.json`; it omits the entered
-address, but the JSON contents can still reveal it.
+**Download JSON**. This requests a download of the displayed result without
+another network check. The suggested filename is `netscope-report.json`;
+it omits the entered address, but the JSON contents can still reveal it.
+
+**Download requested** means NetScope asked the browser to save the file;
+it does not confirm the save completed. Check your browser's downloads
+to verify the file is present. If you see **Download unavailable**, select
+and copy the JSON text as an alternative. Neither action runs a new check.
 
 The displayed result is held in the current page, not a saved report
 history. Reloading the page removes the displayed diagnosis, even when
-your language and appearance preferences are remembered. Download a report
-before reloading if you need to refer to those findings later.
+your language and appearance preferences are remembered. Verify you have
+a saved copy before reloading if you need those findings later.
 
-Your browser controls where this file is saved. The private file creation
+Your browser controls where the file is saved. The private file creation
 mode used by the command-line tool does not apply to browser downloads.
-Review the downloaded file and its access permissions before sharing it.
+Review the JSON before sharing it, and check the access permissions of any
+saved copy.
 
 ### Print a report or save it as a PDF
 
