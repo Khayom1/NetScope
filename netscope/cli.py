@@ -249,6 +249,17 @@ def _print_terminal(text: str, stream: TextIO) -> None:
     print(text, file=stream)
 
 
+def _print_offline_text(text: str, stream: TextIO, utf8: bool = False) -> None:
+    """Write existing fixed guidance/status text, with an opt-in UTF-8 byte mode."""
+    binary = getattr(stream, "buffer", None) if utf8 else None
+    if binary is None:
+        # Retain the existing safe escape fallback for injected text-only streams.
+        _print_terminal(text, stream)
+        return
+    binary.write((text + "\n").encode("utf-8"))
+    binary.flush()
+
+
 def _human_value(value: Any) -> str:
     """Indent continuation lines in terminal text only; keep JSON and saves literal."""
     first, *continuation = str(value).replace("\r\n", "\n").split("\n")
@@ -330,6 +341,10 @@ def main() -> None:
         help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az",
     )
     _add_version_option(report_status)
+    report_status.add_argument(
+        "--utf8", action="store_true",
+        help="write localized status text or its read error as UTF-8 with LF (requires --locale)",
+    )
     guide = sub.add_parser(
         "guide", help="show a static offline local report and privacy guide",
     )
@@ -338,6 +353,10 @@ def main() -> None:
         help="guide language: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az (default: en)",
     )
     _add_version_option(guide)
+    guide.add_argument(
+        "--utf8", action="store_true",
+        help="write guide text as UTF-8 with LF, for a UTF-8-aware reader",
+    )
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         _add_version_option(command)
         report = command.add_argument_group(
@@ -354,11 +373,11 @@ def main() -> None:
     if len(sys.argv) > 1 and sys.argv[1] == "guide":
         args, extra = parser.parse_known_args()
         if extra:
-            parser.error("guide accepts only --locale, --help or --version")
+            parser.error("guide accepts only --locale, --utf8, --help or --version")
         from .local_guide import GUIDE_LOCALES, local_report_guide
         if args.locale not in GUIDE_LOCALES:
             parser.error("guide locale must be one of " + ", ".join(GUIDE_LOCALES))
-        _print_terminal(local_report_guide(args.locale), sys.stdout)
+        _print_offline_text(local_report_guide(args.locale), sys.stdout, args.utf8)
         return
 
     if len(sys.argv) > 1 and sys.argv[1] == "report-status":
@@ -369,16 +388,18 @@ def main() -> None:
         from .status_locale import STATUS_TEXT_LOCALES, localized_report_error, localized_status_text
         if args.locale is not None and args.locale not in STATUS_TEXT_LOCALES:
             parser.error("report-status locale must be one of " + ", ".join(STATUS_TEXT_LOCALES))
+        if args.utf8 and args.locale is None:
+            parser.error("report-status --utf8 requires --locale")
         from .local_report_status import status_from_local_report
         try:
             status = status_from_local_report(args.file)
         except (OSError, ValueError):
-            _print_terminal(localized_report_error(args.locale), sys.stderr)
+            _print_offline_text(localized_report_error(args.locale), sys.stderr, args.utf8)
             raise SystemExit(1) from None
         if args.locale is None:
             print_result(status, as_json=True)
         else:
-            _print_terminal(localized_status_text(status["status"], args.locale), sys.stdout)
+            _print_offline_text(localized_status_text(status["status"], args.locale), sys.stdout, args.utf8)
         return
 
     args = parser.parse_args()

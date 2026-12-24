@@ -156,6 +156,65 @@ No live network diagnoses, external dependency installation, browser
 rendering or native ping/traceroute utility checks were included in this
 additional compatibility record.
 
+## Read localized text when a terminal is not UTF-8
+
+If Tajik, Russian, or other non-ASCII text appears as literal
+`\u0440` or similar escapes, the default command is preserving the
+characters safely for your terminal's output encoding. This is not a
+failed diagnosis. Use a UTF-8-aware terminal or text editor. The Web
+interface and the [12 installation guides](quick-start-languages.md) provide
+another way to read the localized instructions. A font may still lack
+some glyphs even if encoding is correct.
+
+For example, with existing Python in a POSIX shell, request actual UTF-8
+text and redirect it to an unused local filename. These commands show
+static guidance or a selected saved status only; neither runs a diagnosis:
+
+```sh
+PYTHONIOENCODING=utf-8 python3 -m netscope guide --locale tg > guide-tg.txt
+PYTHONIOENCODING=utf-8 python3 -m netscope report-status "REPORT.json" --locale tg > status-tg.txt
+```
+
+The examples use ordinary shell redirection (`>` replaces an existing
+file), so choose new output names and keep the input file separate.
+Open the output using UTF-8. Replace `tg` with your preferred supported
+locale: `en`, `tg`, `ru`, `uz`, `tr`, `es`, `fr`, `de`, `pt`, `it`,
+`id`, or `az`. On revisions whose installed command help lists `--utf8`,
+that explicit flag is an alternative for these fixed human-text commands;
+`report-status --utf8` requires `--locale`. Omit the flag on older releases
+and omit both options for canonical status JSON. The flag does not change
+the status or read a new report. See the [sharing guide](status-sharing.md)
+for privacy and format caveats. Windows shell redirection and native terminal
+encodings depend on the shell/version and are not verified by this example.
+
+### Reproduce the restricted-output regression
+
+The source-archive suite above includes an independent ASCII-output
+regression. It uses `LC_ALL=C`, disables Python UTF-8 locale coercion,
+sets `PYTHONIOENCODING=ascii`, and confirms both actual child streams
+have ASCII encoding. It redirects stdout and stderr to temporary local
+files and checks exact escaped bytes for 12 guides, 12 saved-status texts
+and 12 generic missing-file errors, as well as the unchanged canonical
+two-field JSON. Both entry modules run from the source and the package
+extracted into a Unicode/space path (148 child invocations). The synthetic
+report is unchanged, no private fixture marker is echoed and no socket or
+diagnostic subprocess is allowed.
+
+For source versions whose help includes the explicit `--utf8` option,
+run the stronger gate (POSIX shell example):
+
+```sh
+NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1 python3 -m unittest discover -s tests -p 'test_source_archive_cli.py' -v
+```
+
+This gate requires exact UTF-8/LF output for those same localized
+success and failure cases despite the ASCII stream, and checks rejection
+of `report-status --utf8` without a locale (296 child invocations in total
+for this regression). It fails if the flag is missing. Without the
+environment setting, the regression checks the original escaped text
+and JSON contract only, so the basic suite still works on the preceding
+source revision. Test each installed interpreter separately.
+
 ## Record a new platform result
 
 For future tests, record what actually ran rather than marking every

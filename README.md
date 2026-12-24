@@ -131,7 +131,11 @@ start a summary, use the explicit `summary` command instead.
 For a short offline guide to local reports, privacy and status-only sharing,
 run `python -m netscope guide` (English by default) or
 `python -m netscope guide --locale tg`. It prints static guidance without
-opening a report, writing a file or running diagnostics.
+opening a report, writing a file or running diagnostics. If a non-UTF-8
+output encoding shows escaped characters, use
+`python -m netscope guide --locale tg --utf8` with a UTF-8-aware reader.
+The explicit option emits the same guide text as UTF-8 with LF line endings;
+it does not change your terminal encoding or guarantee font support.
 
 See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 12 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
@@ -226,8 +230,14 @@ it omits the entered address, but the JSON contents can still reveal it.
 
 **Download requested** means NetScope asked the browser to save the file;
 it does not confirm the save completed. Check your browser's downloads
-to verify the file is present. If you see **Download unavailable**, select
-and copy the JSON text as an alternative. Neither action runs a new check.
+to verify the file is present. If you see **Download unavailable**, choose
+**Select JSON text** to focus and select the existing full JSON, then use
+your browser or device's normal copy action. You can also focus the JSON
+area and press Ctrl+A (Command+A on macOS) to select only that area.
+Selection does not write to the clipboard, create another file or run a
+new check. Full JSON can contain private addresses and other report
+details; review it before sharing. Use **Share status only** instead when
+just the recorded status is needed.
 
 The displayed result is held in the current page, not a saved report
 history. Reloading the page removes the displayed diagnosis, even when
@@ -411,7 +421,13 @@ The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
 status code alongside a translated label and the same caveat. This is
 only a presentation of the stored status, not a translation or new
 diagnosis of the full report. CLI help and usage errors remain English.
-Omit `--locale` when a script expects the canonical JSON format.
+Omit `--locale` when a script expects the canonical JSON format. For a
+UTF-8-aware reader, `python -m netscope report-status REPORT.json --locale tg --utf8`
+emits the same localized text (and fixed read-error message on stderr) as
+UTF-8 with LF line endings, even if the environment uses a different output
+encoding. Without `--utf8`, the original encoding/escape fallback is unchanged.
+The option requires a supported explicit locale, never changes JSON or status
+codes, and does not create a file or read an additional report.
 
 A report without a recognized summary status produces `unavailable`; its other
 fields are not used to make a new diagnosis. This does not verify who
@@ -480,6 +496,9 @@ See [TESTING.md](TESTING.md) for the test procedure and optional network smoke t
 The [platform verification guide](docs/platform-verification.md) records actual Linux
 CPython 3.12 and 3.13 checkout and extracted-source ZIP checks; other Python versions,
 operating systems and physical devices require their own verification.
+For this revision, the [restricted-output archive regression](docs/platform-verification.md#reproduce-the-restricted-output-regression)
+can explicitly test the opt-in `--utf8` flag under ASCII stream encodings
+by setting `NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8=1`.
 
 ## Technology
 
