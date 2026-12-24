@@ -15,6 +15,8 @@
 
 **[Quick start](#quick-start) · [Features](#capabilities) · [Web interface](#mobile-friendly-web-interface) · [Security](SECURITY.md) · [Testing](TESTING.md)**
 
+**[Installation guide in 9 languages](docs/quick-start-languages.md)**
+
 </div>
 
 ---
