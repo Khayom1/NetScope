@@ -28,6 +28,7 @@ input::placeholder{color:var(--muted);opacity:1}
 .download-note{margin:6px 0 0;color:var(--muted);font-size:0.75rem}
 .status-only{margin-top:14px;border-top:1px solid var(--line);padding-top:4px}
 .status-only label{display:block;color:var(--text);font-size:.8125rem;margin:10px 0 6px}
+.status-only select{display:block;max-width:100%;min-block-size:44px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:inherit}
 .status-only textarea{display:block;width:100%;min-width:0;resize:vertical;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font:.8125rem/1.5 ui-monospace,monospace;overflow-wrap:anywhere}
 .status-only-actions{display:flex;flex-wrap:wrap;gap:8px}
 .status-only-actions button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
@@ -93,12 +94,14 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 <section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><p class="result-draft" id="resultDraft" hidden>The address in the field differs from the submitted address. Edits have not been checked.</p><p class="result-language" id="reportLanguageNote" hidden><span id="reportLanguageLabel">Explanation language:</span> <bdi id="reportLanguageName"></bdi></p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div>
 <details id="statusOnly" class="status-only" hidden>
  <summary>Share status only</summary>
- <p class="download-note" id="statusOnlyNote">Only the completed report’s status and a fixed English caveat are included. No addresses or other report details. This is not an anonymized full report or a security assessment.</p>
+ <p class="download-note" id="statusOnlyNote">Includes only the completed report’s status and a fixed caveat. JSON stays in English; text uses the interface language. No addresses or other report details. This is not an anonymized full report or a security assessment.</p>
+ <label for="statusOnlyFormat" id="statusOnlyFormatLabel">Summary format</label>
+ <select id="statusOnlyFormat" aria-describedby="statusOnlyNote" disabled><option value="json" selected lang="en">JSON (EN)</option><option value="text">Text</option></select>
  <label for="statusOnlyText" id="statusOnlyLabel">Status-only JSON (English)</label>
  <textarea id="statusOnlyText" rows="5" readonly lang="en" aria-describedby="statusOnlyNote"></textarea>
  <div class="status-only-actions">
-  <button type="button" id="copyStatusOnly" aria-describedby="statusOnlyNote">Copy status-only JSON</button>
-  <button type="button" id="downloadStatusOnly" aria-describedby="statusOnlyNote">Download status-only JSON</button>
+  <button type="button" id="copyStatusOnly" disabled aria-describedby="statusOnlyNote">Copy status-only JSON</button>
+  <button type="button" id="downloadStatusOnly" disabled aria-describedby="statusOnlyNote">Download status-only JSON</button>
  </div>
  <p class="download-status" id="statusOnlyFeedback" role="status"></p>
 </details><details id="details" hidden style="margin-top:14px"><summary>Technical details (JSON)</summary><button type="button" class="download-report" id="downloadReport" aria-describedby="downloadNote">Download JSON</button><p class="download-note" id="downloadNote">The file may contain network addresses.</p><p class="download-status" id="downloadStatus" role="status"></p><pre class="raw" id="raw"></pre></details><button type="button" class="clear-result" id="clearResult" hidden>Clear result</button></div></section>
@@ -117,12 +120,21 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}@media(max-width:760px){.gr
 const $=id=>document.getElementById(id);
 const serviceRateLimitMessage="Too many requests. Wait one minute.";
 const words={
-en:{statusOnlyShare:"Share status only",statusOnlyNote:"Only the completed report’s status and a fixed English caveat are included. No addresses or other report details. This is not an anonymized full report or a security assessment.",statusOnlyJson:"Status-only JSON (English)",statusOnlyCopy:"Copy status-only JSON",statusOnlyDownload:"Download status-only JSON",statusOnlyCopied:"Status-only JSON copied.",statusOnlyCopyUnavailable:"Could not copy automatically. Select and copy the JSON text.",license:"MIT License",languageFallback:"New checks use English explanations when the interface language is not supported by the diagnostic service. Earlier reports retain their language.",explanationLanguage:"Explanation language:",downloadRequested:"Download requested. Check your browser’s downloads.",downloadUnavailable:"Download unavailable. You can select and copy the JSON text.",draftNotice:"The address in the field differs from the submitted address. Edits have not been checked.",downloadReport:"Download JSON",downloadNote:"The file may contain network addresses.",clearResult:"Clear result",resultCleared:"Result cleared.",themeLabel:"Appearance",themes:{dark:"Dark",light:"Light",system:"System"},pageTitle:"NetScope — Understand your connection",rateLimited:serviceRateLimitMessage,localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection",checking:"Checking…",cards:[["Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["DNS lookup","Find the IP addresses returned for a hostname."],["TCP port check","Test whether a selected host and port can be reached."],["Ping","Measure packet loss and round-trip delay when ICMP is available."],["IPv6 check","Separate IPv6 DNS records from actual connectivity."],["Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",pingUnavailable:"Result unavailable",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
-ru:{statusOnlyShare:"Поделиться только статусом",statusOnlyNote:"Включены только статус завершённой проверки и фиксированное примечание на английском. Адреса и другие сведения отчёта не включаются. Это не обезличенный полный отчёт и не оценка безопасности.",statusOnlyJson:"JSON только со статусом (английский)",statusOnlyCopy:"Копировать JSON только со статусом",statusOnlyDownload:"Скачать JSON только со статусом",statusOnlyCopied:"JSON только со статусом скопирован.",statusOnlyCopyUnavailable:"Не удалось скопировать автоматически. Выделите и скопируйте текст JSON.",license:"MIT License",languageFallback:"Для неподдерживаемых языков интерфейса новые пояснения формируются на английском. Предыдущие отчёты сохраняют свой язык.",explanationLanguage:"Язык пояснений:",downloadRequested:"Запрошено сохранение файла. Проверьте загрузки браузера.",downloadUnavailable:"Сохранение недоступно. Можно выделить и скопировать текст JSON.",draftNotice:"Адрес в поле отличается от отправленного. Изменения ещё не проверены.",downloadReport:"Скачать JSON",downloadNote:"Файл может содержать сетевые адреса.",clearResult:"Очистить результат",resultCleared:"Результат очищен.",themeLabel:"Оформление",themes:{dark:"Тёмное",light:"Светлое",system:"Как в системе"},pageTitle:"NetScope — Диагностика подключения к интернету",rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.",localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение",checking:"Проверка…",cards:[["Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",pingUnavailable:"Результат недоступен",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
-tg:{statusOnlyShare:"Танҳо ҳолатро мубодила кунед",statusOnlyNote:"Танҳо ҳолати натиҷаи анҷомшуда ва огоҳии собит бо забони англисӣ дохил мешаванд. Суроғаҳо ва дигар ҷузъиёти ҳисобот дохил намешаванд. Ин ҳисоботи пурраи беномшуда ё арзёбии амниятӣ нест.",statusOnlyJson:"JSON-и танҳо ҳолат (англисӣ)",statusOnlyCopy:"Нусхабардории JSON-и танҳо ҳолат",statusOnlyDownload:"Боргирии JSON-и танҳо ҳолат",statusOnlyCopied:"JSON-и танҳо ҳолат нусхабардорӣ шуд.",statusOnlyCopyUnavailable:"Нусхабардории худкор дастрас нест. Матни JSON-ро интихоб ва нусхабардорӣ кунед.",license:"MIT License",languageFallback:"Агар забони интерфейс барои ташхис дастгирӣ нашавад, шарҳҳои нав бо забони англисӣ дода мешаванд. Ҳисоботи пешина забони худро нигоҳ медорад.",explanationLanguage:"Забони шарҳҳо:",downloadRequested:"Боргирӣ дархост шуд. Бахши боргириҳои браузерро бинед.",downloadUnavailable:"Боргирӣ дастрас нест. Метавонед матни JSON-ро интихоб ва нусхабардорӣ кунед.",draftNotice:"Суроға дар майдон аз суроғаи фиристодашуда фарқ мекунад. Тағйирот ҳанӯз санҷида нашудааст.",downloadReport:"Боргирии JSON",downloadNote:"Файл метавонад суроғаҳои шабакаро дар бар гирад.",clearResult:"Пок кардани натиҷа",resultCleared:"Натиҷа пок шуд.",themeLabel:"Намуд",themes:{dark:"Торик",light:"Равшан",system:"Мисли дастгоҳ"},pageTitle:"NetScope — Ташхиси пайвасти интернет",rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.",localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед",checking:"Санҷиш…",cards:[["Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",pingUnavailable:"Натиҷа дастрас нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"},
+en:{statusOnlyFormatLabel:"Summary format",statusOnlyFormatJson:"JSON (EN)",statusOnlyFormatText:"Text",statusOnlyTextLabel:"Status-only text",statusOnlyTextCopy:"Copy status-only text",statusOnlyTextDownload:"Download status-only text",statusOnlyTextCopied:"Status-only text copied.",statusOnlyTextCopyUnavailable:"Could not copy automatically. Select and copy the status text.",statusOnlyTextDownloadUnavailable:"Download unavailable. You can select and copy the status text.",statusOnlyShare:"Share status only",statusOnlyNote:"Includes only the completed report’s status and a fixed caveat. JSON stays in English; text uses the interface language. No addresses or other report details. This is not an anonymized full report or a security assessment.",statusOnlyJson:"Status-only JSON (English)",statusOnlyCopy:"Copy status-only JSON",statusOnlyDownload:"Download status-only JSON",statusOnlyCopied:"Status-only JSON copied.",statusOnlyCopyUnavailable:"Could not copy automatically. Select and copy the JSON text.",license:"MIT License",languageFallback:"New checks use English explanations when the interface language is not supported by the diagnostic service. Earlier reports retain their language.",explanationLanguage:"Explanation language:",downloadRequested:"Download requested. Check your browser’s downloads.",downloadUnavailable:"Download unavailable. You can select and copy the JSON text.",draftNotice:"The address in the field differs from the submitted address. Edits have not been checked.",downloadReport:"Download JSON",downloadNote:"The file may contain network addresses.",clearResult:"Clear result",resultCleared:"Result cleared.",themeLabel:"Appearance",themes:{dark:"Dark",light:"Light",system:"System"},pageTitle:"NetScope — Understand your connection",rateLimited:serviceRateLimitMessage,localUnavailable:"Could not reach the local NetScope service. Check that NetScope is running and try again.",invalidReply:"Could not read the local NetScope service response. Reload the page and try again.",language:"Language",targetCaption:"Diagnosis target:",pill:"PRIVATE · LOCAL",headline:"Internet trouble?<br>Find out why.",intro:"Free network checks with plain-language explanations. Your diagnostics stay on this device.",hostLabel:"Website or host to diagnose",emptyHost:"Enter a website or host to start the diagnosis.",placeholder:"Enter a website, e.g. example.com",button:"Diagnose connection",checking:"Checking…",cards:[["Smart diagnosis","Checks DNS, secure connection, HTTPS and ping, then explains the findings."],["DNS lookup","Find the IP addresses returned for a hostname."],["TCP port check","Test whether a selected host and port can be reached."],["Ping","Measure packet loss and round-trip delay when ICMP is available."],["IPv6 check","Separate IPv6 DNS records from actual connectivity."],["Traceroute","Inspect responding hops towards a destination."]],privacy:"Privacy: the local server listens only on 127.0.0.1. Results are not uploaded. Some networks block ping, so ping failure alone does not mean your internet is down. Only test systems you own or have permission to examine.",technical:"Technical details (JSON)",try:"Try this: ",healthy:"Your secure connection is reachable",problem:"A connection problem was found",limited:"Connection is partly reachable",badge:{healthy:"HEALTHY",limited:"LIMITED",problem:"PROBLEM"},running:"RUNNING",passed:"Passed",failed:"Failed",noReply:"No reply",pingUnavailable:"Result unavailable",partialLoss:"Partial loss",errorTitle:"Could not complete diagnosis",resultTitle:"Diagnosis",footer:"Built by",openSource:"Open source on GitHub",status:"Status"},
+ru:{statusOnlyFormatLabel:"Формат сводки",statusOnlyFormatJson:"JSON (EN)",statusOnlyFormatText:"Текст",statusOnlyTextLabel:"Текст только со статусом",statusOnlyTextCopy:"Копировать текст статуса",statusOnlyTextDownload:"Скачать текст статуса",statusOnlyTextCopied:"Текст статуса скопирован.",statusOnlyTextCopyUnavailable:"Не удалось скопировать автоматически. Выделите и скопируйте текст статуса.",statusOnlyTextDownloadUnavailable:"Сохранение недоступно. Выделите и скопируйте текст статуса.",statusOnlyShare:"Поделиться только статусом",statusOnlyNote:"Включены только статус завершённой проверки и фиксированное примечание. JSON остаётся на английском, текст использует язык интерфейса. Адреса и другие сведения отчёта не включаются. Это не обезличенный полный отчёт и не оценка безопасности.",statusOnlyJson:"JSON только со статусом (английский)",statusOnlyCopy:"Копировать JSON только со статусом",statusOnlyDownload:"Скачать JSON только со статусом",statusOnlyCopied:"JSON только со статусом скопирован.",statusOnlyCopyUnavailable:"Не удалось скопировать автоматически. Выделите и скопируйте текст JSON.",license:"MIT License",languageFallback:"Для неподдерживаемых языков интерфейса новые пояснения формируются на английском. Предыдущие отчёты сохраняют свой язык.",explanationLanguage:"Язык пояснений:",downloadRequested:"Запрошено сохранение файла. Проверьте загрузки браузера.",downloadUnavailable:"Сохранение недоступно. Можно выделить и скопировать текст JSON.",draftNotice:"Адрес в поле отличается от отправленного. Изменения ещё не проверены.",downloadReport:"Скачать JSON",downloadNote:"Файл может содержать сетевые адреса.",clearResult:"Очистить результат",resultCleared:"Результат очищен.",themeLabel:"Оформление",themes:{dark:"Тёмное",light:"Светлое",system:"Как в системе"},pageTitle:"NetScope — Диагностика подключения к интернету",rateLimited:"Слишком много запросов. Подождите одну минуту и повторите попытку.",localUnavailable:"Не удалось связаться с локальной службой NetScope. Убедитесь, что NetScope запущен, и повторите попытку.",invalidReply:"Не удалось прочитать ответ локальной службы NetScope. Обновите страницу и повторите попытку.",language:"Язык",targetCaption:"Проверяемый адрес:",pill:"ПРИВАТНО · ЛОКАЛЬНО",headline:"Проблемы с интернетом?<br>Узнайте причину.",intro:"Бесплатная диагностика сети с понятными объяснениями. Результаты остаются на вашем устройстве.",hostLabel:"Сайт или адрес для проверки",emptyHost:"Введите адрес сайта или имя узла.",placeholder:"Введите сайт, например example.com",button:"Проверить соединение",checking:"Проверка…",cards:[["Умная диагностика","Проверяет DNS, защищённое соединение, HTTPS и Ping, затем объясняет результаты."],["Проверка DNS","Показывает IP-адреса, полученные для имени сайта."],["Проверка TCP-порта","Проверяет доступность выбранного адреса и порта."],["Ping","Измеряет потерю пакетов и задержку, если ICMP доступен."],["Проверка IPv6","Разделяет наличие IPv6-записей DNS и реальное подключение."],["Traceroute","Показывает отвечающие узлы на пути к адресу."]],privacy:"Конфиденциальность: локальный сервер доступен только через 127.0.0.1. Результаты никуда не отправляются. Некоторые сети блокируют Ping, поэтому отсутствие ответа не означает отсутствие интернета. Проверяйте только свои системы или те, на проверку которых у вас есть разрешение.",technical:"Технические данные (JSON)",try:"Что сделать: ",healthy:"Защищённое соединение доступно",problem:"Обнаружена проблема с соединением",limited:"Соединение доступно частично",badge:{healthy:"ДОСТУПНО",limited:"ЧАСТИЧНО ДОСТУПНО",problem:"ПРОБЛЕМА"},running:"ПРОВЕРКА",passed:"Успешно",failed:"Ошибка",noReply:"Нет ответа",pingUnavailable:"Результат недоступен",partialLoss:"Частичная потеря",errorTitle:"Не удалось завершить проверку",resultTitle:"Результат диагностики",footer:"Создатель",openSource:"Открытый код на GitHub",status:"Статус"},
+tg:{statusOnlyFormatLabel:"Шакли хулоса",statusOnlyFormatJson:"JSON (EN)",statusOnlyFormatText:"Матн",statusOnlyTextLabel:"Матни танҳо ҳолат",statusOnlyTextCopy:"Нусхабардории матни ҳолат",statusOnlyTextDownload:"Боргирии матни ҳолат",statusOnlyTextCopied:"Матни ҳолат нусхабардорӣ шуд.",statusOnlyTextCopyUnavailable:"Нусхабардории худкор дастрас нест. Матни ҳолатро интихоб ва нусхабардорӣ кунед.",statusOnlyTextDownloadUnavailable:"Боргирӣ дастрас нест. Метавонед матни ҳолатро интихоб ва нусхабардорӣ кунед.",statusOnlyShare:"Танҳо ҳолатро мубодила кунед",statusOnlyNote:"Танҳо ҳолати натиҷаи анҷомшуда ва огоҳии собит дохил мешаванд. JSON бо забони англисӣ мемонад; матн бо забони интерфейс аст. Суроғаҳо ва дигар ҷузъиёти ҳисобот дохил намешаванд. Ин ҳисоботи пурраи беномшуда ё арзёбии амниятӣ нест.",statusOnlyJson:"JSON-и танҳо ҳолат (англисӣ)",statusOnlyCopy:"Нусхабардории JSON-и танҳо ҳолат",statusOnlyDownload:"Боргирии JSON-и танҳо ҳолат",statusOnlyCopied:"JSON-и танҳо ҳолат нусхабардорӣ шуд.",statusOnlyCopyUnavailable:"Нусхабардории худкор дастрас нест. Матни JSON-ро интихоб ва нусхабардорӣ кунед.",license:"MIT License",languageFallback:"Агар забони интерфейс барои ташхис дастгирӣ нашавад, шарҳҳои нав бо забони англисӣ дода мешаванд. Ҳисоботи пешина забони худро нигоҳ медорад.",explanationLanguage:"Забони шарҳҳо:",downloadRequested:"Боргирӣ дархост шуд. Бахши боргириҳои браузерро бинед.",downloadUnavailable:"Боргирӣ дастрас нест. Метавонед матни JSON-ро интихоб ва нусхабардорӣ кунед.",draftNotice:"Суроға дар майдон аз суроғаи фиристодашуда фарқ мекунад. Тағйирот ҳанӯз санҷида нашудааст.",downloadReport:"Боргирии JSON",downloadNote:"Файл метавонад суроғаҳои шабакаро дар бар гирад.",clearResult:"Пок кардани натиҷа",resultCleared:"Натиҷа пок шуд.",themeLabel:"Намуд",themes:{dark:"Торик",light:"Равшан",system:"Мисли дастгоҳ"},pageTitle:"NetScope — Ташхиси пайвасти интернет",rateLimited:"Дархостҳо аз ҳад зиёданд. Як дақиқа интизор шавед ва боз кӯшиш кунед.",localUnavailable:"Ба хидмати маҳаллии NetScope пайваст шуда натавонистем. Санҷед, ки NetScope кор мекунад ва боз кӯшиш кунед.",invalidReply:"Ҷавоби хидмати маҳаллии NetScope хонда нашуд. Саҳифаро аз нав бор кунед ва боз кӯшиш кунед.",language:"Забон",targetCaption:"Суроғаи санҷиш:",pill:"МАХФӢ · МАҲАЛЛӢ",headline:"Интернет мушкил дорад?<br>Сабабашро ёбед.",intro:"Санҷиши ройгони шабака бо шарҳи фаҳмо. Натиҷаҳо дар ҳамин дастгоҳ мемонанд.",hostLabel:"Сомона ё суроға барои санҷиш",emptyHost:"Номи сомона ё суроғаи онро ворид кунед.",placeholder:"Сомонаро нависед, масалан example.com",button:"Пайвастро санҷед",checking:"Санҷиш…",cards:[["Ташхиси ҳушманд","DNS, пайвасти бехатар, HTTPS ва Ping-ро месанҷад ва натиҷаро мефаҳмонад."],["Санҷиши DNS","Суроғаҳои IP-и гирифташуда барои номи сомонаро нишон медиҳад."],["Санҷиши порти TCP","Дастрасии суроға ва порти интихобшударо месанҷад."],["Ping","Талафи бастаҳо ва таъхири ҷавобро ҳангоми дастрас будани ICMP чен мекунад."],["Санҷиши IPv6","Сабтҳои DNS-и IPv6-ро аз пайвасти воқеӣ ҷудо месанҷад."],["Traceroute","Гиреҳҳои ҷавобдиҳандаи масири шабакаро нишон медиҳад."]],privacy:"Махфият: сервери маҳаллӣ танҳо дар 127.0.0.1 кор мекунад. Натиҷаҳо ба интернет фиристода намешаванд. Баъзе шабакаҳо Ping-ро мебанданд; набудани ҷавоби Ping маънои қатъ будани интернетро надорад. Танҳо системаҳои худ ё системаҳои иҷозатдодашударо санҷед.",technical:"Маълумоти техникӣ (JSON)",try:"Чӣ кор кунед: ",healthy:"Пайвасти бехатар дастрас аст",problem:"Мушкилоти пайвастшавӣ ёфт шуд",limited:"Пайвастшавӣ қисман дастрас аст",badge:{healthy:"ДАСТРАС",limited:"ҚИСМАН ДАСТРАС",problem:"МУШКИЛ"},running:"САНҶИШ",passed:"Муваффақ",failed:"Ноком",noReply:"Ҷавоб нест",pingUnavailable:"Натиҷа дастрас нест",partialLoss:"Талафи қисмӣ",errorTitle:"Санҷиш анҷом наёфт",resultTitle:"Натиҷаи ташхис",footer:"Сохтааст",openSource:"Рамзи кушода дар GitHub",status:"Ҳолат"},
   "uz-Latn":{
+  statusOnlyFormatLabel:"Qisqa hisobot formati",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"Matn",
+  statusOnlyTextLabel:"Faqat holat matni",
+  statusOnlyTextCopy:"Holat matnini nusxalash",
+  statusOnlyTextDownload:"Holat matnini yuklab olish",
+  statusOnlyTextCopied:"Holat matni nusxalandi.",
+  statusOnlyTextCopyUnavailable:"Avtomatik nusxalash imkoni bo‘lmadi. Holat matnini belgilang va nusxalang.",
+  statusOnlyTextDownloadUnavailable:"Yuklab olish imkoni yo‘q. Holat matnini belgilab, nusxalashingiz mumkin.",
   statusOnlyShare:"Faqat holatni ulashish",
-  statusOnlyNote:"Faqat yakunlangan tekshiruv holati va ingliz tilidagi o‘zgarmas izoh kiritiladi. Manzillar va hisobotning boshqa tafsilotlari kiritilmaydi. Bu anonimlashtirilgan to‘liq hisobot yoki xavfsizlik bahosi emas.",
+  statusOnlyNote:"Faqat yakunlangan tekshiruv holati va o‘zgarmas izoh kiritiladi. JSON ingliz tilida qoladi; matn interfeys tilida bo‘ladi. Manzillar va hisobotning boshqa tafsilotlari kiritilmaydi. Bu anonimlashtirilgan to‘liq hisobot yoki xavfsizlik bahosi emas.",
   statusOnlyJson:"Faqat holat JSON fayli (ingliz tilida)",
   statusOnlyCopy:"Faqat holat JSON faylini nusxalash",
   statusOnlyDownload:"Faqat holat JSON faylini yuklab olish",
@@ -175,8 +187,17 @@ tg:{statusOnlyShare:"Танҳо ҳолатро мубодила кунед",stat
   explanationLanguage:"Izohlar tili:",
 },
   "tr":{
+  statusOnlyFormatLabel:"Özet biçimi",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"Metin",
+  statusOnlyTextLabel:"Yalnızca durum metni",
+  statusOnlyTextCopy:"Durum metnini kopyala",
+  statusOnlyTextDownload:"Durum metnini indir",
+  statusOnlyTextCopied:"Durum metni kopyalandı.",
+  statusOnlyTextCopyUnavailable:"Otomatik kopyalama yapılamadı. Durum metnini seçip kopyalayın.",
+  statusOnlyTextDownloadUnavailable:"İndirme yapılamadı. Durum metnini seçip kopyalayabilirsiniz.",
   statusOnlyShare:"Yalnızca durumu paylaş",
-  statusOnlyNote:"Yalnızca tamamlanan raporun durumu ve İngilizce sabit bir açıklama yer alır. Adresler veya diğer rapor ayrıntıları dahil edilmez. Bu, anonimleştirilmiş tam bir rapor veya güvenlik değerlendirmesi değildir.",
+  statusOnlyNote:"Yalnızca tamamlanan raporun durumu ve sabit bir açıklama yer alır. JSON İngilizce kalır; metin arayüz dilini kullanır. Adresler veya başka rapor ayrıntıları dahil edilmez. Bu, anonimleştirilmiş tam bir rapor veya güvenlik değerlendirmesi değildir.",
   statusOnlyJson:"Yalnızca durum JSON’u (İngilizce)",
   statusOnlyCopy:"Yalnızca durum JSON’unu kopyala",
   statusOnlyDownload:"Yalnızca durum JSON’unu indir",
@@ -229,8 +250,17 @@ tg:{statusOnlyShare:"Танҳо ҳолатро мубодила кунед",stat
   explanationLanguage:"Açıklama dili:",
 },
   "es":{
+  statusOnlyFormatLabel:"Formato del resumen",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"Texto",
+  statusOnlyTextLabel:"Texto de solo estado",
+  statusOnlyTextCopy:"Copiar texto del estado",
+  statusOnlyTextDownload:"Descargar texto del estado",
+  statusOnlyTextCopied:"Texto del estado copiado.",
+  statusOnlyTextCopyUnavailable:"No se pudo copiar automáticamente. Selecciona y copia el texto del estado.",
+  statusOnlyTextDownloadUnavailable:"No se pudo descargar. Puedes seleccionar y copiar el texto del estado.",
   statusOnlyShare:"Compartir solo el estado",
-  statusOnlyNote:"Solo se incluyen el estado del informe completado y una advertencia fija en inglés. No se incluyen direcciones ni otros detalles del informe. No es un informe completo anonimizado ni una evaluación de seguridad.",
+  statusOnlyNote:"Solo se incluyen el estado del informe completado y una advertencia fija. El JSON permanece en inglés; el texto utiliza el idioma de la interfaz. No se incluyen direcciones ni otros detalles del informe. No es un informe completo anonimizado ni una evaluación de seguridad.",
   statusOnlyJson:"JSON de solo estado (inglés)",
   statusOnlyCopy:"Copiar JSON de solo estado",
   statusOnlyDownload:"Descargar JSON de solo estado",
@@ -283,8 +313,17 @@ tg:{statusOnlyShare:"Танҳо ҳолатро мубодила кунед",stat
   explanationLanguage:"Idioma de las explicaciones:",
 },
   "fr":{
+  statusOnlyFormatLabel:"Format du résumé",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"Texte",
+  statusOnlyTextLabel:"Texte du statut seul",
+  statusOnlyTextCopy:"Copier le texte du statut",
+  statusOnlyTextDownload:"Télécharger le texte du statut",
+  statusOnlyTextCopied:"Texte du statut copié.",
+  statusOnlyTextCopyUnavailable:"La copie automatique a échoué. Sélectionnez et copiez le texte du statut.",
+  statusOnlyTextDownloadUnavailable:"Le téléchargement est indisponible. Sélectionnez et copiez le texte du statut.",
   statusOnlyShare:"Partager uniquement le statut",
-  statusOnlyNote:"Seuls le statut du rapport terminé et un avertissement fixe en anglais sont inclus. Aucune adresse ni autre information du rapport n’est incluse. Ce n’est ni un rapport complet anonymisé ni une évaluation de sécurité.",
+  statusOnlyNote:"Seuls le statut du rapport terminé et un avertissement fixe sont inclus. Le JSON reste en anglais ; le texte utilise la langue de l’interface. Aucune adresse ni autre information du rapport n’est incluse. Ce n’est ni un rapport complet anonymisé ni une évaluation de sécurité.",
   statusOnlyJson:"JSON du statut seul (anglais)",
   statusOnlyCopy:"Copier le JSON du statut seul",
   statusOnlyDownload:"Télécharger le JSON du statut seul",
@@ -337,8 +376,17 @@ tg:{statusOnlyShare:"Танҳо ҳолатро мубодила кунед",stat
   explanationLanguage:"Langue des explications :",
 },
   "de":{
+  statusOnlyFormatLabel:"Zusammenfassungsformat",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"Text",
+  statusOnlyTextLabel:"Nur-Status-Text",
+  statusOnlyTextCopy:"Statustext kopieren",
+  statusOnlyTextDownload:"Statustext herunterladen",
+  statusOnlyTextCopied:"Statustext kopiert.",
+  statusOnlyTextCopyUnavailable:"Automatisches Kopieren war nicht möglich. Wählen Sie den Statustext aus und kopieren Sie ihn.",
+  statusOnlyTextDownloadUnavailable:"Der Download ist nicht verfügbar. Wählen Sie den Statustext aus und kopieren Sie ihn.",
   statusOnlyShare:"Nur den Status teilen",
-  statusOnlyNote:"Enthalten sind nur der Status des abgeschlossenen Berichts und ein fester Hinweis auf Englisch. Adressen und andere Berichtsdetails sind nicht enthalten. Dies ist weder ein anonymisierter vollständiger Bericht noch eine Sicherheitsbewertung.",
+  statusOnlyNote:"Enthalten sind nur der Status des abgeschlossenen Berichts und ein fester Hinweis. JSON bleibt auf Englisch; der Text folgt der Oberflächensprache. Adressen und andere Berichtsdetails sind nicht enthalten. Dies ist weder ein anonymisierter vollständiger Bericht noch eine Sicherheitsbewertung.",
   statusOnlyJson:"Nur-Status-JSON (Englisch)",
   statusOnlyCopy:"Nur-Status-JSON kopieren",
   statusOnlyDownload:"Nur-Status-JSON herunterladen",
@@ -391,8 +439,17 @@ tg:{statusOnlyShare:"Танҳо ҳолатро мубодила кунед",stat
   explanationLanguage:"Sprache der Erklärungen:",
 },
   "pt":{
+  statusOnlyFormatLabel:"Formato do resumo",
+  statusOnlyFormatJson:"JSON (EN)",
+  statusOnlyFormatText:"Texto",
+  statusOnlyTextLabel:"Texto apenas com o estado",
+  statusOnlyTextCopy:"Copiar texto do estado",
+  statusOnlyTextDownload:"Baixar texto do estado",
+  statusOnlyTextCopied:"Texto do estado copiado.",
+  statusOnlyTextCopyUnavailable:"Não foi possível copiar automaticamente. Selecione e copie o texto do estado.",
+  statusOnlyTextDownloadUnavailable:"Não foi possível baixar. Selecione e copie o texto do estado.",
   statusOnlyShare:"Compartilhar apenas o estado",
-  statusOnlyNote:"São incluídos apenas o estado do relatório concluído e uma ressalva fixa em inglês. Endereços e outros detalhes do relatório não são incluídos. Não é um relatório completo anonimizado nem uma avaliação de segurança.",
+  statusOnlyNote:"São incluídos apenas o estado do relatório concluído e uma ressalva fixa. O JSON permanece em inglês; o texto usa o idioma da interface. Endereços e outros detalhes do relatório não são incluídos. Não é um relatório completo anonimizado nem uma avaliação de segurança.",
   statusOnlyJson:"JSON apenas com o estado (inglês)",
   statusOnlyCopy:"Copiar JSON apenas com o estado",
   statusOnlyDownload:"Baixar JSON apenas com o estado",
@@ -468,6 +525,101 @@ let statusOnlyFeedback="";
 // Keep the fixed summary identical in vocabulary to the CLI, without reading other fields.
 const statusOnlyCaveat="Status only; not a full diagnostic report or a security assessment.";
 const statusOnlyValues=["healthy","limited","problem"];
+// The fixed labels mirror status_locale.py; the UI's uz-Latn uses the CLI's uz pack.
+// The canonical code is never translated, and no new diagnostic meaning is inferred.
+const statusOnlyTextPacks={
+  "en": [
+    "Status",
+    {
+      "healthy": "Healthy",
+      "limited": "Limited",
+      "problem": "Problem",
+      "unavailable": "Recorded status unavailable"
+    },
+    null
+  ],
+  "tg": [
+    "Ҳолат",
+    {
+      "healthy": "Дастрас",
+      "limited": "Қисман дастрас",
+      "problem": "Мушкил",
+      "unavailable": "Ҳолати сабтшуда дастрас нест"
+    },
+    "Ин танҳо ҳолат аст, на ҳисоботи пурраи ташхисӣ ва на арзёбии амниятӣ."
+  ],
+  "ru": [
+    "Статус",
+    {
+      "healthy": "Доступно",
+      "limited": "Частично доступно",
+      "problem": "Проблема",
+      "unavailable": "Записанный статус недоступен"
+    },
+    "Только статус; это не полный диагностический отчёт и не оценка безопасности."
+  ],
+  "uz-Latn": [
+    "Holat",
+    {
+      "healthy": "Mavjud",
+      "limited": "Qisman mavjud",
+      "problem": "Muammo",
+      "unavailable": "Qayd etilgan holat mavjud emas"
+    },
+    "Faqat holat; bu to‘liq diagnostika hisoboti yoki xavfsizlik bahosi emas."
+  ],
+  "tr": [
+    "Durum",
+    {
+      "healthy": "Erişilebilir",
+      "limited": "Kısmi erişim",
+      "problem": "Sorun",
+      "unavailable": "Kayıtlı durum mevcut değil"
+    },
+    "Yalnızca durum; tam bir tanılama raporu veya güvenlik değerlendirmesi değildir."
+  ],
+  "es": [
+    "Estado",
+    {
+      "healthy": "Accesible",
+      "limited": "Parcial",
+      "problem": "Problema",
+      "unavailable": "Estado registrado no disponible"
+    },
+    "Solo el estado; no es un informe completo de diagnóstico ni una evaluación de seguridad."
+  ],
+  "fr": [
+    "Statut",
+    {
+      "healthy": "Accessible",
+      "limited": "Partiel",
+      "problem": "Problème",
+      "unavailable": "Statut enregistré indisponible"
+    },
+    "Statut uniquement ; il ne s’agit ni d’un rapport de diagnostic complet ni d’une évaluation de sécurité."
+  ],
+  "de": [
+    "Status",
+    {
+      "healthy": "Erreichbar",
+      "limited": "Teilweise",
+      "problem": "Problem",
+      "unavailable": "Gespeicherter Status nicht verfügbar"
+    },
+    "Nur der Status; dies ist weder ein vollständiger Diagnosebericht noch eine Sicherheitsbewertung."
+  ],
+  "pt": [
+    "Estado",
+    {
+      "healthy": "Acessível",
+      "limited": "Parcial",
+      "problem": "Problema",
+      "unavailable": "Estado registrado indisponível"
+    },
+    "Apenas o estado; não é um relatório completo de diagnóstico nem uma avaliação de segurança."
+  ]
+};
+let statusOnlyPresentation="",statusOnlyRevision=0;
 function setActionLabel(t,pending=false){
  $("diagnoseLabel").textContent=pending?t.checking:t.button;
  $("diagnoseGlyph").textContent=pending?"":" ↗";
@@ -527,10 +679,7 @@ function applyLanguage(){
  $("details").querySelector("summary").textContent=t.technical;
  $("statusOnly").querySelector("summary").textContent=t.statusOnlyShare;
  $("statusOnlyNote").textContent=t.statusOnlyNote;
- $("statusOnlyLabel").textContent=t.statusOnlyJson;
- $("copyStatusOnly").textContent=t.statusOnlyCopy;
- $("downloadStatusOnly").textContent=t.statusOnlyDownload;
- updateStatusOnlyFeedback(t);
+ updateStatusOnlyPresentation(t);
  $("downloadReport").textContent=t.downloadReport;
  $("downloadNote").textContent=t.downloadNote;
  updateDownloadFeedback(t);
@@ -616,44 +765,72 @@ function updateDownloadFeedback(t=words[lang]){
 function updateStatusOnlyFeedback(t=words[lang]){
  $("statusOnlyFeedback").textContent=statusOnlyFeedback?t[statusOnlyFeedback]:"";
 }
-function statusOnlyPayload(){
- if(completed?.kind!=="result"||$("result").getAttribute("aria-busy")!=="false")return "";
- const status=completed.data.status;
- return JSON.stringify({status:statusOnlyValues.includes(status)?status:"unavailable",note:statusOnlyCaveat},null,2);
+function statusOnlyFormat(){
+ return $("statusOnlyFormat").value==="text"?"text":"json";
 }
-function openStatusOnlyPayload(){
+function statusOnlyPayload(format=statusOnlyFormat()){
+ if(completed?.kind!=="result"||$("result").getAttribute("aria-busy")!=="false")return "";
+ const status=completed.data.status,code=statusOnlyValues.includes(status)?status:"unavailable";
+ if(format==="text"){
+  const [heading,labels,caveat]=statusOnlyTextPacks[lang];
+  return heading+": "+code+" ("+labels[code]+")\n"+(caveat??statusOnlyCaveat);
+ }
+ return JSON.stringify({status:code,note:statusOnlyCaveat},null,2);
+}
+function updateStatusOnlyPresentation(t=words[lang]){
+ const choice=$("statusOnlyFormat"),format=statusOnlyFormat(),isText=format==="text",
+  previewLanguage=isText?lang:"en",presentation=format+":"+previewLanguage;
+ if(presentation!==statusOnlyPresentation){
+  statusOnlyPresentation=presentation;statusOnlyRevision++;statusOnlyFeedback="";
+ }
+ $("statusOnlyFormatLabel").textContent=t.statusOnlyFormatLabel;
+ choice.options[0].textContent=t.statusOnlyFormatJson;
+ choice.options[1].textContent=t.statusOnlyFormatText;
+ $("statusOnlyLabel").textContent=isText?t.statusOnlyTextLabel:t.statusOnlyJson;
+ $("copyStatusOnly").textContent=isText?t.statusOnlyTextCopy:t.statusOnlyCopy;
+ $("downloadStatusOnly").textContent=isText?t.statusOnlyTextDownload:t.statusOnlyDownload;
+ const text=$("statusOnlyText"),payload=statusOnlyPayload(format);
+ text.lang=previewLanguage;
+ if(text.value!==payload)text.value=payload;
+ updateStatusOnlyFeedback(t);
+}
+function openStatusOnlyPayload(format=statusOnlyFormat()){
  const share=$("statusOnly");
- return share.hidden||!share.open?"":statusOnlyPayload();
+ return share.hidden||!share.open?"":statusOnlyPayload(format);
 }
 function showStatusOnly(){
- const payload=statusOnlyPayload();
- $("statusOnlyText").value=payload;
- $("statusOnly").hidden=!payload;
+ const available=!!statusOnlyPayload();
+ $("statusOnly").hidden=!available;
+ $("statusOnlyFormat").disabled=!available;
+ $("copyStatusOnly").disabled=!available;
+ $("downloadStatusOnly").disabled=!available;
+ updateStatusOnlyPresentation();
 }
 async function copyStatusOnly(){
- const payload=openStatusOnlyPayload();
+ const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
- const snapshot=completed;
- let feedback="statusOnlyCopied";
+ const snapshot=completed,revision=statusOnlyRevision,isText=format==="text";
+ let feedback=isText?"statusOnlyTextCopied":"statusOnlyCopied";
  // A user click may write only this fixed summary. No permissions prompt workaround.
  try{await navigator.clipboard.writeText(payload)}
- catch{feedback="statusOnlyCopyUnavailable"}
- // A late clipboard promise must not revive feedback for a dismissed/replaced result.
- if(completed!==snapshot)return;
+ catch{feedback=isText?"statusOnlyTextCopyUnavailable":"statusOnlyCopyUnavailable"}
+ // Late clipboard feedback must never describe a replaced report, format or text language.
+ if(completed!==snapshot||statusOnlyRevision!==revision)return;
  statusOnlyFeedback=feedback;updateStatusOnlyFeedback();
 }
 function downloadStatusOnly(){
- const payload=openStatusOnlyPayload();
+ const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
+ const isText=format==="text";
  let url="",link=null;
  try{
-  url=URL.createObjectURL(new Blob([payload],{type:"application/json"}));
+  url=URL.createObjectURL(new Blob([payload],{type:isText?"text/plain;charset=utf-8":"application/json"}));
   link=node("a","");
-  link.href=url;link.download="netscope-status.json";link.hidden=true;
+  link.href=url;link.download=isText?"netscope-status.txt":"netscope-status.json";link.hidden=true;
   document.body.append(link);link.click();
   statusOnlyFeedback="downloadRequested";
  }catch{
-  statusOnlyFeedback="downloadUnavailable";
+  statusOnlyFeedback=isText?"statusOnlyTextDownloadUnavailable":"downloadUnavailable";
  }finally{
   if(link)link.remove();
   if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -667,7 +844,9 @@ function clearResultContents(){
  downloadFeedback="";updateDownloadFeedback();
  const share=$("statusOnly");
  share.open=false;share.hidden=true;$("statusOnlyText").value="";
- statusOnlyFeedback="";updateStatusOnlyFeedback();
+ $("statusOnlyFormat").value="json";$("statusOnlyFormat").disabled=true;
+ $("copyStatusOnly").disabled=true;$("downloadStatusOnly").disabled=true;
+ statusOnlyRevision++;statusOnlyFeedback="";updateStatusOnlyPresentation();
  $("clearResult").hidden=true;
 }
 function downloadReport(){
@@ -775,6 +954,10 @@ else systemLight.addListener(followSystemTheme);
 $("diagnose").addEventListener("click",diagnose);
 $("clearResult").addEventListener("click",dismissResult);
 $("downloadReport").addEventListener("click",downloadReport);
+$("statusOnlyFormat").addEventListener("change",()=>{
+ if($("statusOnly").hidden){$("statusOnlyFormat").value="json";return}
+ updateStatusOnlyPresentation();
+});
 $("copyStatusOnly").addEventListener("click",copyStatusOnly);
 $("downloadStatusOnly").addEventListener("click",downloadStatusOnly);
 $("target").addEventListener("keydown",e=>{
