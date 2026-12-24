@@ -19,6 +19,41 @@ from . import __version__ as VERSION
 
 SAVED_REPORT_FORMATS = ("json", "text", "markdown")
 
+# English, ASCII-only help for the existing offline presentation choices.
+# The locale catalogs and command validation remain unchanged.
+_OFFLINE_LOCALE_NAMES = (
+    ("en", "English"),
+    ("tg", "Tajik"),
+    ("ru", "Russian"),
+    ("uz", "Uzbek (Latin script)"),
+    ("tr", "Turkish"),
+    ("es", "Spanish"),
+    ("fr", "French"),
+    ("de", "German"),
+    ("pt", "Portuguese"),
+    ("it", "Italian"),
+    ("id", "Indonesian"),
+    ("az", "Azerbaijani (Latin script)"),
+    ("zh", "Simplified Chinese"),
+    ("hi", "Hindi"),
+    ("ja", "Japanese"),
+)
+_OFFLINE_LOCALE_HELP = "\n".join((
+    "Available CLI locale codes:",
+    *(f"  {code}  {name}" for code, name in _OFFLINE_LOCALE_NAMES),
+    "",
+    "Use CLI codes, not Web language tags:",
+    "  uz (Web tag: uz-Latn)",
+    "  zh (Web tag: zh-Hans)",
+    "",
+    "Language coverage:",
+    "  Guide and saved-status text: all 15.",
+    "  Read error: explicit CLI locale.",
+    "  Help and usage errors: English.",
+    "  Diagnosis explanations: en, tg, ru.",
+    "  Other Web locales: English fallback.",
+))
+
 
 def get_local_ip() -> str:
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -368,6 +403,7 @@ def main() -> None:
     )
     report_status = sub.add_parser(
         "report-status", help="show just the existing status from one saved local JSON report",
+        epilog=_OFFLINE_LOCALE_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     report_status.add_argument(
         "file", metavar="FILE",
@@ -384,6 +420,7 @@ def main() -> None:
     )
     guide = sub.add_parser(
         "guide", help="show a static offline local report and privacy guide",
+        epilog=_OFFLINE_LOCALE_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     guide.add_argument(
         "--locale", metavar="LOCALE", default="en",

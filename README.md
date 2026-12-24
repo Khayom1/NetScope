@@ -150,6 +150,9 @@ for the distinction between local rate limiting and a received HTTP response.
 15 languages are available for the web interface, installation guides,
 status-sharing guides, static offline CLI guide and saved-status text.
 The generic saved-report read error follows the same explicit CLI locale.
+The offline commands `guide --help` and `report-status --help` list the
+English language names alongside their CLI codes without reading a report.
+Use the CLI codes below, not the Web tags `uz-Latn` or `zh-Hans`.
 
 | Language | CLI locale | Web language tag | Installation guide | Diagnosis explanations |
 | --- | --- | --- | --- | --- |
