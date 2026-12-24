@@ -49,7 +49,7 @@ A successful check is not a security assessment.
 | **Ping** | Reports ICMP reachability and parses packet-loss and latency statistics when the system ping utility is available. |
 | **IPv6 diagnostics** | Separates IPv6 DNS record availability from actual TCP/443 connectivity. |
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
-| **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download and print/PDF. |
+| **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download, status-only copy/download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
 | **Multilingual experience** | Nine web-interface languages and nine installation-guide languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
@@ -224,6 +224,15 @@ mode used by the command-line tool does not apply to browser downloads.
 Review the JSON before sharing it, and check the access permissions of any
 saved copy.
 
+### Share just the completed status
+
+Expand **Share status only** beneath the completed result, review the
+two-field preview, then copy or download the summary. It omits addresses and other report details,
+does not rerun the diagnosis, and is not a full anonymized report.
+See the [status-sharing guide in nine languages](docs/status-sharing.md)
+for the exact controls, older-version fallback and local saved-JSON
+workflow.
+
 ### Print a report or save it as a PDF
 
 Use the browser's Print or Save as PDF action after the diagnosis finishes.
@@ -349,6 +358,29 @@ summary, **not an anonymized full report** or a way to remove information
 from an existing file. Review what you share, including any terminal
 history that may contain the address you typed.
 
+#### Share the status of an already saved JSON report
+
+To get the same short summary from an existing local JSON report without
+running another diagnosis, use:
+
+```bash
+python -m netscope report-status REPORT.json
+```
+
+Replace `REPORT.json` with the one report file you chose on your device
+(quote the path if it contains spaces; use `--` before a name starting
+with a dash). The command opens only a regular UTF-8 JSON file of at most
+1 MiB. URLs, network-share paths, symlinks, directories and other special
+files are not accepted; choose a file stored locally, not a remote mount.
+
+Only the fixed status and caveat are written to stdout as JSON. A report
+without a recognized summary status produces `unavailable`; its other
+fields are not used to make a new diagnosis. This does not verify who
+created the file or whether its recorded status is accurate or current.
+Unreadable, malformed or oversized files produce a generic error (exit `1`) without printing the
+path or report contents. No output file is created, no input is changed,
+and no request or diagnostic is made.
+
 For more detailed support, share only a relevant finding or HTTP code
 rather than the full report. Before sharing a saved file or screenshot,
 review it for hostnames, IP addresses and error text.
@@ -430,7 +462,9 @@ NetScope/
 │       └── index.html      # Responsive multilingual web interface
 ├── docs/
 │   ├── quick-start-languages.md # Localized setup guides
-│   └── peer-comparison.md       # Evidence-based peer reference and UX priorities
+│   ├── peer-comparison.md       # Evidence-based peer reference and UX priorities
+│   ├── platform-verification.md # Actual and unverified platform evidence
+│   └── status-sharing.md        # Privacy-conscious sharing guide in nine languages
 ├── tests/                  # Unit tests
 ├── scripts/test.sh         # Local quality checks
 ├── assets/
@@ -451,18 +485,21 @@ links to their official documentation, records what NetScope already offers,
 and separates observed limitations from proposals. GitHub stars are a
 visibility signal, not proof of best-in-class quality or feature parity.
 
+Already implemented and verified with local fixtures: improved first-visit
+placeholder contrast and language/appearance control height; CLI status-only
+output and historic saved-JSON status extraction; browser status-only
+copy/download; and a [platform verification guide](docs/platform-verification.md)
+with observed Linux results and separate untested environments.
+
 Near-term **proposed** user-experience priorities:
 
-1. Improve first-visit text contrast, control comfort and accessibility.
-2. Extend the existing CLI status-only output to a simple, user-requested
-   browser presentation without exposing private report details.
-3. Make human-readable browser report export easier while keeping JSON and
+1. Make human-readable browser report export easier while keeping JSON and
    print/PDF options.
-4. Add concise localized in-app usage and report-management guidance.
-5. Record actual offline compatibility results by platform and browser.
+2. Add concise localized in-app usage and report-management guidance.
+3. Record more actual offline compatibility results by platform and browser.
 
-These are planned improvements, not claims of implemented functionality.
-The acceptance criteria are in the [peer comparison](docs/peer-comparison.md#priorities-and-acceptance).
+The implemented changes and remaining acceptance criteria are in the
+[peer comparison](docs/peer-comparison.md#priorities-and-acceptance).
 The proposed work concerns presentation, documentation and offline quality
 checks; it does not expand network measurements or data collection.
 

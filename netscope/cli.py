@@ -318,6 +318,14 @@ def main() -> None:
         "--status-only", action="store_true",
         help="print and save only the existing status and a fixed caveat; omit report details",
     )
+    report_status = sub.add_parser(
+        "report-status", help="show just the existing status from one saved local JSON report",
+    )
+    report_status.add_argument(
+        "file", metavar="FILE",
+        help="one local regular UTF-8 JSON report (maximum 1 MiB)",
+    )
+    _add_version_option(report_status)
     for command in (summary, dns, port, ping, ipv6, trace, diagnose):
         _add_version_option(command)
         report = command.add_argument_group(
@@ -330,6 +338,23 @@ def main() -> None:
                             help="save one UTF-8 file (.json for JSON, otherwise text); overwrites existing files")
         report.add_argument("--save-format", choices=SAVED_REPORT_FORMATS,
                             help="override the saved file format; requires --output")
+
+    if len(sys.argv) > 1 and sys.argv[1] == "report-status":
+        # Do not echo accidentally supplied additional file names in errors.
+        args, extra = parser.parse_known_args()
+        if extra:
+            parser.error("report-status requires exactly one local JSON file")
+        from .local_report_status import status_from_local_report
+        try:
+            status = status_from_local_report(args.file)
+        except (OSError, ValueError):
+            _print_terminal(
+                "Could not read a local JSON report. Choose one regular UTF-8 JSON file no larger than 1 MiB.",
+                sys.stderr,
+            )
+            raise SystemExit(1) from None
+        print_result(status, as_json=True)
+        return
 
     args = parser.parse_args()
     output = getattr(args, "output", None)
