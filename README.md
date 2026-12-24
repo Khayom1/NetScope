@@ -6,16 +6,18 @@
 
 ### See the path. Understand the problem.
 
-**Privacy-first network diagnostics for Android, Linux, macOS and Windows**
+**Local-first network troubleshooting, with source-based setup for Android (Termux), Linux, macOS and Windows**
 
 [![MIT License](https://img.shields.io/badge/license-MIT-64d8c4?style=for-the-badge)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776ab?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Dependencies](https://img.shields.io/badge/dependencies-standard%20library-64d8c4?style=for-the-badge)](#technology)
 [![Privacy](https://img.shields.io/badge/privacy-local--first-64d8c4?style=for-the-badge)](#privacy-by-design)
 
-**[Quick start](#quick-start) · [Features](#capabilities) · [Web interface](#mobile-friendly-web-interface) · [Security](SECURITY.md) · [Testing](TESTING.md)**
+**[Quick start](#quick-start) · [Capabilities](#product-capabilities) · [Languages](#language-coverage) · [Web interface](#mobile-friendly-web-interface) · [Reports](#reports-and-evidence) · [Peer comparison](docs/peer-comparison.md) · [Testing](TESTING.md) · [Security](SECURITY.md)**
 
-**[Installation guide in 9 languages](docs/quick-start-languages.md)**
+**9 interface languages · 9 installation-guide languages · 3 diagnosis-explanation languages**
+
+[Read the multilingual installation guide](docs/quick-start-languages.md)
 
 </div>
 
@@ -23,18 +25,19 @@
 
 ## The problem, made understandable
 
-A connection can fail at several different layers. DNS may resolve while TCP is blocked. TCP may connect while HTTPS fails. Ping may time out even though the website is healthy.
-If the local DNS check fails but HTTPS receives an HTTP response, smart diagnosis marks the result as limited and explains both observations. A response shows reachability for that request, even when the HTTP status is an error.
-When DNS resolves and HTTPS receives a response even though the separate direct TCP/443 check failed, the explanation reports both facts. The HTTPS reachability result and raw TCP result stay separate.
-When the direct TCP check connects but the HTTPS library reports a timeout, smart diagnosis names the timeout and suggests retrying rather than treating it as an unspecified failure.
-If the HTTPS check returns HTTP 405, NetScope explains that the resource refused its HEAD request. It does not request the page a second time or assume a normal browser load will fail.
-If the HTTPS check returns [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), NetScope explains that the service limited requests and suggests waiting. It does not retry automatically or treat the response as a connection failure.
-When the HTTPS check ends on a [redirect status (301, 302, 303, 307 or 308)](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4), the report distinguishes the received response from a confirmed final page. This explanation does not change how the check handles redirects.
-[HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5) is a received HTTPS response: the service reports that its gateway did not get a timely reply from another server. This is different from NetScope waiting for a response and timing out.
+NetScope helps you understand connection problems using a command-line tool
+and a mobile-friendly interface running on your own device. It separates
+the evidence from the explanation, then lets you review or save a local
+report. Start with the offline setup checks; a diagnosis runs only when
+you explicitly request one.
 
-NetScope checks these signals separately, organizes the evidence, and explains what the results suggest — with practical next steps instead of an unexplained green or red light.
+No account, mandatory cloud service or third-party Python package is required.
+The browser interface uses a local server and supports dark, light and
+system appearance. Reports are not uploaded automatically.
 
-**NetScope is a diagnostic toolkit, not an offensive security scanner.** It is designed for troubleshooting your own device, services, and networks you are authorized to examine.
+**NetScope is a tool for ordinary troubleshooting, not a security scanner.**
+Use it only on your own systems or those you are authorized to examine.
+A successful check is not a security assessment.
 
 ## Product capabilities
 
@@ -46,9 +49,9 @@ NetScope checks these signals separately, organizes the evidence, and explains w
 | **Ping** | Reports ICMP reachability and parses packet-loss and latency statistics when the system ping utility is available. |
 | **IPv6 diagnostics** | Separates IPv6 DNS record availability from actual TCP/443 connectivity. |
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
-| **Reports** | Prints results and saves JSON or readable TXT reports locally. |
+| **Reports** | CLI: readable output and local JSON, TXT or Markdown files. Browser: local JSON download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
-| **Multilingual experience** | Tajik, Russian and English interface and smart diagnosis explanations. |
+| **Multilingual experience** | Nine web-interface languages and nine installation-guide languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
 ## How the diagnosis works
 
@@ -77,12 +80,25 @@ In the web interface, expand **Technical details** to see each check. In a
 JSON report, look at `findings` and `checks.https.status_code` (if present),
 not just `status`. Missing ping results do not determine the headline.
 
+<details>
+<summary>Additional reference: interpreting existing results</summary>
+
+If the local DNS check fails but HTTPS receives an HTTP response, smart diagnosis marks the result as limited and explains both observations. A response shows reachability for that request, even when the HTTP status is an error.
+When DNS resolves and HTTPS receives a response even though the separate direct TCP/443 check failed, the explanation reports both facts. The HTTPS reachability result and raw TCP result stay separate.
+When the direct TCP check connects but the HTTPS library reports a timeout, smart diagnosis names the timeout and suggests retrying rather than treating it as an unspecified failure.
+If the HTTPS check returns HTTP 405, NetScope explains that the resource refused its HEAD request. It does not request the page a second time or assume a normal browser load will fail.
+If the HTTPS check returns [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4), NetScope explains that the service limited requests and suggests waiting. It does not retry automatically or treat the response as a connection failure.
+When the HTTPS check ends on a [redirect status (301, 302, 303, 307 or 308)](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4), the report distinguishes the received response from a confirmed final page. This explanation does not change how the check handles redirects.
+[HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5) is a received HTTPS response: the service reports that its gateway did not get a timely reply from another server. This is different from NetScope waiting for a response and timing out.
+
+</details>
+
 ## Quick start
 
 ### Requirements
 
 - Python 3.10 or newer.
-- Git.
+- Git, if you clone the project; otherwise extract the complete source archive.
 - No third-party Python packages are required for the core toolkit.
 
 ### Android — Termux
@@ -92,15 +108,17 @@ pkg update
 pkg install python git
 git clone https://github.com/Khayom1/NetScope.git
 cd NetScope
-python -m netscope.cli diagnose example.com
+python -m netscope --version
+python -m netscope --help
 ```
 
-### Linux, macOS and Windows
+### Linux, macOS and Windows (source checkout)
 
 ```bash
 git clone https://github.com/Khayom1/NetScope.git
 cd NetScope
-python -m netscope.cli diagnose example.com
+python -m netscope --version
+python -m netscope --help
 ```
 
 From the checkout, `python -m netscope` accepts the same commands and options as
@@ -109,6 +127,8 @@ From the checkout, `python -m netscope` accepts the same commands and options as
 In this source revision, running the CLI with no arguments also displays help
 without sending requests. If an older script relied on a bare invocation to
 start a summary, use the explicit `summary` command instead.
+
+See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in nine languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
@@ -124,12 +144,33 @@ Open **http://127.0.0.1:8765** in a browser on the same device.
 
 The web server binds to loopback only. It is not a public website and is not exposed as a LAN service.
 
-### Language and appearance
+### Language coverage
 
-Choose Tajik, Russian or English in **Language**. The interface changes
-immediately, but an existing diagnosis keeps the language selected when that
-check began. Changing language does not translate the old findings or send
-another request.
+The current source has three distinct kinds of language support:
+
+| Web interface | Installation guide | Smart diagnosis explanations |
+| --- | --- | --- |
+| Тоҷикӣ — Tajik (`tg`) | [Тоҷикӣ](docs/quick-start-languages.md#tg) | Tajik |
+| Русский — Russian (`ru`) | [Русский](docs/quick-start-languages.md#ru) | Russian |
+| English (`en`) | [English](INSTALL.txt) | English |
+| O‘zbekcha — Uzbek, Latin (`uz-Latn`) | [O‘zbekcha](docs/quick-start-languages.md#uz) | English fallback |
+| Türkçe — Turkish (`tr`) | [Türkçe](docs/quick-start-languages.md#tr) | English fallback |
+| Español — Spanish (`es`) | [Español](docs/quick-start-languages.md#es) | English fallback |
+| Français — French (`fr`) | [Français](docs/quick-start-languages.md#fr) | English fallback |
+| Deutsch — German (`de`) | [Deutsch](docs/quick-start-languages.md#de) | English fallback |
+| Português — Portuguese (`pt`) | [Português](docs/quick-start-languages.md#pt) | English fallback |
+
+**Nine UI languages do not mean nine diagnostic-prose languages.** Select a
+language in the web interface to translate its controls and status
+messages. In the six additional locales, a visible notice explains that
+new diagnosis explanations use English. The existing service continues
+to generate explanation prose in `tg`, `ru` or `en`; CLI help is in English.
+A completed report retains the language chosen when its check began;
+changing the interface language does not translate that report or send
+another request. The explanation-language note identifies the language
+when it differs from the current interface.
+
+### Appearance
 
 Choose Dark, Light or System in **Appearance**. System follows the device's
 color preference. NetScope remembers these display settings in the browser
@@ -354,7 +395,7 @@ See [TESTING.md](TESTING.md) for the test procedure and optional network smoke t
 - **Web server:** `http.server`
 - **Web interface:** HTML, CSS and vanilla JavaScript
 - **Network operations:** socket, urllib, and optional system ping/traceroute utilities
-- **Data formats:** JSON and TXT
+- **Reports:** JSON, TXT and Markdown (CLI); JSON and browser print/PDF (web interface)
 - **Tests:** unittest
 
 No frontend framework, database, cloud backend, or third-party Python dependency is required.
@@ -369,6 +410,9 @@ NetScope/
 │   ├── web.py              # Loopback-only local web server
 │   └── static/
 │       └── index.html      # Responsive multilingual web interface
+├── docs/
+│   ├── quick-start-languages.md # Localized setup guides
+│   └── peer-comparison.md       # Evidence-based peer reference and UX priorities
 ├── tests/                  # Unit tests
 ├── scripts/test.sh         # Local quality checks
 ├── assets/
@@ -380,16 +424,29 @@ NetScope/
 └── README.md
 ```
 
-## Roadmap
+## Peer comparison and roadmap
 
-The current implementation is intentionally focused. Potential next steps, subject to implementation and testing:
+NetScope is a deliberately small, local-first troubleshooting tool. Other
+open-source projects have different purposes, rich presentation options and
+longer deployment histories. Our [peer comparison](docs/peer-comparison.md)
+links to their official documentation, records what NetScope already offers,
+and separates observed limitations from proposals. GitHub stars are a
+visibility signal, not proof of best-in-class quality or feature parity.
 
-- DNS resolver comparison with clear measurement caveats.
-- Optional local history for previous diagnostic runs.
-- Expanded localized explanations and accessibility improvements.
-- More platform-specific integration tests.
+Near-term **proposed** user-experience priorities:
 
-Roadmap items are proposals, not implemented features.
+1. Improve first-visit text contrast, control comfort and accessibility.
+2. Offer an explicitly requested local status-only sharing format that
+   leaves private report details out.
+3. Make human-readable browser report export easier while keeping JSON and
+   print/PDF options.
+4. Add concise localized in-app usage and report-management guidance.
+5. Record actual offline compatibility results by platform and browser.
+
+These are planned improvements, not claims of implemented functionality.
+The acceptance criteria are in the [peer comparison](docs/peer-comparison.md#priorities-and-acceptance).
+The proposed work concerns presentation, documentation and offline quality
+checks; it does not expand network measurements or data collection.
 
 ## License
 
