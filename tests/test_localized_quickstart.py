@@ -11,7 +11,7 @@ from netscope import __version__
 
 REPO = Path(__file__).resolve().parents[1]
 GUIDE_PATH = REPO / "docs" / "quick-start-languages.md"
-LOCALES = ("tg", "ru", "uz", "tr", "es", "fr", "de", "pt")
+LOCALES = ("tg", "ru", "uz", "tr", "es", "fr", "de", "pt", "it", "id", "az")
 EXPECTED_FENCES = (
     "git clone https://github.com/Khayom1/NetScope.git\ncd NetScope",
     "python --version\npython -m netscope --version\npython -m netscope --help",
@@ -47,6 +47,28 @@ class LocalizedQuickStartTests(unittest.TestCase):
                                 '"ok": true', "netscope/static/index.html", "Ctrl+C",
                                 "`tg`, `ru`, `en`"):
                     self.assertIn(literal, section)
+
+    def test_status_guide_links_and_local_examples_cover_all_twelve_languages(self):
+        sharing_path = REPO / "docs" / "status-sharing.md"
+        guide = sharing_path.read_text(encoding="utf-8")
+        head, *sections = re.split(r"^## ([a-z]{2}|Commands)$", guide, flags=re.MULTILINE)
+        locales = ("en", *LOCALES)
+        self.assertEqual(tuple(sections[::2]), (*locales, "Commands"))
+        self.assertNotIn("\ufffd", guide)
+        for locale, section in zip(sections[::2], sections[1::2]):
+            if locale == "Commands":
+                break
+            with self.subTest(locale=locale):
+                self.assertIn(f"](#{locale})", head)
+                self.assertIn(f'python -m netscope report-status "REPORT.json" --locale {locale}', section)
+                self.assertIn("](#commands)", section)
+                self.assertIn("netscope-status.json", section)
+                self.assertIn("netscope-status.txt", section)
+                self.assertIn("1 MiB", section)
+        quickstart = GUIDE_PATH.read_text(encoding="utf-8")
+        for locale in ("it", "id", "az"):
+            self.assertIn(f"](status-sharing.md#{locale})", quickstart)
+            self.assertIn(f"python -m netscope guide --locale {locale}", quickstart)
 
     def test_documented_setup_help_and_version_are_actual_offline_entry_points(self):
         # Do not execute commands taken from documentation dynamically. Check

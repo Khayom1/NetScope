@@ -89,15 +89,22 @@ download a browser. It uses a temporary fixture directory and cleans it up.
 The test gives the **same four synthetic saved reports** to the real local
 `python -m netscope report-status` command and the browser's intercepted
 fixture. For the four known output categories (healthy, limited, problem,
-unavailable), it checks four canonical JSON CLI outputs and 36 localized
-text CLI outputs (nine locales × four categories). It compares 72 browser
-previews and 72 user-triggered file downloads to those actual CLI results
-(nine locales × four categories × two formats), ignoring only the CLI's
-terminal line ending. Unknown input status and private fixture sentinels
-are never echoed in either format. It checks generic filenames, unchanged
+unavailable), the full matrix checks four canonical JSON CLI outputs and
+48 localized text CLI outputs (12 locales × four categories). It compares
+96 browser previews and 96 user-triggered file downloads to those actual
+CLI results (12 locales × four categories × two formats), ignoring only
+the CLI's terminal line ending. The CLI help locale list and displayed
+web language options must match the expected locale matrix exactly.
+The actual UI labels must also match the localized sharing guide. For checking an older
+nine-locale source revision explicitly, set
+`NETSCOPE_STATUS_PARITY_EXPECT_LOCALES=9` before invocation (36 localized
+CLI outputs and 72 previews/downloads). The default remains 12; missing
+locales must fail, rather than lower the coverage silently. Unknown input
+status and private fixture sentinels are never echoed in either format. It checks generic filenames, unchanged
 saved inputs and completed full report, and zero unmocked requests. Fresh
 isolated browser contexts contain three locales each; they use only one
-intercepted synthetic report submission per context (12 total), with no
+intercepted synthetic report submission per context (16 total in the full
+matrix, 12 for the older baseline), with no
 additional submissions when changing language/format or downloading/clearing.
 No browser permissions or download policy are changed.
 

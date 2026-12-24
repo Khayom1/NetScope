@@ -15,7 +15,7 @@
 
 **[Quick start](#quick-start) · [Capabilities](#product-capabilities) · [Languages](#language-coverage) · [Web interface](#mobile-friendly-web-interface) · [Reports](#reports-and-evidence) · [Peer comparison](docs/peer-comparison.md) · [Testing](TESTING.md) · [Security](SECURITY.md)**
 
-**9 interface languages · 9 installation-guide languages · 3 diagnosis-explanation languages**
+**12 interface languages · 12 installation and status-sharing guide languages · 12 offline CLI guide/status-text languages · 3 diagnosis-explanation languages**
 
 [Read the multilingual installation guide](docs/quick-start-languages.md)
 
@@ -51,7 +51,7 @@ A successful check is not a security assessment.
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
 | **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download, status-only JSON or localized text copy/download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
-| **Multilingual experience** | Nine web-interface languages and nine installation-guide languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
+| **Multilingual experience** | 12 web-interface, installation-guide, status-sharing guide and offline CLI guide/status-text languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
 ## How the diagnosis works
 
@@ -133,7 +133,7 @@ run `python -m netscope guide` (English by default) or
 `python -m netscope guide --locale tg`. It prints static guidance without
 opening a report, writing a file or running diagnostics.
 
-See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in nine languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
+See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 12 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 
 Ping and route tracing use platform-specific command-line flags. Windows uses its built-in `tracert` command; Linux, macOS and Android/Termux use `traceroute` (install it on Termux with `pkg install traceroute` if it is missing).
 
@@ -151,7 +151,7 @@ The web server binds to loopback only. It is not a public website and is not exp
 
 ### Language coverage
 
-The current source has three distinct kinds of language support:
+The current source supports 12 web-interface and installation-guide languages, with distinct coverage for diagnosis explanations:
 
 | Web interface | Installation guide | Smart diagnosis explanations |
 | --- | --- | --- |
@@ -164,14 +164,20 @@ The current source has three distinct kinds of language support:
 | Français — French (`fr`) | [Français](docs/quick-start-languages.md#fr) | English fallback |
 | Deutsch — German (`de`) | [Deutsch](docs/quick-start-languages.md#de) | English fallback |
 | Português — Portuguese (`pt`) | [Português](docs/quick-start-languages.md#pt) | English fallback |
+| Italiano — Italian (`it`) | [Italiano](docs/quick-start-languages.md#it) | English fallback |
+| Bahasa Indonesia — Indonesian (`id`) | [Bahasa Indonesia](docs/quick-start-languages.md#id) | English fallback |
+| Azərbaycanca — Azerbaijani, Latin (`az`) | [Azərbaycanca](docs/quick-start-languages.md#az) | English fallback |
 
-**Nine UI languages do not mean nine diagnostic-prose languages.** Select a
+**Translated controls do not imply translated diagnostic prose.** Select a
 language in the web interface to translate its controls and status
-messages. In the six additional locales, a visible notice explains that
+messages. In the nine other interface locales, a visible notice explains that
 new diagnosis explanations use English. The existing service continues
 to generate explanation prose in `tg`, `ru` or `en`; CLI help and errors are in English.
 The offline `guide --locale` command and saved-report status text support
-the nine guide languages (`uz` for Uzbek Latin).
+12 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
+(`uz`), Turkish (`tr`), Spanish (`es`), French (`fr`), German (`de`),
+Portuguese (`pt`), Italian (`it`), Indonesian (`id`) and Azerbaijani
+Latin (`az`).
 A completed report retains the language chosen when its check began;
 changing the interface language does not translate that report or send
 another request. The explanation-language note identifies the language
@@ -241,7 +247,7 @@ Suggested filenames are `netscope-status.json` and `netscope-status.txt`;
 a new check or clear resets the choice to JSON. Both omit addresses and
 other report details, do not rerun the diagnosis, and are not anonymized
 full reports.
-See the [status-sharing guide in nine languages](docs/status-sharing.md)
+See the [status-sharing guide in 12 languages](docs/status-sharing.md)
 for the exact controls, older-version fallback and local saved-JSON
 workflow.
 
@@ -491,7 +497,7 @@ NetScope/
 │   ├── quick-start-languages.md # Localized setup guides
 │   ├── peer-comparison.md       # Evidence-based peer reference and UX priorities
 │   ├── platform-verification.md # Actual and unverified platform evidence
-│   └── status-sharing.md        # Privacy-conscious sharing guide in nine languages
+│   └── status-sharing.md        # Privacy-conscious sharing guide in 12 languages
 ├── tests/                  # Unit tests
 ├── scripts/test.sh         # Local quality checks
 ├── assets/

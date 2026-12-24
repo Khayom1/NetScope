@@ -1,6 +1,7 @@
 // Optional browser regression. App requests are fulfilled locally with fixtures.
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
+import {EventEmitter, once} from "node:events";
 import {createRequire} from "node:module";
 import path from "node:path";
 
@@ -159,6 +160,7 @@ try {
   mobilePage.on("pageerror", error => errors.push(error.message));
   await mobilePage.goto(fixtureOrigin + "/");
   assert.equal(await mobilePage.title(), pageTitles.tg, "first visit uses the Tajik title");
+  assert.equal(await mobilePage.locator("#language option").count(),12,"twelve named interface languages");
   const mobileTheme = mobilePage.locator("#theme");
   const expectTheme = async (page, preference, appearance) => {
     await page.waitForFunction(value => document.documentElement.dataset.theme === value, appearance);
@@ -310,17 +312,32 @@ try {
 
   const context = await browser.newContext({serviceWorkers: "block"});
   const requests = [];
-  await context.route("**/*", async route => {
+  // Playwright's request event may precede the route callback. Wait until the
+  // intercepted fixture route is recorded so a test never fulfills a stale
+  // route from the previous fixture.
+  const recordedFixtureRoutes = new EventEmitter();
+  const waitForFixtureRequest = async testPage => {
+    const previous = requests.length;
+    const [request] = await once(recordedFixtureRoutes, "recorded", {
+      signal: AbortSignal.timeout(30000),
+    });
+    assert.equal(request.frame().page(), testPage, "fixture request belongs to the active test page");
+    assert.equal(requests.length, previous + 1, "one new fixture route was recorded");
+    return request;
+  };
+  const routeFixture = async route => {
     const request = route.request();
     if (request.url() === fixtureOrigin + "/" && request.method() === "GET") {
       await route.fulfill({contentType: "text/html; charset=utf-8", body: html});
     } else if (request.url() === fixtureOrigin + "/api/run" && request.method() === "POST") {
       requests.push({route, body: request.postDataJSON()});
+      recordedFixtureRoutes.emit("recorded",request);
     } else {
       unexpected.push(request.url());
       await route.abort();
     }
-  });
+  };
+  await context.route("**/*",routeFixture);
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send("Accessibility.enable");
@@ -482,7 +499,7 @@ try {
         resultPlacementCases += 1;
       };
       const firstCount = requests.length;
-      const first = page.waitForRequest(fixtureOrigin + "/api/run");
+      const first = waitForFixtureRequest(page);
       await get("target").fill("first.example.invalid");
       if (width === 360) {
         await get("diagnose").focus();
@@ -610,7 +627,7 @@ try {
         assert.equal(requests.length, before, "no request while composing the address");
         compositionCases++;
       }
-      const second = page.waitForRequest(fixtureOrigin + "/api/run");
+      const second = waitForFixtureRequest(page);
       await get("target").fill("  " + longTarget + "  ");
       await get("target").press("Enter");
       await second;
@@ -692,7 +709,7 @@ try {
         ["rateLimited", route => route.fulfill({status:429,json:{ok:false,error:"Too many requests. Wait one minute."}})],
       ]) {
         const beforeService = requests.length;
-        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        const next = waitForFixtureRequest(page);
         await get("diagnose").click();
         await next;
         await expectBusy("true");
@@ -718,7 +735,7 @@ try {
       cases += 1;
       for (const [key, ping] of pingFixtures) {
         const beforePing = requests.length;
-        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        const next = waitForFixtureRequest(page);
         await get("diagnose").click();
         await next;
         await expectBusy("true");
@@ -740,7 +757,7 @@ try {
         pingCases += 1;
       }
       for (const sourceStatus of badgeCasesByStatus) {
-        const next = page.waitForRequest(fixtureOrigin + "/api/run");
+        const next = waitForFixtureRequest(page);
         await get("diagnose").click();
         await next;
         await expectBusy("true");
@@ -791,7 +808,7 @@ try {
     assert.ok(focused.outline >= 2 && focused.offset >= 2 && focused.outlineStyle === "solid",
       "the focused action has a distinct outline separated from its border");
     const before = requests.length;
-    const next = page.waitForRequest(fixtureOrigin + "/api/run");
+    const next = waitForFixtureRequest(page);
     await page.keyboard.press("Enter");
     await next;
     await page.waitForFunction(() => document.querySelector("#result").getAttribute("aria-busy") === "true");
@@ -815,7 +832,7 @@ try {
     await page.locator("#theme").selectOption(scheme);
     await page.locator("#target").fill("print.example.invalid");
     const before = requests.length;
-    const next = page.waitForRequest(fixtureOrigin + "/api/run");
+    const next = waitForFixtureRequest(page);
     await page.locator("#diagnose").click();
     await next;
     const report = {host:"print.example.invalid",status:scheme === "dark" ? "healthy" : "limited",
@@ -888,7 +905,7 @@ try {
     };
     await assertReflow();
     const before=requests.length;
-    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    const next=waitForFixtureRequest(page);
     await page.locator("#target").fill("text-size.example.invalid");
     await page.locator("#diagnose").click();
     await next;
@@ -946,7 +963,7 @@ try {
       await verifyFocus(selector);
     }
     const before=requests.length;
-    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    const next=waitForFixtureRequest(page);
     await page.keyboard.press("Enter");
     await next;
     await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="true");
@@ -984,6 +1001,9 @@ try {
     pt:{name:"Português",language:"Idioma",theme:"Aparência",action:"Verificar conexão",
       checking:"Verificando…",healthy:"Sua conexão segura está acessível",clear:"Limpar resultado",download:"Baixar JSON",
       explanation:"Idioma das explicações:",rate:"Muitas solicitações. Aguarde um minuto."},
+    "it":{"name":"Italiano","language":"Lingua","theme":"Aspetto","action":"Verifica la connessione","checking":"Verifica in corso…","healthy":"La connessione sicura è accessibile","clear":"Cancella risultato","download":"Scarica JSON","explanation":"Lingua delle spiegazioni:","rate":"Troppe richieste. Attendi un minuto.","fallback":"L’interfaccia è in italiano. Le spiegazioni delle nuove verifiche sono ancora generate in inglese. I rapporti precedenti mantengono la propria lingua.","localUnavailable":"Impossibile contattare il servizio locale NetScope. Verifica che NetScope sia in esecuzione e riprova.","invalidReply":"Impossibile leggere la risposta del servizio locale NetScope. Ricarica la pagina e riprova."},
+    "id":{"name":"Bahasa Indonesia","language":"Bahasa","theme":"Tampilan","action":"Periksa koneksi","checking":"Memeriksa…","healthy":"Koneksi aman dapat diakses","clear":"Hapus hasil","download":"Unduh JSON","explanation":"Bahasa penjelasan:","rate":"Terlalu banyak permintaan. Tunggu satu menit.","fallback":"Antarmuka menggunakan bahasa Indonesia. Penjelasan untuk pemeriksaan baru masih diberikan dalam bahasa Inggris. Laporan sebelumnya mempertahankan bahasanya.","localUnavailable":"Tidak dapat menghubungi layanan NetScope lokal. Pastikan NetScope sedang berjalan lalu coba lagi.","invalidReply":"Respons layanan NetScope lokal tidak dapat dibaca. Muat ulang halaman lalu coba lagi."},
+    "az":{"name":"Azərbaycanca","language":"Dil","theme":"Görünüş","action":"Bağlantını yoxla","checking":"Yoxlanılır…","healthy":"Təhlükəsiz bağlantı əlçatandır","clear":"Nəticəni təmizlə","download":"JSON-u endir","explanation":"İzahların dili:","rate":"Həddindən çox sorğu var. Bir dəqiqə gözləyin.","fallback":"İnterfeys Azərbaycan dilindədir. Yeni yoxlamaların izahları hələ ingilis dilində verilir. Əvvəlki hesabatlar öz dilini saxlayır.","localUnavailable":"Yerli NetScope xidmətinə qoşulmaq mümkün olmadı. NetScope-un işlədiyini yoxlayın və yenidən cəhd edin.","invalidReply":"Yerli NetScope xidmətinin cavabı oxunmadı. Səhifəni yenidən yükləyin və cəhd edin."},
   };
   let expandedLocaleCases=0;
   await page.setViewportSize({width:320,height:900});
@@ -995,7 +1015,7 @@ try {
     return Object.fromEntries(Object.keys(value).sort().map(key=>[key,shape(value[key])]));
   };
   const localeCodes=["tg","ru","en",...Object.keys(extras)];
-  assert.deepEqual(Object.keys(packs).sort(),[...localeCodes].sort(),"all nine UI packs exist");
+  assert.deepEqual(Object.keys(packs).sort(),[...localeCodes].sort(),"all twelve UI packs exist");
   for(const lang of localeCodes)assert.deepEqual(shape(packs[lang]),shape(packs.en),"complete UI messages: "+lang);
   assert.deepEqual(await page.locator("#language option").evaluateAll(options=>
     options.map(option=>[option.value,option.lang])),localeCodes.map(lang=>[lang,lang]),
@@ -1016,6 +1036,8 @@ try {
     assert.equal(await get("targetLabel").textContent(),pack.hostLabel);
     assert.equal(await get("languageFallback").isVisible(),true,"new prose fallback is disclosed before request");
     assert.equal(await get("languageFallback").textContent(),pack.languageFallback);
+    if(expected.fallback)assert.equal(await get("languageFallback").textContent(),expected.fallback,
+      "explicit localized English diagnostic fallback");
     assert.equal(await get("target").inputValue(),"");
     assert.equal(requests.length,before,"language selection sends no request");
     await get("diagnose").click();
@@ -1023,7 +1045,7 @@ try {
     assert.equal(requests.length,before);
     await fits();
     await get("target").fill("localized.example.invalid");
-    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    const next=waitForFixtureRequest(page);
     await get("target").press("Enter");
     await next;
     assert.equal(await get("diagnoseLabel").textContent(),expected.checking);
@@ -1058,7 +1080,7 @@ try {
     await get("language").selectOption(locale);
     assert.equal(await get("raw").textContent(),raw);
     assert.equal(requests.length,before+1);
-    const failed=page.waitForRequest(fixtureOrigin + "/api/run");
+    const failed=waitForFixtureRequest(page);
     await get("diagnose").click();
     await failed;
     assert.equal(requests.at(-1).body.lang,"en");
@@ -1068,6 +1090,22 @@ try {
     assert.equal(await get("diagnosisStatus").textContent(),pack.errorTitle+". "+expected.rate);
     assert.equal(await get("target").inputValue(),"localized.example.invalid");
     assert.equal(await get("reportLanguageNote").isHidden(),true,"a local failure has no successful diagnostic prose");
+    if(expected.localUnavailable){
+      for(const [reason,message] of [["localUnavailable",expected.localUnavailable],["invalidReply",expected.invalidReply]]){
+        const failure=waitForFixtureRequest(page);
+        await get("diagnose").click();await failure;
+        assert.equal(requests.at(-1).body.lang,"en");
+        if(reason==="localUnavailable")await requests.at(-1).route.abort("failed");
+        else await requests.at(-1).route.fulfill({status:200,contentType:"text/plain",body:"synthetic unreadable reply"});
+        await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+        assert.equal(await get("findings").textContent(),message);
+        assert.equal(await get("diagnosisStatus").textContent(),pack.errorTitle+". "+message);
+        assert.equal(await get("reportLanguageNote").isHidden(),true);
+        assert.equal(await get("statusOnly").isHidden(),true,"no status sharing of a failed request");
+        assert.equal(await get("target").inputValue(),"localized.example.invalid");
+        await fits();
+      }
+    }
     await fits();
     await page.getByRole("button",{name:expected.clear,exact:true}).press("Enter");
     assert.equal(await get("diagnosisStatus").textContent(),pack.resultCleared);
@@ -1075,7 +1113,7 @@ try {
     await page.reload();
     assert.equal(await page.locator("html").getAttribute("lang"),locale,"local preference persists");
     assert.equal(await get("languageFallback").isVisible(),true);
-    assert.equal(requests.length,before+2,"only explicit user activations send requests");
+    assert.equal(requests.length,before+(expected.localUnavailable?4:2),"only explicit user activations send requests");
     expandedLocaleCases++;
   }
   // Preferences remain readable and touch-friendly at narrow widths and actual 200% browser text.
@@ -1162,8 +1200,8 @@ try {
   await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
   await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   assert.equal(requests.length,beforePreferences,"changing language, theme, text size and focus does not diagnose");
-  assert.equal(preferenceCases,72);
-  assert.equal(preferenceForcedCases,72);
+  assert.equal(preferenceCases,96);
+  assert.equal(preferenceForcedCases,96);
   console.log(`Preference accessibility: ${preferenceCases} normal + ${preferenceForcedCases} forced-color layouts; minimum placeholder contrast dark ${lowestContrast.dark.toFixed(3)}:1, light ${lowestContrast.light.toFixed(3)}:1; shortest selector ${shortestSelector}px; zero diagnoses.`);
   // The four existing result tiles must adapt to actual browser text preferences:
   // ordinary localized words should not split just because the grid is fixed at two columns.
@@ -1180,7 +1218,7 @@ try {
     const report={host:"layout-fixture.invalid",status:"limited",checks:{
       dns:{ok:true},tcp_443:{open:true},https:{ok:false},ping:pingState
     },findings:[]};
-    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    const next=waitForFixtureRequest(page);
     await page.locator("#diagnose").click();
     await next;
     await requests.at(-1).route.fulfill({json:{ok:true,result:report}});
@@ -1260,12 +1298,12 @@ try {
   await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
   await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   assert.equal(requests.length,beforeCheckLayouts+2,"only two explicit synthetic reports, no rechecks");
-  assert.equal(checkLayouts,216);
-  assert.equal(checkKeyboardObservations,216);
+  assert.equal(checkLayouts,288);
+  assert.equal(checkKeyboardObservations,288);
   assert.equal(splitCheckLayouts.length,0,
     `broken localized words in ${splitCheckLayouts.length}/${checkLayouts} check layouts; examples: ${JSON.stringify(splitCheckLayouts.slice(0,5))}`);
   assert.deepEqual(wrongCheckColumns,[],"retain compact normal-size/desktop columns and adapt narrow large-text columns");
-  console.log(`Check value legibility: ${checkLayouts}/216 layouts without mid-word splits, min large-text mobile cell ${smallestLargeMobileCell}px; ${checkKeyboardObservations} keyboard focus observations; original report unchanged.`);
+  console.log(`Check value legibility: ${checkLayouts}/288 layouts without mid-word splits, min large-text mobile cell ${smallestLargeMobileCell}px; ${checkKeyboardObservations} keyboard focus observations; original report unchanged.`);
   // A status-only export is a new fixed-vocabulary summary of the existing result,
   // not a filtered copy of the report. All data here are synthetic and intercepted.
   const statusOnlyLabels={
@@ -1278,6 +1316,9 @@ try {
     fr:["Partager uniquement le statut","Copier le JSON du statut seul","Télécharger le JSON du statut seul"],
     de:["Nur den Status teilen","Nur-Status-JSON kopieren","Nur-Status-JSON herunterladen"],
     pt:["Compartilhar apenas o estado","Copiar JSON apenas com o estado","Baixar JSON apenas com o estado"],
+    "it":["Condividi solo lo stato","Copia il JSON del solo stato","Scarica il JSON del solo stato"],
+    "id":["Bagikan status saja","Salin JSON khusus status","Unduh JSON khusus status"],
+    "az":["Yalnız vəziyyəti paylaş","Yalnız vəziyyət JSON-unu kopyala","Yalnız vəziyyət JSON-unu endir"],
   };
   const cliCaveat="Status only; not a full diagnostic report or a security assessment.";
   // Fixed strings from the CLI's status_locale.py (lane04 95b3d87); uz-Latn uses its uz vocabulary.
@@ -1371,6 +1412,36 @@ try {
       "unavailable": "Estado registrado indisponível"
     },
     "Apenas o estado; não é um relatório completo de diagnóstico nem uma avaliação de segurança."
+  ],
+  "it": [
+    "Stato",
+    {
+      "healthy": "Accessibile",
+      "limited": "Parziale",
+      "problem": "Problema",
+      "unavailable": "Stato registrato non disponibile"
+    },
+    "Solo lo stato; non è un rapporto diagnostico completo né una valutazione della sicurezza."
+  ],
+  "id": [
+    "Status",
+    {
+      "healthy": "Dapat diakses",
+      "limited": "Terbatas",
+      "problem": "Masalah",
+      "unavailable": "Status tercatat tidak tersedia"
+    },
+    "Hanya status; ini bukan laporan diagnostik lengkap atau penilaian keamanan."
+  ],
+  "az": [
+    "Vəziyyət",
+    {
+      "healthy": "Əlçatandır",
+      "limited": "Qismən əlçatan",
+      "problem": "Problem",
+      "unavailable": "Qeydə alınmış vəziyyət mövcud deyil"
+    },
+    "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil."
   ]
 };
   const statusFormatLabels={
@@ -1445,13 +1516,37 @@ try {
     "Texto apenas com o estado",
     "Copiar texto do estado",
     "Baixar texto do estado"
+  ],
+  "it": [
+    "Formato del riepilogo",
+    "JSON (EN)",
+    "Testo",
+    "Testo del solo stato",
+    "Copia il testo dello stato",
+    "Scarica il testo dello stato"
+  ],
+  "id": [
+    "Format ringkasan",
+    "JSON (EN)",
+    "Teks",
+    "Teks khusus status",
+    "Salin teks status",
+    "Unduh teks status"
+  ],
+  "az": [
+    "Xülasə formatı",
+    "JSON (EN)",
+    "Mətn",
+    "Yalnız vəziyyət mətni",
+    "Vəziyyət mətnini kopyala",
+    "Vəziyyət mətnini endir"
   ]
 };
 
   const fixtureSentinels=["private-fixture.invalid","192.0.2.45","2001:db8::45","private-error-fixture",
     "private-finding-fixture","private-path-fixture","private-ping-fixture","private-key-fixture",
     "private-time-fixture","private-id-fixture","private-status-fixture","private-draft.invalid"];
-  const exportedStatusCases=["healthy","limited","problem",fixtureSentinels[10],undefined,"__proto__",null,"HEALTHY",0];
+  const exportedStatusCases=["healthy","limited","problem",fixtureSentinels[10],undefined,"__proto__",null,"HEALTHY",0,"healthy","limited","problem"];
   const safeStatuses=new Set(["healthy","limited","problem"]);
   const expectedStatus=(status)=>JSON.stringify({status:safeStatuses.has(status)?status:"unavailable",note:cliCaveat},null,2);
   const expectedTextStatus=(status,locale)=>{
@@ -1471,14 +1566,17 @@ try {
   const beforeStatusOnly=requests.length;
   let statusOnlyCases=0,statusTextCases=0,localizedTextMatrix=0;
   const statusFiles=[];
-  page.on("download", file=>statusFiles.push(file.suggestedFilename()));
-  await page.setViewportSize({width:320,height:900});
-  await page.goto(fixtureOrigin + "/");
-  await cdp.send("Page.setFontSizes",{fontSizes:{standard:32,fixed:32}});
-  const statusGet=id=>page.locator("#"+id);
-  const share=statusGet("statusOnly"),shareText=statusGet("statusOnlyText"),formatChoice=statusGet("statusOnlyFormat"),
-    copyButton=statusGet("copyStatusOnly"),saveStatus=statusGet("downloadStatusOnly"),shareFeedback=statusGet("statusOnlyFeedback");
-  await page.evaluate(()=>{
+  let statusPage=page,statusCdp=cdp,extraStatusContext=null;
+  const statusGet=id=>statusPage.locator("#"+id);
+  let share,shareText,formatChoice,copyButton,saveStatus,shareFeedback;
+  async function setupStatusFixturePage(){
+    statusPage.on("download",file=>statusFiles.push(file.suggestedFilename()));
+    await statusPage.setViewportSize({width:320,height:900});
+    await statusPage.goto(fixtureOrigin + "/");
+    await statusCdp.send("Page.setFontSizes",{fontSizes:{standard:32,fixed:32}});
+    share=statusGet("statusOnly");shareText=statusGet("statusOnlyText");formatChoice=statusGet("statusOnlyFormat");
+    copyButton=statusGet("copyStatusOnly");saveStatus=statusGet("downloadStatusOnly");shareFeedback=statusGet("statusOnlyFeedback");
+    await statusPage.evaluate(()=>{
     window.fixtureClipboardWrites=[];
     window.fixtureClipboardMode="normal";
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
@@ -1489,8 +1587,10 @@ try {
         return Promise.resolve();
       }
     }});
-  });
-  const copyCount=()=>page.evaluate(()=>window.fixtureClipboardWrites.length);
+    });
+  }
+  await setupStatusFixturePage();
+  const copyCount=()=>statusPage.evaluate(()=>window.fixtureClipboardWrites.length);
   const hiddenStatus=async()=>{
     assert.equal(await share.isHidden(),true);
     assert.equal(await share.evaluate(el=>el.open),false);
@@ -1503,16 +1603,29 @@ try {
   };
   await hiddenStatus();
   for(const id of ["#copyStatusOnly","#downloadStatusOnly"])
-    await page.locator(id).evaluate(el=>el.click());
+    await statusPage.locator(id).evaluate(el=>el.click());
   assert.equal(await copyCount(),0,"no clipboard write without a completed report");
   assert.equal(statusFiles.length,0,"no file without a completed report");
   for(const [i,locale] of localeCodes.entries()){
+    if(i>0&&i%3===0){
+      // Independent groups of three, just as in test-status-parity.mjs:
+      // do not couple fixture cases through a shared browser download limit.
+      await statusCdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
+      if(extraStatusContext)await extraStatusContext.close();
+      extraStatusContext=await browser.newContext({serviceWorkers:"block"});
+      await extraStatusContext.route("**/*",routeFixture);
+      statusPage=await extraStatusContext.newPage();
+      statusPage.on("pageerror",error=>errors.push(error.message));
+      statusCdp=await extraStatusContext.newCDPSession(statusPage);
+      await setupStatusFixturePage();
+      await hiddenStatus();
+    }
     const pack=packs[locale], [summaryName,copyName,downloadName]=statusOnlyLabels[locale],
       state=exportedStatusCases[i], expected=expectedStatus(state), before=requests.length, writesBefore=await copyCount();
     await statusGet("language").selectOption(locale);
     await statusGet("theme").selectOption(i%2?"dark":"light");
     await statusGet("target").fill(fixtureSentinels[0]);
-    const submitted=page.waitForRequest(fixtureOrigin+"/api/run");
+    const submitted=waitForFixtureRequest(statusPage);
     await statusGet("diagnose").press("Enter");await submitted;
     await hiddenStatus();
     assert.equal(requests.length,before+1);
@@ -1523,7 +1636,7 @@ try {
       identifier:fixtureSentinels[9],[fixtureSentinels[7]]:fixtureSentinels[5]};
     if(state!==undefined)report.status=state;
     await requests.at(-1).route.fulfill({json:{ok:true,result:report}});
-    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    await statusPage.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
     assert.equal(await share.isVisible(),true,"status-only action is available with a completed report");
     assert.equal(await share.evaluate(el=>el.open),false,"separate local disclosure starts closed");
     assert.equal(await share.locator("summary").textContent(),summaryName);
@@ -1540,7 +1653,7 @@ try {
     assert.equal(await statusGet("statusOnlyNote").textContent(),pack.statusOnlyNote);
     assert.equal(await statusGet("statusOnlyLabel").textContent(),pack.statusOnlyJson);
     const [formatLabel,jsonOption,textOption,textLabel,textCopy,textDownload]=statusFormatLabels[locale];
-    assert.equal(await page.getByRole("combobox",{name:formatLabel,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("combobox",{name:formatLabel,exact:true}).count(),1);
     assert.equal(await formatChoice.inputValue(),"json","default JSON is unchanged");
     assert.equal(await formatChoice.isEnabled(),true);
     assert.deepEqual(await formatChoice.locator("option").allTextContents(),[jsonOption,textOption]);
@@ -1548,10 +1661,10 @@ try {
     assert.equal(await shareText.getAttribute("lang"),"en","fixed English CLI caveat and data");
     assert.equal(await shareText.evaluate(el=>el.readOnly),true);
     assert.equal(await shareText.getAttribute("aria-describedby"),"statusOnlyNote");
-    assert.equal(await page.getByRole("textbox",{name:pack.statusOnlyJson,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("textbox",{name:pack.statusOnlyJson,exact:true}).count(),1);
     assert.equal(await shareText.inputValue(),expected);noPrivateFields(expected);
-    assert.equal(await page.getByRole("button",{name:copyName,exact:true}).count(),1);
-    assert.equal(await page.getByRole("button",{name:downloadName,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("button",{name:copyName,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("button",{name:downloadName,exact:true}).count(),1);
     assert.equal(await copyButton.getAttribute("aria-describedby"),"statusOnlyNote");
     assert.equal(await saveStatus.getAttribute("aria-describedby"),"statusOnlyNote");
     assert.equal(await shareFeedback.getAttribute("role"),"status");
@@ -1565,7 +1678,7 @@ try {
     assert.deepEqual(bounds.clipped,[],"all status-only labels and caveats wrap at 320px/200% text");
     assert.ok(bounds.controls.every(height=>height>=44),"touch targets at least 44 CSS px");
     for(const control of [formatChoice,shareText,copyButton,saveStatus]){
-      await page.keyboard.press("Tab");
+      await statusPage.keyboard.press("Tab");
       assert.equal(await control.evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true,
         "native keyboard order: "+locale);
     }
@@ -1573,12 +1686,12 @@ try {
     assert.equal(await statusGet("resultDraft").isVisible(),true);
     assert.equal(await shareText.inputValue(),expected,"a changed draft never replaces the completed summary");
     await copyButton.press("Enter");
-    await page.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyCopied);
-    const copied=await page.evaluate(()=>window.fixtureClipboardWrites.at(-1));
+    await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyCopied);
+    const copied=await statusPage.evaluate(()=>window.fixtureClipboardWrites.at(-1));
     assert.equal(copied,expected);noPrivateFields(copied);
-    const fileEvent=page.waitForEvent("download",{timeout:3000});
+    const fileEvent=statusPage.waitForEvent("download",{timeout:3000});
     await saveStatus.press("Enter");
-    const file=await fileEvent;
+    const file=await fileEvent.catch(error=>{throw new Error(locale+" JSON fixture download after "+statusFiles.length+" downloads: "+error.message)});
     assert.equal(file.suggestedFilename(),"netscope-status.json","generic filename contains no address or identifier");
     assert.equal(await file.failure(),null);
     const saved=await fs.readFile(await file.path(),"utf8");
@@ -1590,13 +1703,13 @@ try {
     assert.equal(await shareFeedback.textContent(),packs[alternative].downloadRequested);
     assert.equal(await shareText.inputValue(),expected,"locale changes preserve the fixed summary");
     await statusGet("language").selectOption(locale);
-    if(i===0){
-      await page.evaluate(()=>window.fixtureClipboardMode="denied");
+    if(i===0||i>=9){
+      await statusPage.evaluate(()=>window.fixtureClipboardMode="denied");
       await copyButton.press("Enter");
-      await page.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyCopyUnavailable);
+      await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyCopyUnavailable);
       assert.equal(await shareText.inputValue(),expected,"clipboard denial leaves selectable status-only JSON");
-      await page.evaluate(()=>window.fixtureClipboardMode="normal");
-      await page.evaluate(()=>{
+      await statusPage.evaluate(()=>window.fixtureClipboardMode="normal");
+      await statusPage.evaluate(()=>{
         window.fixtureStatusCreate=URL.createObjectURL;
         URL.createObjectURL=()=>{throw new Error("fixture cannot create download")};
       });
@@ -1605,7 +1718,7 @@ try {
         assert.equal(await shareFeedback.textContent(),pack.downloadUnavailable);
         assert.equal(await shareText.inputValue(),expected);
       }finally{
-        await page.evaluate(()=>{URL.createObjectURL=window.fixtureStatusCreate;delete window.fixtureStatusCreate});
+        await statusPage.evaluate(()=>{URL.createObjectURL=window.fixtureStatusCreate;delete window.fixtureStatusCreate});
       }
     }
     const beforeFormatWrites=await copyCount();
@@ -1613,9 +1726,9 @@ try {
     const expectedText=expectedTextStatus(state,locale);
     assert.equal(await shareText.inputValue(),expectedText);noPrivateText(expectedText);
     assert.equal(await shareText.getAttribute("lang"),locale,"local language metadata for the selected text");
-    assert.equal(await page.getByRole("textbox",{name:textLabel,exact:true}).count(),1);
-    assert.equal(await page.getByRole("button",{name:textCopy,exact:true}).count(),1);
-    assert.equal(await page.getByRole("button",{name:textDownload,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("textbox",{name:textLabel,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("button",{name:textCopy,exact:true}).count(),1);
+    assert.equal(await statusPage.getByRole("button",{name:textDownload,exact:true}).count(),1);
     assert.equal(await shareFeedback.textContent(),"","format changes clear old artifact feedback");
     assert.equal(await copyCount(),beforeFormatWrites,"choosing a format never copies");
     assert.equal(statusFiles.length,2*i+1,"choosing a format never downloads");
@@ -1633,7 +1746,7 @@ try {
       await statusGet("language").selectOption(locale);
     }
     for(const width of [320,390]){
-      await page.setViewportSize({width,height:900});
+      await statusPage.setViewportSize({width,height:900});
       const layout=await share.evaluate(el=>{
         const field=el.querySelector("select"),css=getComputedStyle(field),canvas=document.createElement("canvas"),
           ctx=canvas.getContext("2d");ctx.font=css.fontSize+" "+css.fontFamily;
@@ -1649,32 +1762,32 @@ try {
       assert.equal(layout.optionsFit,true,locale+" both format option labels fit");
       assert.ok(layout.controls.every(height=>height>=44));
     }
-    await page.setViewportSize({width:320,height:900});
+    await statusPage.setViewportSize({width:320,height:900});
     await formatChoice.focus();
     for(const control of [shareText,copyButton,saveStatus]){
-      await page.keyboard.press("Tab");
+      await statusPage.keyboard.press("Tab");
       assert.equal(await control.evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true);
     }
     await copyButton.press("Enter");
-    await page.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyTextCopied);
-    const copiedText=await page.evaluate(()=>window.fixtureClipboardWrites.at(-1));
+    await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyTextCopied);
+    const copiedText=await statusPage.evaluate(()=>window.fixtureClipboardWrites.at(-1));
     assert.equal(copiedText,expectedText);noPrivateText(copiedText);
-    const textFileEvent=page.waitForEvent("download",{timeout:3000});
+    const textFileEvent=statusPage.waitForEvent("download",{timeout:3000});
     await saveStatus.press("Enter");
-    const textFile=await textFileEvent;
+    const textFile=await textFileEvent.catch(error=>{throw new Error(locale+" text fixture download after "+statusFiles.length+" downloads: "+error.message)});
     assert.equal(textFile.suggestedFilename(),"netscope-status.txt");
     assert.equal(await textFile.failure(),null);
     const savedText=await fs.readFile(await textFile.path(),"utf8");
     assert.equal(savedText,expectedText);noPrivateText(savedText);
     assert.equal(await shareFeedback.textContent(),pack.downloadRequested);
     assert.equal(await statusGet("raw").textContent(),raw);
-    if(i===0){
-      await page.evaluate(()=>window.fixtureClipboardMode="denied");
+    if(i===0||i>=9){
+      await statusPage.evaluate(()=>window.fixtureClipboardMode="denied");
       await copyButton.press("Enter");
-      await page.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyTextCopyUnavailable);
+      await statusPage.waitForFunction(text=>document.querySelector("#statusOnlyFeedback").textContent===text,pack.statusOnlyTextCopyUnavailable);
       assert.equal(await shareText.inputValue(),expectedText,"clipboard rejection leaves selectable text");
-      await page.evaluate(()=>window.fixtureClipboardMode="normal");
-      await page.evaluate(()=>{
+      await statusPage.evaluate(()=>window.fixtureClipboardMode="normal");
+      await statusPage.evaluate(()=>{
         window.fixtureStatusCreate=URL.createObjectURL;
         URL.createObjectURL=()=>{throw new Error("fixture cannot create download")};
       });
@@ -1682,20 +1795,20 @@ try {
         await saveStatus.press("Enter");
         assert.equal(await shareFeedback.textContent(),pack.statusOnlyTextDownloadUnavailable);
       }finally{
-        await page.evaluate(()=>{URL.createObjectURL=window.fixtureStatusCreate;delete window.fixtureStatusCreate});
+        await statusPage.evaluate(()=>{URL.createObjectURL=window.fixtureStatusCreate;delete window.fixtureStatusCreate});
       }
     }
     if(i<2){
       // The clicked payload is fixed at activation, but feedback cannot describe a different format or locale.
-      await page.evaluate(()=>{window.fixtureClipboardMode="deferred";delete window.resolveFixtureClipboard});
+      await statusPage.evaluate(()=>{window.fixtureClipboardMode="deferred";delete window.resolveFixtureClipboard});
       await copyButton.press("Enter");
-      await page.waitForFunction(()=>typeof window.resolveFixtureClipboard==="function");
+      await statusPage.waitForFunction(()=>typeof window.resolveFixtureClipboard==="function");
       if(i===0)await formatChoice.selectOption("json");
       else await statusGet("language").selectOption(alternative);
-      await page.evaluate(async()=>{window.resolveFixtureClipboard();await Promise.resolve()});
+      await statusPage.evaluate(async()=>{window.resolveFixtureClipboard();await Promise.resolve()});
       assert.equal(await shareFeedback.textContent(),"","late copy cannot label the changed preview");
       assert.equal(await shareText.inputValue(),i===0?expected:expectedTextStatus(state,alternative));
-      await page.evaluate(()=>window.fixtureClipboardMode="normal");
+      await statusPage.evaluate(()=>window.fixtureClipboardMode="normal");
       await statusGet("language").selectOption(locale);
       await formatChoice.selectOption("text");
     }
@@ -1716,31 +1829,32 @@ try {
   }
   // A delayed clipboard completion cannot reintroduce an old summary or feedback
   // after the user starts a new check. A failed request creates no shareable report.
-  await page.evaluate(()=>{window.fixtureClipboardMode="deferred";delete window.resolveFixtureClipboard});
+  await statusPage.evaluate(()=>{window.fixtureClipboardMode="deferred";delete window.resolveFixtureClipboard});
   await copyButton.press("Enter");
-  await page.waitForFunction(()=>typeof window.resolveFixtureClipboard==="function");
-  const retry=page.waitForRequest(fixtureOrigin+"/api/run");
+  await statusPage.waitForFunction(()=>typeof window.resolveFixtureClipboard==="function");
+  const retry=waitForFixtureRequest(statusPage);
   await statusGet("diagnose").press("Enter");await retry;
   await hiddenStatus();
-  await page.evaluate(()=>window.resolveFixtureClipboard());
+  await statusPage.evaluate(()=>window.resolveFixtureClipboard());
   await hiddenStatus();
   await requests.at(-1).route.fulfill({status:429,json:{ok:false,error:"Too many requests. Wait one minute."}});
-  await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+  await statusPage.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
   await hiddenStatus();
   const stoppedWrites=await copyCount();
   for(const id of ["#copyStatusOnly","#downloadStatusOnly"])
-    await page.locator(id).evaluate(el=>el.click());
+    await statusPage.locator(id).evaluate(el=>el.click());
   assert.equal(await copyCount(),stoppedWrites);
   assert.equal(statusFiles.length,2*localeCodes.length);
   await statusGet("clearResult").press("Enter");
   await hiddenStatus();
-  assert.equal(requests.length,beforeStatusOnly+10,"only nine explicit fixture reports and one explicit retry");
-  assert.equal(statusOnlyCases,9);
+  assert.equal(requests.length,beforeStatusOnly+13,"only twelve explicit fixture reports and one explicit retry");
+  assert.equal(statusOnlyCases,12);
   assert.deepEqual(statusFiles,localeCodes.flatMap(()=>["netscope-status.json","netscope-status.txt"]));
-  assert.equal(statusTextCases,9);
-  assert.equal(localizedTextMatrix,36);
-  await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
-  console.log("Status-only sharing: 9 reports, 9 unchanged JSON + 9 localized text downloads, 36 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion, 320/390px at 200% text, no implicit requests or private fields.");
+  assert.equal(statusTextCases,12);
+  assert.equal(localizedTextMatrix,48);
+  await statusCdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
+  if(extraStatusContext)await extraStatusContext.close();
+  console.log("Status-only sharing: 12 reports, 12 unchanged JSON + 12 localized text downloads, 48 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion, 320/390px at 200% text, no implicit requests or private fields.");
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -1820,9 +1934,9 @@ try {
   assert.equal(printCases,2);
   assert.equal(largeTextCases,3);
   assert.equal(visibleFocusCases,22);
-  assert.equal(expandedLocaleCases,6);
-  assert.equal(requests.length, 240, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/22 visible keyboard focus states, ${expandedLocaleCases}/6 extra interface locales, no external requests.`);
+  assert.equal(expandedLocaleCases,9);
+  assert.equal(requests.length, 255, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/22 visible keyboard focus states, ${expandedLocaleCases}/9 extra interface locales, no external requests.`);
 } finally {
   await browser.close();
 }

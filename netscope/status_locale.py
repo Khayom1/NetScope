@@ -96,6 +96,36 @@ _STATUS_TEXT = {
         },
         "Apenas o estado; não é um relatório completo de diagnóstico nem uma avaliação de segurança.",
     ),
+    "it": (
+        "Stato",
+        {
+            "healthy": "Accessibile",
+            "limited": "Parziale",
+            "problem": "Problema",
+            "unavailable": "Stato registrato non disponibile",
+        },
+        "Solo lo stato; non è un rapporto diagnostico completo né una valutazione della sicurezza.",
+    ),
+    "id": (
+        "Status",
+        {
+            "healthy": "Dapat diakses",
+            "limited": "Terbatas",
+            "problem": "Masalah",
+            "unavailable": "Status tercatat tidak tersedia",
+        },
+        "Hanya status; ini bukan laporan diagnostik lengkap atau penilaian keamanan.",
+    ),
+    "az": (
+        "Vəziyyət",
+        {
+            "healthy": "Əlçatandır",
+            "limited": "Qismən əlçatan",
+            "problem": "Problem",
+            "unavailable": "Qeydə alınmış vəziyyət mövcud deyil",
+        },
+        "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil.",
+    ),
 }
 
 STATUS_TEXT_LOCALES = tuple(_STATUS_TEXT)
