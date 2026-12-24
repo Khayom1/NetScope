@@ -216,6 +216,35 @@ python -m netscope --help
 python -m netscope report-status --help
 ```
 
+### Try without a private report
+
+The repository includes [status-only.example.json](../status-only.example.json),
+a fictional two-field status-only summary. It contains the fixed status
+`limited` and the canonical caveat, not an address or a measured result.
+From the extracted or cloned source folder, try these existing offline
+commands before selecting any private report:
+
+```bash
+python -m netscope report-status "status-only.example.json"
+python -m netscope report-status "status-only.example.json" --locale en --utf8
+```
+
+The first command displays the same two-field JSON; if the installed help
+lists `--locale` and `--utf8`, the second displays the fixed English status
+text. Replace `en` with one of the 15 supported codes
+below to try another language. No new diagnosis, request or report file is
+created. The example is deliberately fictional: its `limited` value is
+not evidence about your device, connection or any destination.
+
+The existing [report.example.json](../report.example.json) is a different
+synthetic example of general summary output; it has no recorded top-level
+`status` field. Reading that file with `report-status` displays
+`unavailable`, not a failed connectivity verdict. Keep the original
+examples unchanged and use your own saved JSON report only when you are
+ready to review its recorded status.
+
+### Use your own saved report
+
 For machine-readable JSON, omit the locale. For human-readable text, use an
 explicit supported locale if that option is listed; `--locale en` also
 selects text, not JSON.
@@ -230,10 +259,10 @@ Supported locale codes: `en`, `tg`, `ru`, `uz` (Latin script), `tr`,
 `zh` (Simplified Chinese), `hi` (Hindi), `ja` (Japanese).
 The translations are supplied here even when an older installed version
 has fewer interface or CLI locales. The browser and CLI lists are separate; only their actually available options are supported by that installed revision. Check the actual installed selector
-and help before selecting one. Only the two report-status examples that include
-a filename read the one selected local report. Neither one performs a
-diagnostic, makes a request, writes a report or modifies the input. Both
-retain the existing regular UTF-8 JSON-object input limit of 1 MiB.
+and help before selecting one. The report-status examples with a filename
+read just the one selected local report. They do not perform a diagnostic,
+make a request, write a report or modify the input. The existing regular
+UTF-8 JSON-object input limit of 1 MiB applies to every selected file.
 CLI help and usage errors stay English. Invalid locale or arguments return
 exit `2`; unreadable, malformed or oversized input returns exit `1` with
 one fixed generic read-error message, translated when an explicit supported

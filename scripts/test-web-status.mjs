@@ -127,6 +127,41 @@ const placeholderContrast=page=>page.locator("#target").evaluate(field=>{
   const a=luminance(foreground),b=luminance(background.slice(0,3));
   return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
 });
+// A visible input/control border must be distinguishable from both its fill and
+// surrounding surface. For a gradient, use the conservative minimum across
+// opaque endpoints and underlying background; do not assume a single page color.
+const controlBoundaryObservations=[];
+async function observeControlBoundaries(page,ids,context){
+  const samples=await page.evaluate(ids=>{
+    const rgb=value=>value.match(/[\d.]+/g).map(Number);
+    const luminance=components=>components.slice(0,3).map(channel=>{
+      const v=channel/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+    }).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>{
+      const A=luminance(a),B=luminance(b);
+      return (Math.max(A,B)+.05)/(Math.min(A,B)+.05);
+    };
+    return ids.map(id=>{
+      const el=document.getElementById(id),style=getComputedStyle(el),
+        surface=getComputedStyle(el.closest(".resultbox")??document.body);
+      const adjacent=[surface.backgroundColor,...(surface.backgroundImage.match(/rgba?\([^)]+\)/g)??[])]
+        .map(rgb).filter(c=>(c[3]??1)===1);
+      const fill=rgb(style.backgroundColor),edge=rgb(style.borderTopColor);
+      const backgrounds=fill[3]===0?adjacent:[...adjacent,fill];
+      return {id,ratio:Math.min(...backgrounds.map(c=>contrast(edge,c))),
+        visible:el.getClientRects().length>0,style:style.borderTopStyle,
+        width:parseFloat(style.borderTopWidth),palette:style.forcedColorAdjust,
+        scheme:document.documentElement.dataset.theme,forced:matchMedia("(forced-colors: active)").matches};
+    });
+  },ids);
+  for(const sample of samples){
+    assert.ok(sample.visible&&sample.style==="solid"&&sample.width>=1,
+      context+" existing visible control border: "+sample.id);
+    assert.equal(sample.palette,"auto",context+" preserve the native forced-color palette");
+    assert.ok(Number.isFinite(sample.ratio),context+" measured boundary: "+sample.id);
+    controlBoundaryObservations.push({...sample,context});
+  }
+}
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.NETSCOPE_CHROMIUM,
@@ -187,6 +222,12 @@ try {
     assert.equal(mobileRequests.length,0,"blank first-use activation never makes a request");
     assert.equal(await mobileHost.evaluate(el=>el===document.activeElement),true);
     assert.equal(await mobileHost.getAttribute("aria-invalid"),"true");
+    assert.equal(await mobileHost.evaluate(el=>{
+      const css=getComputedStyle(el),reference=document.createElement("span");
+      reference.style.color="var(--red)";el.parentNode.append(reference);
+      const expected=getComputedStyle(reference).color;reference.remove();
+      return css.borderTopColor===expected;
+    }),true,"invalid address preserves the distinct error border");
     assert.equal(await mobilePage.locator("#targetError").textContent(),emptyHostWords.tg);
     assert.equal(await mobilePage.locator("#result").isHidden(),true);
   }
@@ -1184,6 +1225,7 @@ try {
               assert.notEqual(appearance.color,appearance.background,"system placeholder remains distinguishable");
               preferenceForcedCases++;
             }
+            await observeControlBoundaries(page,["language","theme","target"],contextLabel);
             // Real Tab traversal in every locale/layout, not a programmatic focus assertion alone.
             await page.locator("#theme").focus();
             await page.keyboard.press("Shift+Tab");
@@ -2028,6 +2070,8 @@ try {
                 assert.equal(await field.inputValue(),expected,name+" exact fixed summary bytes");
                 assert.equal(await field.getAttribute("lang"),format==="text"?localeTag(locale):"en");
                 assert.equal(await get("raw").textContent(),raw,"preview layout cannot change full report");
+                await observeControlBoundaries(previewPage,
+                  ["statusOnlyFormat","statusOnlyText","copyStatusOnly","downloadStatusOnly"],name);
                 if(fontSize===32&&width===320){
                   const {nodes}=await previewCdp.send("Accessibility.getPartialAXTree",{nodeId,fetchRelatives:false});
                   const ax=nodes.find(item=>!item.ignored);
@@ -2272,6 +2316,7 @@ try {
             assert.equal(layout.rootFont,font);
             assert.deepEqual(layout.clipped,[],labelContext+" readable label/privacy note/raw");
             assert.ok(layout.buttonHeight>=44);
+            await observeControlBoundaries(selectionPage,["downloadReport","selectReportText","clearResult"],labelContext);
             // The existing failed-download guidance must have an immediately reachable keyboard path.
             await download.press("Enter");
             assert.equal(await feedback.textContent(),pack.downloadUnavailable);
@@ -2448,6 +2493,17 @@ try {
   assert.equal(visibleFocusCases,26);
   assert.equal(expandedLocaleCases,12);
   assert.equal(requests.length, 274, "only explicit diagnoses issue requests");
+  // Existing layout matrices exercise all 15 languages, normal and enlarged
+  // text, both schemes, native forced colors, and both preview fitting paths.
+  const normalBoundaries=controlBoundaryObservations.filter(item=>!item.forced);
+  const forcedBoundaries=controlBoundaryObservations.filter(item=>item.forced);
+  assert.equal(normalBoundaries.length,1500);
+  assert.equal(forcedBoundaries.length,1500);
+  const weakest=(items,scheme)=>Math.min(...items.filter(item=>item.scheme===scheme).map(item=>item.ratio));
+  const lowContrast=controlBoundaryObservations.filter(item=>item.ratio<3);
+  assert.equal(lowContrast.length,0,
+    "visible control boundaries below 3:1: "+JSON.stringify(lowContrast.slice(0,5)));
+  console.log(`Control boundaries: ${normalBoundaries.length} normal + ${forcedBoundaries.length} simulated forced-color observations; minimum contrast dark ${weakest(normalBoundaries,"dark").toFixed(3)}:1, light ${weakest(normalBoundaries,"light").toFixed(3)}:1, forced dark ${weakest(forcedBoundaries,"dark").toFixed(3)}:1 and light ${weakest(forcedBoundaries,"light").toFixed(3)}:1. Visible form and result controls only; no palette overrides or extra requests.`);
   console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/26 visible keyboard focus states, ${expandedLocaleCases}/12 extra interface locales, no external requests.`);
 } finally {
   await browser.close();

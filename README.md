@@ -259,7 +259,9 @@ security assessment. A normal diagnosis with the existing `--status-only`
 option still performs that requested diagnosis once; it only changes output
 presentation.
 
-For a report that is already saved, no new check is necessary.
+For a report that is already saved, no new check is necessary. To try the
+workflow before choosing any private file, use the [fictional status-only
+example and offline walkthrough](docs/status-sharing.md#try-without-a-private-report).
 
 #### Share the status of an already saved JSON report
 

@@ -58,6 +58,15 @@ Unicode/space directory: they check package provenance, exact selected-file
 access and unchanged inputs. The POSIX-only scoped directory-change
 regression verifies the caller remains in the original directory. See
 [the source-only external-report example](docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder).
+The local report path regression also runs both module entry points from
+source and extraction with explicitly selected relative paths, names that
+begin with a hyphen, and the existing `--` option terminator. It distinguishes
+a literal `--version` file from the version option, checks all 15 localized
+status outputs and canonical JSON, and confirms the selected file is opened
+only when requested. See the
+[relative-path examples](docs/platform-verification.md#relative-paths-and-filenames-beginning-with-a-hyphen).
+No site-package installation or real diagnosis is needed.
+
 The maintained documentation also has a repository-local link and anchor
 regression. It checks inline Markdown links/images, HTML `href` and `src`
 attributes, and referenced local assets in README, root testing/security/
