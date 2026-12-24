@@ -1889,7 +1889,7 @@ try {
       assert.equal(await get("statusOnly").isHidden(),true);
       const previewReport={host:"preview-fixture.invalid",status:fixtureSentinels[10],checks:{},findings:[]};
       await get("target").fill(previewReport.host);
-      const submitted=previewPage.waitForRequest(fixtureOrigin+"/api/run");
+      const submitted=waitForFixtureRequest(previewPage);
       await get("diagnose").press("Enter");await submitted;
       await requests.at(-1).route.fulfill({json:{ok:true,result:previewReport}});
       await previewPage.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
