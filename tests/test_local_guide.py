@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 import unittest
+import unicodedata
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from unittest.mock import patch
 
@@ -25,6 +26,9 @@ HEADINGS = {
     "it": "NetScope — guida al rapporto locale",
     "id": "NetScope — panduan laporan lokal",
     "az": "NetScope — yerli hesabat bələdçisi",
+    "zh": "NetScope — 本地报告指南",
+    "hi": "NetScope — स्थानीय रिपोर्ट मार्गदर्शिका",
+    "ja": "NetScope — ローカルレポートガイド",
 }
 PRIVACY = {
     "en": "Share only what is needed.",
@@ -39,6 +43,9 @@ PRIVACY = {
     "it": "Condividi solo ciò che serve.",
     "id": "Bagikan hanya informasi yang diperlukan.",
     "az": "Yalnız lazım olan məlumatı paylaşın.",
+    "zh": "只分享必要的信息。",
+    "hi": "केवल आवश्यक जानकारी साझा करें।",
+    "ja": "必要な情報だけを共有してください。",
 }
 PRIVATE = "private-guide-input-fixture.invalid"
 
@@ -50,7 +57,7 @@ class LocalGuideTests(unittest.TestCase):
             capture_output=True, check=False, timeout=10, env=env,
         )
 
-    def test_static_guide_twelve_locales_only_existing_safe_command_examples(self):
+    def test_static_guide_fifteen_locales_only_existing_safe_command_examples(self):
         self.assertEqual(local_guide.GUIDE_LOCALES, tuple(HEADINGS))
         self.assertEqual(local_guide.GUIDE_LOCALES, status_locale.STATUS_TEXT_LOCALES)
         for locale, heading in HEADINGS.items():
@@ -76,7 +83,20 @@ class LocalGuideTests(unittest.TestCase):
                 )
                 self.assertTrue(all(len(line) <= 76 for line in lines), locale)
 
-    def test_both_actual_cli_launchers_all_twelve_locales_default_english(self):
+    def test_cjk_guides_fit_wide_characters_and_keep_punctuation_with_text(self):
+        for locale in ("zh", "ja"):
+            with self.subTest(locale=locale):
+                guide = local_guide.local_report_guide(locale)
+                for line in guide.splitlines():
+                    if not line:
+                        continue
+                    self.assertNotIn(line[0], "，。、；：！？）】」』》〉”’")
+                    cells = sum(2 if unicodedata.east_asian_width(char) in ("W", "F") else 1 for char in line)
+                    self.assertLessEqual(cells, 80, line)
+                for term in ("REPORT.json", "--locale", "unavailable", "UTF-8", "1 MiB"):
+                    self.assertIn(term, " ".join(guide.split()))
+
+    def test_both_actual_cli_launchers_all_fifteen_locales_default_english(self):
         env = os.environ.copy()
         env["PYTHONIOENCODING"] = "utf-8"
         for module in ("netscope", "netscope.cli"):

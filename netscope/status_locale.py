@@ -126,6 +126,36 @@ _STATUS_TEXT = {
         },
         "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil.",
     ),
+    "zh": (
+        "状态",
+        {
+            "healthy": "可访问",
+            "limited": "部分可访问",
+            "problem": "存在问题",
+            "unavailable": "记录的状态不可用",
+        },
+        "仅包含状态；这不是完整的诊断报告，也不是安全评估。",
+    ),
+    "hi": (
+        "स्थिति",
+        {
+            "healthy": "उपलब्ध",
+            "limited": "आंशिक उपलब्धता",
+            "problem": "समस्या",
+            "unavailable": "दर्ज स्थिति उपलब्ध नहीं है",
+        },
+        "केवल स्थिति; यह पूरी निदान रिपोर्ट या सुरक्षा आकलन नहीं है।",
+    ),
+    "ja": (
+        "状態",
+        {
+            "healthy": "アクセス可能",
+            "limited": "一部アクセス可能",
+            "problem": "問題あり",
+            "unavailable": "記録された状態は利用できません",
+        },
+        "状態のみの概要です。完全な診断レポートやセキュリティ評価ではありません。",
+    ),
 }
 
 STATUS_TEXT_LOCALES = tuple(_STATUS_TEXT)
@@ -146,6 +176,9 @@ _LOCAL_REPORT_ERRORS = {
     "it": "Impossibile leggere il rapporto JSON locale. Scegli un solo file JSON normale in UTF-8 di massimo 1 MiB.",
     "id": "Laporan JSON lokal tidak dapat dibaca. Pilih satu berkas JSON UTF-8 biasa berukuran paling besar 1 MiB.",
     "az": "Yerli JSON hesabatını oxumaq mümkün olmadı. Ölçüsü ən çox 1 MiB olan bir adi UTF-8 JSON faylı seçin.",
+    "zh": "无法读取本地 JSON 报告。请选择一个不超过 1 MiB 的普通 UTF-8 JSON 文件。",
+    "hi": "स्थानीय JSON रिपोर्ट नहीं पढ़ी जा सकी। अधिकतम 1 MiB की एक सामान्य UTF-8 JSON फ़ाइल चुनें।",
+    "ja": "ローカルの JSON レポートを読み取れませんでした。1 MiB 以下の通常の UTF-8 JSON ファイルを 1 つ選んでください。",
 }
 
 

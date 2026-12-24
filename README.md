@@ -15,7 +15,7 @@
 
 **[Quick start](#quick-start) · [Capabilities](#product-capabilities) · [Languages](#language-coverage) · [Web interface](#mobile-friendly-web-interface) · [Reports](#reports-and-evidence) · [Peer comparison](docs/peer-comparison.md) · [Testing](TESTING.md) · [Security](SECURITY.md)**
 
-**12 interface languages · 12 installation and status-sharing guide languages · 12 offline CLI guide/status-text languages · 3 diagnosis-explanation languages**
+**12 interface languages · 12 installation and status-sharing guide languages · 15 offline CLI guide/status-text languages · 3 diagnosis-explanation languages**
 
 [Read the multilingual installation guide](docs/quick-start-languages.md)
 
@@ -51,7 +51,7 @@ A successful check is not a security assessment.
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
 | **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download, status-only JSON or localized text copy/download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
-| **Multilingual experience** | 12 web-interface, installation-guide, status-sharing guide and offline CLI guide/status-text languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
+| **Multilingual experience** | 12 web-interface, installation-guide and status-sharing guide languages; 15 offline CLI guide/status-text languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
 ## How the diagnosis works
 
@@ -184,10 +184,11 @@ to generate explanation prose in `tg`, `ru` or `en`; CLI help and usage
 errors remain English. The generic saved-report read error follows an explicit
 supported `report-status --locale`.
 The offline `guide --locale` command and saved-report status text support
-12 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
+15 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
 (`uz`), Turkish (`tr`), Spanish (`es`), French (`fr`), German (`de`),
-Portuguese (`pt`), Italian (`it`), Indonesian (`id`) and Azerbaijani
-Latin (`az`).
+Portuguese (`pt`), Italian (`it`), Indonesian (`id`), Azerbaijani
+Latin (`az`), Simplified Chinese (`zh`), Hindi (`hi`) and Japanese (`ja`).
+The generic saved-report read error follows the same 15 explicit CLI locales.
 A completed report retains the language chosen when its check began;
 changing the interface language does not translate that report or send
 another request. The explanation-language note identifies the language
@@ -423,8 +424,9 @@ python -m netscope report-status REPORT.json --locale tg
 
 The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
 `uz` (Uzbek, Latin), `tr` (Turkish), `es` (Spanish), `fr` (French),
-`de` (German), `pt` (Portuguese), `it` (Italian), `id` (Indonesian) and
-`az` (Azerbaijani, Latin). It shows the unchanged canonical
+`de` (German), `pt` (Portuguese), `it` (Italian), `id` (Indonesian),
+`az` (Azerbaijani, Latin), `zh` (Simplified Chinese), `hi` (Hindi) and
+`ja` (Japanese). It shows the unchanged canonical
 status code alongside a translated label and the same caveat. This is
 only a presentation of the stored status, not a translation or new
 diagnosis of the full report. CLI help and usage errors remain English.

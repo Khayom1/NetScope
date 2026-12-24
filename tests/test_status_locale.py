@@ -70,6 +70,18 @@ EXPECTED = {
         "Vəziyyət", ("Əlçatandır", "Qismən əlçatan", "Problem", "Qeydə alınmış vəziyyət mövcud deyil"),
         "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil.",
     ),
+    "zh": (
+        "状态", ("可访问", "部分可访问", "存在问题", "记录的状态不可用"),
+        "仅包含状态；这不是完整的诊断报告，也不是安全评估。",
+    ),
+    "hi": (
+        "स्थिति", ("उपलब्ध", "आंशिक उपलब्धता", "समस्या", "दर्ज स्थिति उपलब्ध नहीं है"),
+        "केवल स्थिति; यह पूरी निदान रिपोर्ट या सुरक्षा आकलन नहीं है।",
+    ),
+    "ja": (
+        "状態", ("アクセス可能", "一部アクセス可能", "問題あり", "記録された状態は利用できません"),
+        "状態のみの概要です。完全な診断レポートやセキュリティ評価ではありません。",
+    ),
 }
 
 
@@ -87,6 +99,9 @@ EXPECTED_ERRORS = {
     "it": "Impossibile leggere il rapporto JSON locale. Scegli un solo file JSON normale in UTF-8 di massimo 1 MiB.",
     "id": "Laporan JSON lokal tidak dapat dibaca. Pilih satu berkas JSON UTF-8 biasa berukuran paling besar 1 MiB.",
     "az": "Yerli JSON hesabatını oxumaq mümkün olmadı. Ölçüsü ən çox 1 MiB olan bir adi UTF-8 JSON faylı seçin.",
+    "zh": "无法读取本地 JSON 报告。请选择一个不超过 1 MiB 的普通 UTF-8 JSON 文件。",
+    "hi": "स्थानीय JSON रिपोर्ट नहीं पढ़ी जा सकी। अधिकतम 1 MiB की एक सामान्य UTF-8 JSON फ़ाइल चुनें।",
+    "ja": "ローカルの JSON レポートを読み取れませんでした。1 MiB 以下の通常の UTF-8 JSON ファイルを 1 つ選んでください。",
 }
 
 
@@ -120,7 +135,7 @@ class LocalizedStatusTests(unittest.TestCase):
             capture_output=True, timeout=10, check=False, env=env,
         )
 
-    def test_fixed_translations_cover_exactly_twelve_locales_and_all_existing_codes(self):
+    def test_fixed_translations_cover_exactly_fifteen_locales_and_all_existing_codes(self):
         self.assertEqual(STATUS_TEXT_LOCALES, tuple(EXPECTED))
         for locale in STATUS_TEXT_LOCALES:
             for code in CODES:
@@ -131,7 +146,7 @@ class LocalizedStatusTests(unittest.TestCase):
                     self.assertEqual(localized_status_text(PRIVATE[0], locale) + "\n",
                                      expected_line(locale, "unavailable"))
 
-    def test_actual_both_cli_launchers_twelve_locales_times_four_statuses(self):
+    def test_actual_both_cli_launchers_fifteen_locales_times_four_statuses(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / ("Маълумоти " + PRIVATE[4] + ".json")
             for locale in STATUS_TEXT_LOCALES:

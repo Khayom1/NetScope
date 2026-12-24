@@ -126,6 +126,36 @@ _GUIDES = {
         "Yalnız lazım olan məlumatı paylaşın. Tam hesabatlar, ekran görüntüləri və terminal tarixçəsi məxfi ünvanlar və ya təfərrüatlar ehtiva edə bilər. Yalnız vəziyyəti göstərən xülasə anonimləşdirilmiş tam hesabat, cari bağlantının sübutu və ya təhlükəsizlik qiymətləndirməsi deyil.",
         "Dil dəstəyi veb interfeysi, bələdçilər və diaqnostika izahları üçün fərqlidir. İzahlar tacik, rus və ya ingilis dillərindədir; digər interfeys dillərində izahlar ingilis dilindədir. CLI əmr köməyi və istifadə xətaları ingilis dilində qalır. --locale ilə saxlanmış hesabatı oxuma xətası da tərcümə olunur.",
     ),
+    "zh": (
+        "NetScope — 本地报告指南",
+        "本指南仅显示帮助文字，不会打开报告，也不会执行诊断。",
+        "无需诊断即可查看帮助：",
+        "读取已保存的本地 JSON 报告中的状态：",
+        "请将 REPORT.json 替换为设备上自行选择的一个普通本地文件，其中包含不超过 1 MiB 的 UTF-8 JSON 对象。包含文件名的两个示例只会读取该报告，不会修改它、写入其他文件或执行诊断。",
+        "如需原始的双字段 JSON，请省略 --locale。使用此选项可获取易读文字，同时保留相同的规范状态代码和提示。若记录的状态缺失或无法识别，则显示 unavailable；不会推断新的状态。",
+        "只分享必要的信息。完整报告、截图和终端历史记录可能包含私人地址或其他敏感细节。仅包含状态的摘要并非经过匿名处理的完整报告、当前连接状态的证明或安全评估。",
+        "网页界面、指南和诊断说明的语言支持范围各不相同。诊断说明使用塔吉克语、俄语或英语；其他界面语言的诊断说明使用英语。CLI 帮助和用法错误仍使用英语。使用 --locale 时，读取已保存报告的错误提示也会翻译。",
+    ),
+    "hi": (
+        "NetScope — स्थानीय रिपोर्ट मार्गदर्शिका",
+        "यह मार्गदर्शिका केवल सहायता दिखाती है। यह कोई रिपोर्ट नहीं खोलती और निदान नहीं चलाती।",
+        "बिना निदान चलाए सहायता:",
+        "सहेजी गई स्थानीय JSON रिपोर्ट की स्थिति पढ़ना:",
+        "REPORT.json की जगह अपने डिवाइस पर चुनी हुई एक सामान्य स्थानीय फ़ाइल का नाम दें, जिसमें अधिकतम 1 MiB का UTF-8 JSON ऑब्जेक्ट हो। फ़ाइल नाम वाले दोनों उदाहरण केवल उसी रिपोर्ट को पढ़ते हैं; उसे बदलते नहीं, दूसरी फ़ाइल नहीं लिखते और निदान नहीं चलाते।",
+        "मूल दो-फ़ील्ड वाले JSON के लिए --locale न दें। उसी मानक स्थिति कोड और चेतावनी के साथ पढ़ने योग्य पाठ के लिए यह विकल्प दें। दर्ज स्थिति गायब या अज्ञात होने पर unavailable दिखाया जाता है; नई स्थिति का अनुमान नहीं लगाया जाता।",
+        "केवल आवश्यक जानकारी साझा करें। पूरी रिपोर्ट, स्क्रीनशॉट और टर्मिनल इतिहास में निजी पते या अन्य विवरण हो सकते हैं। केवल स्थिति का सारांश न तो गुमनाम की गई पूरी रिपोर्ट है, न वर्तमान कनेक्टिविटी का प्रमाण, न सुरक्षा आकलन।",
+        "वेब इंटरफ़ेस, मार्गदर्शिकाओं और निदान के स्पष्टीकरणों में भाषा समर्थन अलग-अलग है। निदान के स्पष्टीकरण ताजिक, रूसी या अंग्रेज़ी में होते हैं; अन्य इंटरफ़ेस भाषाओं में ये अंग्रेज़ी में होते हैं। CLI सहायता और उपयोग संबंधी त्रुटियाँ अंग्रेज़ी में रहती हैं। --locale देने पर सहेजी गई रिपोर्ट पढ़ने की त्रुटि भी अनुवादित होती है।",
+    ),
+    "ja": (
+        "NetScope — ローカルレポートガイド",
+        "このガイドはヘルプを表示するだけです。レポートを開いたり、診断を実行したりしません。",
+        "診断を実行せずにヘルプを表示する：",
+        "保存済みのローカル JSON レポートの状態を読み取る：",
+        "REPORT.json を、端末上で選んだ通常のローカルファイルの名前に置き換えてください。そのファイルには 1 MiB 以下の UTF-8 JSON オブジェクトが含まれている必要があります。ファイル名のある 2 つの例はそのレポートだけを読み取り、変更や別ファイルへの書き込み、診断は行いません。",
+        "元の 2 フィールドの JSON が必要な場合は --locale を省略してください。このオプションを指定すると、同じ正規の状態コードと注意事項が読みやすいテキストで表示されます。記録された状態が欠落しているか不明な場合は unavailable となり、新しい状態は推測しません。",
+        "必要な情報だけを共有してください。完全なレポート、スクリーンショット、端末の履歴にはプライベートなアドレスや詳細が含まれることがあります。状態のみの概要は匿名化された完全なレポートでも、現在の接続の証明でも、セキュリティ評価でもありません。",
+        "ウェブインターフェース、ガイド、診断の説明では対応言語が異なります。診断の説明はタジク語、ロシア語、英語のいずれかで、その他のインターフェース言語では英語になります。CLI のヘルプと使用方法のエラーは引き続き英語です。--locale を指定すると、保存済みレポートの読み取りエラーも翻訳されます。",
+    ),
 }
 
 GUIDE_LOCALES = tuple(_GUIDES)
@@ -135,6 +165,17 @@ def local_report_guide(locale: str = "en") -> str:
     """Return a fixed guide for an allowed locale, with no other input."""
     heading, intro, help_heading, file_heading, file_note, format_note, privacy, languages = _GUIDES[locale]
     def paragraph(text: str) -> str:
+        if locale in ("zh", "ja"):
+            # Reserve two display cells for wide CJK characters and avoid
+            # beginning a new line with closing punctuation. The two
+            # additional character positions accommodate punctuation.
+            lines = fill(text, width=38, break_long_words=True, break_on_hyphens=False).splitlines()
+            closing = "，。、；：！？）】」』》〉”’"
+            for index in range(1, len(lines)):
+                while lines[index] and lines[index][0] in closing and len(lines[index - 1]) < 40:
+                    lines[index - 1] += lines[index][0]
+                    lines[index] = lines[index][1:]
+            return "\n".join(lines)
         return fill(text, width=76, break_long_words=False, break_on_hyphens=False)
 
     return "\n".join((
