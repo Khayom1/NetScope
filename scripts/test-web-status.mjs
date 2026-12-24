@@ -177,6 +177,7 @@ try {
   assert.equal(mobileRequests.length,0,"first visit does not diagnose");
   assert.equal(await mobilePage.locator("#statusOnly").count(),1,"status-only sharing has a separate local control");
   assert.equal(await mobilePage.locator("#statusOnlyFormat").count(),1,"status-only sharing has an explicit format choice");
+  assert.equal(await mobilePage.locator("#selectReportText").count(),1,"full JSON manual-copy path has a keyboard selection control");
   assert.equal(await mobilePage.locator("#statusOnly").isHidden(),true,"no export before a completed report");
   const firstContrast=await placeholderContrast(mobilePage);
   assert.ok(firstContrast>=4.5,`first-visit default-dark placeholder contrast ${firstContrast.toFixed(3)}:1 is below 4.5:1`);
@@ -856,7 +857,7 @@ try {
     }));
     assert.deepEqual(palette,{text:"rgb(22, 22, 22)",resultBackground:"rgb(255, 255, 255)",colorScheme:"light"},
       "a report prints with dark text on white even when screen appearance is dark");
-    for(const selector of ["#theme","#target","#diagnose","#downloadReport","#clearResult","#resultDraft","#statusOnly",".grid"])
+    for(const selector of ["#theme","#target","#diagnose","#downloadReport","#selectReportText","#rawSelectionNote","#clearResult","#resultDraft","#statusOnly",".grid"])
       assert.equal(await page.locator(selector).isHidden(),true, "print omits unnecessary control " + selector);
     assert.equal(await page.locator("#resultTargetHost").innerText(),report.host);
     assert.equal(await page.getByText("Printable finding",{exact:true}).isVisible(),true);
@@ -975,7 +976,7 @@ try {
     await page.keyboard.press("Tab");
     await verifyFocus("#details summary");
     await page.keyboard.press("Enter");
-    for(const selector of ["#downloadReport","#clearResult",".foot a:first-of-type",".foot a:last-of-type"]){
+    for(const selector of ["#downloadReport","#selectReportText","#raw","#clearResult",".foot a:first-of-type",".foot a:last-of-type"]){
       await page.keyboard.press("Tab");
       await verifyFocus(selector);
     }
@@ -2007,6 +2008,248 @@ try {
   assert.equal(clippedPreviews.length,0,
     `nested preview scrolling in ${clippedPreviews.length}/${previewLayouts} layouts; worst ${largestHiddenPreview}px: ${JSON.stringify(clippedPreviews.slice(0,4))}`);
   console.log(`Status preview sizing: ${previewLayouts}/384 complete views without internal clipping (native + simulated older browser), ${previewAXCases} accessible textbox values, ${previewSelections} exact keyboard selections, ${previewFocusChecks} focus checks + ${stableResizeChecks} same-value resize/reopen checks; no new export or automatic request.`);
+  // The existing full JSON remains local and unchanged. An explicit selection
+  // action and a shortcut scoped to its focused region make the manual-copy
+  // fallback accessible without writing to the clipboard or creating a file.
+  const selectionLabels={
+  "en": [
+    "Select JSON text",
+    "Full JSON may contain private network addresses and other report details. Review it before sharing. When this JSON area is focused, Ctrl+A or Command+A selects only this JSON.",
+    "Displayed JSON text selected. Use your usual copy shortcut if you want to copy it.",
+    "Could not select the JSON automatically. Select the text manually or use the download button."
+  ],
+  "tg": [
+    "Интихоби матни JSON",
+    "JSON-и пурра метавонад суроғаҳои хусусии шабака ва дигар ҷузъиёти ҳисоботро дар бар гирад. Пеш аз мубодила онро санҷед. Ҳангоми фаъол будани майдони JSON, Ctrl+A ё Command+A танҳо ҳамин JSON-ро интихоб мекунад.",
+    "Матни нишон додашудаи JSON интихоб шуд. Барои нусхабардорӣ аз миёнбури одатии худ истифода баред.",
+    "Интихоби худкори JSON имконпазир нашуд. Матнро дастӣ интихоб кунед ё аз тугмаи боргирӣ истифода баред."
+  ],
+  "ru": [
+    "Выделить текст JSON",
+    "Полный JSON может содержать конфиденциальные сетевые адреса и другие сведения отчёта. Проверьте его перед передачей. Когда область JSON в фокусе, Ctrl+A или Command+A выделяет только этот JSON.",
+    "Отображаемый текст JSON выделен. Для копирования используйте обычное сочетание клавиш.",
+    "Не удалось выделить JSON автоматически. Выделите текст вручную или воспользуйтесь кнопкой скачивания."
+  ],
+  "uz-Latn": [
+    "JSON matnini belgilash",
+    "To‘liq JSON maxfiy tarmoq manzillari va hisobotning boshqa tafsilotlarini o‘z ichiga olishi mumkin. Ulashishdan oldin tekshiring. JSON maydoni faol bo‘lganda Ctrl+A yoki Command+A faqat shu JSON matnini belgilaydi.",
+    "Ko‘rsatilgan JSON matni belgilandi. Nusxalash uchun odatdagi klaviatura yorlig‘idan foydalaning.",
+    "JSON matnini avtomatik belgilab bo‘lmadi. Matnni qo‘lda belgilang yoki yuklab olish tugmasidan foydalaning."
+  ],
+  "tr": [
+    "JSON metnini seç",
+    "Tam JSON, özel ağ adresleri ve diğer rapor ayrıntılarını içerebilir. Paylaşmadan önce gözden geçirin. JSON alanı odaktayken Ctrl+A veya Command+A yalnızca bu JSON’u seçer.",
+    "Görüntülenen JSON metni seçildi. Kopyalamak için her zamanki klavye kısayolunuzu kullanın.",
+    "JSON otomatik olarak seçilemedi. Metni elle seçin veya indirme düğmesini kullanın."
+  ],
+  "es": [
+    "Seleccionar texto JSON",
+    "El JSON completo puede contener direcciones de red privadas y otros datos del informe. Revísalo antes de compartirlo. Cuando esta área JSON tiene el foco, Ctrl+A o Command+A selecciona solo este JSON.",
+    "Se ha seleccionado el texto JSON mostrado. Usa tu atajo habitual si quieres copiarlo.",
+    "No se pudo seleccionar el JSON automáticamente. Selecciona el texto manualmente o usa el botón de descarga."
+  ],
+  "fr": [
+    "Sélectionner le texte JSON",
+    "Le JSON complet peut contenir des adresses réseau privées et d’autres détails du rapport. Relisez-le avant de le partager. Lorsque cette zone JSON est active, Ctrl+A ou Command+A sélectionne uniquement ce JSON.",
+    "Le texte JSON affiché est sélectionné. Utilisez votre raccourci habituel pour le copier si vous le souhaitez.",
+    "La sélection automatique du JSON a échoué. Sélectionnez le texte manuellement ou utilisez le bouton de téléchargement."
+  ],
+  "de": [
+    "JSON-Text auswählen",
+    "Das vollständige JSON kann private Netzwerkadressen und andere Berichtsdetails enthalten. Prüfen Sie es vor dem Teilen. Wenn dieser JSON-Bereich fokussiert ist, wählt Strg+A oder Command+A nur dieses JSON aus.",
+    "Der angezeigte JSON-Text ist ausgewählt. Verwenden Sie zum Kopieren Ihr gewohntes Tastenkürzel.",
+    "Das JSON konnte nicht automatisch ausgewählt werden. Wählen Sie den Text manuell aus oder verwenden Sie die Download-Schaltfläche."
+  ],
+  "pt": [
+    "Selecionar texto JSON",
+    "O JSON completo pode conter endereços de rede privados e outros detalhes do relatório. Revise-o antes de compartilhar. Quando esta área JSON está em foco, Ctrl+A ou Command+A seleciona apenas este JSON.",
+    "O texto JSON exibido foi selecionado. Use seu atalho habitual de cópia se quiser copiá-lo.",
+    "Não foi possível selecionar o JSON automaticamente. Selecione o texto manualmente ou use o botão de download."
+  ],
+  "it": [
+    "Seleziona il testo JSON",
+    "Il JSON completo può contenere indirizzi di rete privati e altri dettagli del rapporto. Controllalo prima di condividerlo. Quando quest’area JSON ha il focus, Ctrl+A o Command+A seleziona solo questo JSON.",
+    "Il testo JSON visualizzato è selezionato. Se vuoi copiarlo, usa la scorciatoia di copia abituale.",
+    "Impossibile selezionare automaticamente il JSON. Seleziona il testo manualmente o usa il pulsante di download."
+  ],
+  "id": [
+    "Pilih teks JSON",
+    "JSON lengkap dapat memuat alamat jaringan privat dan rincian laporan lainnya. Tinjau sebelum membagikannya. Saat area JSON ini aktif, Ctrl+A atau Command+A hanya memilih JSON ini.",
+    "Teks JSON yang ditampilkan telah dipilih. Gunakan pintasan salin biasa jika ingin menyalinnya.",
+    "JSON tidak dapat dipilih secara otomatis. Pilih teks secara manual atau gunakan tombol unduh."
+  ],
+  "az": [
+    "JSON mətnini seç",
+    "Tam JSON-da məxfi şəbəkə ünvanları və hesabatın digər təfərrüatları ola bilər. Paylaşmazdan əvvəl onu yoxlayın. Bu JSON sahəsi aktiv olduqda Ctrl+A və ya Command+A yalnız bu JSON-u seçir.",
+    "Göstərilən JSON mətni seçildi. Kopyalamaq istəyirsinizsə, adi klaviatura qısayolunuzdan istifadə edin.",
+    "JSON-u avtomatik seçmək mümkün olmadı. Mətni əllə seçin və ya endirmə düyməsindən istifadə edin."
+  ]
+};
+  const beforeFullSelection=requests.length;
+  let fullSelectionCases=0,fullSelectionAXCases=0,scopedShortcutCases=0,selectionFailureCases=0;
+  let selectionDownloads=0;
+  const selectionContext=await browser.newContext({serviceWorkers:"block"});
+  try{
+    await selectionContext.route("**/*",routeFixture);
+    const selectionPage=await selectionContext.newPage();
+    selectionPage.on("pageerror",error=>errors.push(error.message));
+    selectionPage.on("download",()=>selectionDownloads++);
+    await selectionPage.addInitScript(()=>{
+      window.unexpectedFullSelectionCopyCalls=0;
+      Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+        writeText(){window.unexpectedFullSelectionCopyCalls++;return Promise.resolve()}
+      }});
+      URL.createObjectURL=()=>{throw new Error("synthetic download unavailable")};
+    });
+    const selectionCdp=await selectionContext.newCDPSession(selectionPage);
+    await selectionCdp.send("Accessibility.enable");
+    await selectionPage.goto(fixtureOrigin+"/");
+    const get=id=>selectionPage.locator("#"+id),raw=get("raw"),details=get("details"),
+      select=get("selectReportText"),download=get("downloadReport"),feedback=get("downloadStatus");
+    const fixture={host:"selection-fixture.invalid",status:"limited",
+      checks:{dns:{addresses:["192.0.2.77","2001:db8::77"]}},findings:[{
+        title:"Synthetic report",why:"Fixture only",action:"Review local report"}]};
+    await get("target").fill(fixture.host);
+    const submitted=waitForFixtureRequest(selectionPage);
+    await get("diagnose").press("Enter");await submitted;
+    await requests.at(-1).route.fulfill({json:{ok:true,result:fixture}});
+    await selectionPage.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    const rawValue=await raw.textContent(),statusOnlyValue=await get("statusOnlyText").inputValue();
+    assert.deepEqual(JSON.parse(rawValue),fixture);
+    await details.locator("summary").press("Enter");
+    const {root}=await selectionCdp.send("DOM.getDocument");
+    const {nodeId}=await selectionCdp.send("DOM.querySelector",{nodeId:root.nodeId,selector:"#raw"});
+    const selected=()=>selectionPage.evaluate(()=>window.getSelection()?.toString()??"");
+    const selectsOnlyRaw=()=>selectionPage.evaluate(()=>{
+      const s=window.getSelection(),raw=document.querySelector("#raw");
+      return !!s?.rangeCount&&!s.isCollapsed&&raw.contains(s.anchorNode)&&raw.contains(s.focusNode)&&s.toString()===raw.textContent;
+    });
+    const assertExactSelection=async()=>{
+      assert.equal(await selected(),rawValue,"selection contains only exact existing full JSON, not the page");
+      assert.equal(await selectsOnlyRaw(),true);
+    };
+    const waitSelectionEvent=()=>selectionPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    for(const font of [16,32]){
+      await selectionCdp.send("Page.setFontSizes",{fontSizes:{standard:font,fixed:font}});
+      for(const width of [320,390]){
+        await selectionPage.setViewportSize({width,height:900});
+        const scheme=width===320?"dark":"light";
+        await get("theme").selectOption(scheme);
+        for(const forced of [false,true]){
+          await selectionPage.emulateMedia({media:"screen",forcedColors:forced?"active":"none",colorScheme:scheme});
+          for(const locale of localeCodes){
+            const [label,note,selectedMessage,failureMessage]=selectionLabels[locale],pack=packs[locale];
+            const labelContext=[locale,font,width,forced?"forced":"normal"].join("/");
+            await get("language").selectOption(locale);
+            assert.equal(await select.textContent(),label);
+            assert.equal(await get("rawSelectionNote").textContent(),note,"full report private-data warning");
+            assert.equal(await selectionPage.getByRole("button",{name:label,exact:true}).count(),1);
+            assert.equal(await selectionPage.getByRole("region",{name:pack.technical,exact:true}).count(),1);
+            assert.equal(await select.getAttribute("aria-describedby"),"rawSelectionNote");
+            const layout=await details.evaluate(el=>({
+              page:document.documentElement.scrollWidth,rootFont:parseFloat(getComputedStyle(document.documentElement).fontSize),
+              clipped:[...el.querySelectorAll("summary,p,button,pre")].filter(n=>n.getClientRects().length&&n.scrollWidth>n.clientWidth).map(n=>n.id),
+              buttonHeight:el.querySelector("#selectReportText").getBoundingClientRect().height,
+            }));
+            assert.equal(layout.page,width,labelContext+" horizontal layout");
+            assert.equal(layout.rootFont,font);
+            assert.deepEqual(layout.clipped,[],labelContext+" readable label/privacy note/raw");
+            assert.ok(layout.buttonHeight>=44);
+            // The existing failed-download guidance must have an immediately reachable keyboard path.
+            await download.press("Enter");
+            assert.equal(await feedback.textContent(),pack.downloadUnavailable);
+            await selectionPage.keyboard.press("Tab");
+            assert.equal(await select.evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true,labelContext+" manual selection focus");
+            await selectionPage.keyboard.press("Enter");
+            await selectionPage.waitForFunction(text=>document.querySelector("#downloadStatus").textContent===text,selectedMessage);
+            assert.equal(await raw.evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true,labelContext+" raw keyboard focus");
+            await assertExactSelection();
+            const {nodes}=await selectionCdp.send("Accessibility.getPartialAXTree",{nodeId,fetchRelatives:false});
+            const ax=nodes.find(item=>!item.ignored);
+            assert.equal(ax.role.value,"region");
+            assert.equal(ax.name.value,pack.technical);
+            assert.equal(ax.description.value,note);
+            assert.equal(ax.properties.find(prop=>prop.name==="focusable").value.value,true);
+            fullSelectionAXCases++;
+            // Native one-region Ctrl/Command+A, not a global key handler or app clipboard write.
+            for(const modifier of ["Control","Meta"]){
+              await selectionPage.evaluate(()=>window.getSelection()?.removeAllRanges());
+              await raw.press(modifier+"+a");
+              await assertExactSelection();
+              scopedShortcutCases++;
+            }
+            await selectionPage.keyboard.press("Tab");
+            assert.equal(await get("clearResult").evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true,"raw region does not trap Tab");
+            await get("target").focus();
+            await selectionPage.keyboard.press("Control+a");
+            assert.deepEqual(await get("target").evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,fixture.host.length],
+              "normal input select-all outside the raw region is not intercepted");
+            assert.equal(await raw.evaluate(el=>el.dispatchEvent(new KeyboardEvent("keydown",{
+              key:"a",code:"KeyA",ctrlKey:true,bubbles:true,cancelable:true
+            }))),true,"unfocused raw region cannot intercept even a synthetic shortcut");
+            assert.equal(await get("target").evaluate(el=>el===document.activeElement),true);
+            if(font===16&&width===320&&!forced){
+              await selectionPage.evaluate(()=>{
+                window.fixtureCreateRange=document.createRange;
+                document.createRange=()=>{throw new Error("synthetic selection unavailable")};
+              });
+              try{
+                await select.press("Enter");
+                assert.equal(await feedback.textContent(),failureMessage);
+              }finally{
+                await selectionPage.evaluate(()=>{document.createRange=window.fixtureCreateRange;delete window.fixtureCreateRange});
+              }
+              selectionFailureCases++;
+            }
+            assert.equal(await raw.textContent(),rawValue,"selection never changes the completed JSON");
+            assert.equal(await get("statusOnlyText").inputValue(),statusOnlyValue,"status-only summary stays separate");
+            assert.equal(await selectionPage.evaluate(()=>window.unexpectedFullSelectionCopyCalls),0,"selection never writes clipboard");
+            fullSelectionCases++;
+          }
+        }
+      }
+    }
+    // Closing or replacing a report removes only a selection contained in that raw region.
+    await select.press("Enter");await assertExactSelection();
+    await details.locator("summary").press("Enter");await waitSelectionEvent();
+    assert.equal(await details.evaluate(el=>el.open),false);
+    assert.equal(await selectsOnlyRaw(),false,"no old selected JSON in a collapsed disclosure");
+    await details.locator("summary").press("Enter");
+    const outside=await selectionPage.evaluate(()=>{
+      const range=document.createRange(),heading=document.querySelector(".hero h1"),s=window.getSelection();
+      range.selectNodeContents(heading);s.removeAllRanges();s.addRange(range);return s.toString();
+    });
+    assert.ok(outside);
+    await details.evaluate(el=>{el.open=false});await waitSelectionEvent();
+    assert.equal(await selected(),outside,"closing raw details preserves an unrelated selection");
+    await details.locator("summary").press("Enter");
+    await select.press("Enter");await assertExactSelection();
+    const retry=waitForFixtureRequest(selectionPage);
+    await get("diagnose").press("Enter");await retry;
+    assert.equal(await raw.textContent(),"");
+    assert.equal(await details.isHidden(),true);
+    assert.equal(await selectsOnlyRaw(),false,"new pending report removes only old raw selection");
+    await requests.at(-1).route.fulfill({json:{ok:true,result:fixture}});
+    await selectionPage.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    const outsideBeforeClear=await selectionPage.evaluate(()=>{
+      const range=document.createRange(),heading=document.querySelector(".hero h1"),s=window.getSelection();
+      range.selectNodeContents(heading);s.removeAllRanges();s.addRange(range);return s.toString();
+    });
+    await get("clearResult").evaluate(el=>el.click());await waitSelectionEvent();
+    assert.equal(await selected(),outsideBeforeClear,"clearing the report preserves an unrelated selection");
+    assert.equal(await raw.textContent(),"");
+    assert.equal(await get("diagnose").evaluate(el=>el===document.activeElement),true);
+    assert.equal(await selectionPage.evaluate(()=>window.unexpectedFullSelectionCopyCalls),0);
+  }finally{
+    await selectionContext.close();
+  }
+  assert.equal(fullSelectionCases,96);
+  assert.equal(fullSelectionAXCases,96);
+  assert.equal(scopedShortcutCases,192);
+  assert.equal(selectionFailureCases,12);
+  assert.equal(selectionDownloads,0,"selecting the existing full report creates no files");
+  assert.equal(requests.length,beforeFullSelection+2,"only two explicit intercepted fixture reports");
+  console.log(`Full JSON keyboard fallback: ${fullSelectionCases}/96 accessible layouts, ${fullSelectionAXCases} named warning/region AX checks, ${scopedShortcutCases} exact scoped Ctrl/Command+A selections, ${selectionFailureCases} localized selection failures; no new copy, export, or request.`);
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -2085,10 +2328,10 @@ try {
   assert.equal(forcedColorCases, 2);
   assert.equal(printCases,2);
   assert.equal(largeTextCases,3);
-  assert.equal(visibleFocusCases,22);
+  assert.equal(visibleFocusCases,26);
   assert.equal(expandedLocaleCases,9);
-  assert.equal(requests.length, 257, "only explicit diagnoses issue requests");
-  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/22 visible keyboard focus states, ${expandedLocaleCases}/9 extra interface locales, no external requests.`);
+  assert.equal(requests.length, 259, "only explicit diagnoses issue requests");
+  console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/26 visible keyboard focus states, ${expandedLocaleCases}/9 extra interface locales, no external requests.`);
 } finally {
   await browser.close();
 }
