@@ -1165,6 +1165,107 @@ try {
   assert.equal(preferenceCases,72);
   assert.equal(preferenceForcedCases,72);
   console.log(`Preference accessibility: ${preferenceCases} normal + ${preferenceForcedCases} forced-color layouts; minimum placeholder contrast dark ${lowestContrast.dark.toFixed(3)}:1, light ${lowestContrast.light.toFixed(3)}:1; shortest selector ${shortestSelector}px; zero diagnoses.`);
+  // The four existing result tiles must adapt to actual browser text preferences:
+  // ordinary localized words should not split just because the grid is fixed at two columns.
+  const beforeCheckLayouts=requests.length;
+  let checkLayouts=0,checkKeyboardObservations=0;
+  const splitCheckLayouts=[],wrongCheckColumns=[];
+  let smallestLargeMobileCell=Infinity;
+  for(const [fixtureName,pingState] of [
+    ["unavailable",{ok:false,statistics:{}}],
+    ["partial",{ok:true,statistics:{packet_loss_percent:33.3}}],
+  ]){
+    await page.goto(fixtureOrigin + "/");
+    await page.locator("#target").fill("layout-fixture.invalid");
+    const report={host:"layout-fixture.invalid",status:"limited",checks:{
+      dns:{ok:true},tcp_443:{open:true},https:{ok:false},ping:pingState
+    },findings:[]};
+    const next=page.waitForRequest(fixtureOrigin + "/api/run");
+    await page.locator("#diagnose").click();
+    await next;
+    await requests.at(-1).route.fulfill({json:{ok:true,result:report}});
+    await page.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+    const raw=await page.locator("#raw").textContent();
+    assert.deepEqual(JSON.parse(raw),report);
+    for(const fontSize of [16,32]){
+      await cdp.send("Page.setFontSizes",{fontSizes:{standard:fontSize,fixed:fontSize}});
+      for(const width of [320,390,1280]){
+        await page.setViewportSize({width,height:900});
+        const scheme=width===320?"dark":width===390?"light":fixtureName==="unavailable"?"dark":"light";
+        await page.locator("#theme").selectOption(scheme);
+        for(const forced of [false,true]){
+          await page.emulateMedia({media:"screen",forcedColors:forced?"active":"none",colorScheme:scheme});
+          for(const locale of localeCodes){
+            await page.locator("#language").selectOption(locale);
+            const contextLabel=[fixtureName,locale,width,fontSize,forced?"forced":"normal"].join("/");
+            const layout=await page.evaluate(()=>{
+              const grid=document.querySelector(".checks"),dds=[...grid.querySelectorAll(".check dd")],broken=[];
+              for(const dd of dds){
+                const node=dd.firstChild;
+                // Inspect actual line boxes, not only page overflow (overflow-wrap can hide mid-word breaks).
+                for(const word of node.textContent.matchAll(/[\p{L}\p{M}\p{N}]+/gu)){
+                  if(word[0].length<2)continue;
+                  const range=document.createRange();
+                  range.setStart(node,word.index);range.setEnd(node,word.index+word[0].length);
+                  const lines=new Set([...range.getClientRects()].filter(rect=>rect.width>.5)
+                    .map(rect=>Math.round(rect.top*10)));
+                  if(lines.size>1)broken.push(word[0]);
+                }
+              }
+              return {
+                width:document.documentElement.scrollWidth,
+                font:parseFloat(getComputedStyle(document.documentElement).fontSize),
+                columns:getComputedStyle(grid).gridTemplateColumns.split(" ").filter(x=>parseFloat(x)>0).length,
+                cellWidth:Math.min(...dds.map(el=>el.clientWidth)),
+                broken,values:dds.map(dd=>dd.textContent),
+                labels:[...grid.querySelectorAll(".check dt")].map(dt=>dt.textContent),
+                clipped:dds.some(dd=>dd.scrollWidth>dd.clientWidth),
+                forced:matchMedia("(forced-colors: active)").matches,
+              };
+            });
+            assert.equal(layout.width,width,contextLabel+" horizontal layout");
+            assert.equal(layout.font,fontSize,contextLabel+" actual text preference");
+            assert.equal(layout.forced,forced);
+            assert.equal(layout.clipped,false,contextLabel+" clipped check value");
+            assert.deepEqual(layout.labels,["DNS","TCP 443","HTTPS","PING"]);
+            const pack=packs[locale];
+            assert.deepEqual(layout.values.slice(0,3),[pack.passed,pack.passed,pack.failed]);
+            if(fixtureName==="unavailable")assert.equal(layout.values[3],pack.pingUnavailable);
+            else assert.ok(layout.values[3].startsWith(pack.partialLoss+" ("),contextLabel+" existing localized result");
+            if(layout.broken.length)splitCheckLayouts.push({contextLabel,words:layout.broken});
+            const expectedColumns=width===1280?4:fontSize===32?1:2;
+            if(layout.columns!==expectedColumns)wrongCheckColumns.push({contextLabel,actual:layout.columns,expectedColumns});
+            if(fontSize===32&&width<1280)smallestLargeMobileCell=Math.min(smallestLargeMobileCell,layout.cellWidth);
+            assert.equal(await page.locator("#raw").textContent(),raw,"reflow keeps original report bytes");
+            if(fontSize===32&&width<1280){
+              await page.locator("#diagnose").focus();
+              for(const selector of ["#statusOnly summary","#details summary","#clearResult"]){
+                await page.keyboard.press("Tab");
+                const focus=await page.locator(selector).evaluate(el=>{
+                  const css=getComputedStyle(el);
+                  return el===document.activeElement&&el.matches(":focus-visible")&&
+                    parseFloat(css.outlineWidth)>=(matchMedia("(forced-colors: active)").matches?2:3)&&
+                    parseFloat(css.outlineOffset)>=2&&css.outlineStyle==="solid";
+                });
+                assert.ok(focus,contextLabel+" keyboard order "+selector);
+                checkKeyboardObservations++;
+              }
+            }
+            checkLayouts++;
+          }
+        }
+      }
+    }
+  }
+  await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
+  await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
+  assert.equal(requests.length,beforeCheckLayouts+2,"only two explicit synthetic reports, no rechecks");
+  assert.equal(checkLayouts,216);
+  assert.equal(checkKeyboardObservations,216);
+  assert.equal(splitCheckLayouts.length,0,
+    `broken localized words in ${splitCheckLayouts.length}/${checkLayouts} check layouts; examples: ${JSON.stringify(splitCheckLayouts.slice(0,5))}`);
+  assert.deepEqual(wrongCheckColumns,[],"retain compact normal-size/desktop columns and adapt narrow large-text columns");
+  console.log(`Check value legibility: ${checkLayouts}/216 layouts without mid-word splits, min large-text mobile cell ${smallestLargeMobileCell}px; ${checkKeyboardObservations} keyboard focus observations; original report unchanged.`);
   // A status-only export is a new fixed-vocabulary summary of the existing result,
   // not a filtered copy of the report. All data here are synthetic and intercepted.
   const statusOnlyLabels={
@@ -1720,7 +1821,7 @@ try {
   assert.equal(largeTextCases,3);
   assert.equal(visibleFocusCases,22);
   assert.equal(expandedLocaleCases,6);
-  assert.equal(requests.length, 238, "only explicit diagnoses issue requests");
+  assert.equal(requests.length, 240, "only explicit diagnoses issue requests");
   console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/22 visible keyboard focus states, ${expandedLocaleCases}/6 extra interface locales, no external requests.`);
 } finally {
   await browser.close();
