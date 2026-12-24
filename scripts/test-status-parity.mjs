@@ -14,12 +14,27 @@ if (!dependencyRoot) throw new Error("Set NETSCOPE_PLAYWRIGHT_DIR to a local Pla
 const require = createRequire(path.resolve(dependencyRoot, "package.json"));
 const { chromium } = require("playwright");
 const html = await fs.readFile(path.join(repo, "netscope/static/index.html"), "utf8");
+const guide = await fs.readFile(path.join(repo, "docs/status-sharing.md"), "utf8");
+const sections = guide.split(/^## ([a-z]{2}|Commands)$/m);
+const localizedGuides = new Map();
+for (let i = 1; i < sections.length; i += 2) localizedGuides.set(sections[i],sections[i+1]);
+function documentedLabels(locale,labels) {
+  const section=localizedGuides.get(locale);
+  assert.ok(section,`Missing localized sharing guide: ${locale}`);
+  for (const label of labels) assert.ok(section.includes("**"+label.trim()+"**"),`Missing guide control label for ${locale}: ${label}`);
+}
 const python = process.env.NETSCOPE_PYTHON ?? "python3";
 const fixtureOrigin = "http://netscope-parity-fixture.invalid";
-const locales = [
+const localeMapping = [
   ["en","en"], ["tg","tg"], ["ru","ru"], ["uz","uz-Latn"], ["tr","tr"],
   ["es","es"], ["fr","fr"], ["de","de"], ["pt","pt"],
+  ["it","it"], ["id","id"], ["az","az"],
 ];
+// Default to the full matrix so an accidental loss of a locale cannot
+// silently lower coverage. Earlier nine-locale revision checks must opt in.
+const expectedLocaleCount = process.env.NETSCOPE_STATUS_PARITY_EXPECT_LOCALES ?? "12";
+assert.ok(["9","12"].includes(expectedLocaleCount),"Expected locale count must be 9 (older baseline) or 12 (current)");
+const locales = localeMapping.slice(0,Number(expectedLocaleCount));
 const note = "Status only; not a full diagnostic report or a security assessment.";
 const sentinels = [
   "parity-private-host.invalid", "192.0.2.77", "2001:db8::77",
@@ -73,10 +88,8 @@ try {
     "sys.addaudithook(offline)",
     "",
   ].join("\n"),"utf8");
-  function localStatus(file,locale) {
-    const args = ["-B","-m","netscope","report-status",file];
-    if (locale !== undefined) args.push("--locale",locale);
-    const result = spawnSync(python,args,{
+  function localCommand(args) {
+    const result = spawnSync(python,["-B","-m","netscope",...args],{
       cwd:repo,encoding:"utf8",timeout:15000,maxBuffer:1024*1024,
       env:{
         ...process.env, PYTHONPATH:guard, PYTHONUTF8:"1", PYTHONIOENCODING:"utf-8",
@@ -87,10 +100,19 @@ try {
     assert.equal(result.signal,null);
     assert.equal(result.status,0,result.stderr);
     assert.equal(result.stderr,"");
-    const text=stripTerminalLineEnd(result.stdout);
+    return stripTerminalLineEnd(result.stdout);
+  }
+  function localStatus(file,locale) {
+    const args = ["report-status",file];
+    if (locale !== undefined) args.push("--locale",locale);
+    const text=localCommand(args);
     noPrivateFields(text);
     return text;
   }
+  const help=localCommand(["report-status","--help"]).replace(/\s+/g," ");
+  const advertisedCLI=help.match(/show localized text rather than default JSON: ([a-z, ]+?) --version/);
+  assert.ok(advertisedCLI,"The help must list all supported status-text locales");
+  assert.deepEqual(advertisedCLI[1].split(",").map(x=>x.trim()).sort(),locales.map(([locale])=>locale).sort(),"CLI help coverage must equal the selected full test matrix");
 
   const inputs = [];
   for (const [i,[rawStatus,code]] of states.entries()) {
@@ -121,7 +143,7 @@ try {
   let pageLoads=0,previews=0,downloadCount=0,fixtureRuns=0;
   // Independent groups keep browser download limits from coupling otherwise
   // independent matrix cases. Do not change any browser download policy.
-  const groups=[locales.slice(0,3),locales.slice(3,6),locales.slice(6)];
+  const groups=Array.from({length:locales.length/3},(_,i)=>locales.slice(i*3,i*3+3));
   for (const input of inputs) {
     for (const group of groups) {
       const context = await browser.newContext({
@@ -148,6 +170,8 @@ try {
         page.on("download",file=>observedDownloads.push(file.suggestedFilename()));
         await page.goto(fixtureOrigin+"/");
         const get=id=>page.locator("#"+id);
+        const advertised=await get("language").locator("option").evaluateAll(options=>options.map(option=>option.value));
+        assert.deepEqual(advertised.sort(),locales.map(([,uiLocale])=>uiLocale).sort(),"UI locale coverage must equal the selected full test matrix");
         const share=get("statusOnly"),preview=get("statusOnlyText"),choice=get("statusOnlyFormat"),download=get("downloadStatusOnly");
         async function compareCurrent(expected,filename) {
           assert.equal(await preview.inputValue(),expected,"browser preview equals real local CLI output");
@@ -190,9 +214,21 @@ try {
           await get("language").selectOption(uiLocale);
           await choice.selectOption("json");
           assert.equal(await preview.getAttribute("lang"),"en");
+          documentedLabels(locale,[
+            await share.locator("summary").textContent(),
+            await get("statusOnlyFormatLabel").textContent(),
+            await choice.locator('option[value="json"]').textContent(),
+            await get("copyStatusOnly").textContent(),
+            await download.textContent(),
+          ]);
           await compareCurrent(input.canonical,"netscope-status.json");
           await choice.selectOption("text");
           assert.equal(await preview.getAttribute("lang"),uiLocale);
+          documentedLabels(locale,[
+            await choice.locator('option[value="text"]').textContent(),
+            await get("copyStatusOnly").textContent(),
+            await download.textContent(),
+          ]);
           await compareCurrent(input.localized.get(locale),"netscope-status.txt");
           assert.equal(requests.length,beforeRequests+1,"language, format and downloads never submit a new request");
           assert.equal(await get("raw").textContent(),raw);
@@ -216,7 +252,7 @@ try {
   assert.equal(downloadCount,previews);
   assert.deepEqual(unexpected,[],"no unmocked requests");
   assert.deepEqual(errors,[],"no browser exceptions");
-  console.log(`Status parity: ${states.length} actual local JSON + ${states.length*locales.length} actual CLI localized text outputs; ${previews} browser previews + ${downloadCount} exact explicit downloads across 9 languages × 4 recorded statuses × 2 formats. Only ${requests.length} intercepted fixture POSTs; no additional requests, external requests, input changes or private field leaks.`);
+  console.log(`Status parity: ${states.length} actual local JSON + ${states.length*locales.length} actual CLI localized text outputs; ${previews} browser previews + ${downloadCount} exact explicit downloads across ${locales.length} languages × 4 recorded statuses × 2 formats. Only ${requests.length} intercepted fixture POSTs; no additional requests, external requests, input changes or private field leaks.`);
 } finally {
   if(browser) await browser.close();
   await fs.rm(work,{recursive:true,force:true});

@@ -1,8 +1,8 @@
 # NetScope — share only a completed status
 
-[English](#en) · [Тоҷикӣ](#tg) · [Русский](#ru) · [Oʻzbekcha](#uz) · [Türkçe](#tr) · [Español](#es) · [Français](#fr) · [Deutsch](#de) · [Português](#pt)
+[English](#en) · [Тоҷикӣ](#tg) · [Русский](#ru) · [Oʻzbekcha](#uz) · [Türkçe](#tr) · [Español](#es) · [Français](#fr) · [Deutsch](#de) · [Português](#pt) · [Italiano](#it) · [Bahasa Indonesia](#id) · [Azərbaycanca](#az)
 
-[Installation in nine languages](quick-start-languages.md) · [Main README](../README.md#share-only-what-is-needed) · [Platform evidence](platform-verification.md)
+[Installation in 12 languages](quick-start-languages.md) · [Main README](../README.md#share-only-what-is-needed) · [Platform evidence](platform-verification.md)
 
 ## en
 
@@ -137,9 +137,43 @@ Der Bereich erscheint nur bei einem abgeschlossenen Ergebnis, nicht während der
 
 O painel aparece apenas para resultados concluídos, não durante a espera, em caso de erro ou após limpar. Se a versão antiga não tiver o painel ou `report-status`, compartilhe somente o estado visível, não o relatório completo. `diagnose --status-only` executa um diagnóstico e limita a apresentação do resultado.
 
+
+## it
+
+**Italiano — condividi meno informazioni**
+
+- **Rapporto aperto:** espandi **Condividi solo lo stato** sotto il risultato completato. Controlla i due campi JSON. Seleziona **Copia il JSON del solo stato** o **Scarica il JSON del solo stato** (`netscope-status.json`). Se l'azione non è disponibile, seleziona e copia il testo mostrato. Verifica il file scaricato prima di condividerlo. La diagnosi non viene ripetuta e il rapporto non viene inviato automaticamente. Modificare l'indirizzo nel campo non cambia il risultato precedente. Se è disponibile **Formato del riepilogo**, **JSON (EN)** è l'opzione predefinita. Seleziona **Testo**, quindi **Copia il testo dello stato** o **Scarica il testo dello stato** (`netscope-status.txt`). Le due righe seguono la lingua dell'interfaccia; cambiare lingua non avvia una diagnosi. Una nuova verifica o la cancellazione del risultato ripristina il formato JSON. Senza il selettore, usa l'anteprima JSON.
+- **JSON salvato:** consulta la guida della versione installata e i [comandi comuni](#commands). Scegli un file locale normale contenente un oggetto JSON in UTF-8 di massimo 1 MiB. Non selezionare URL, condivisioni di rete, collegamenti simbolici o unità remote. Il comando stampa il riepilogo senza modificare il file originale né crearne uno nuovo. Un file illeggibile o non valido genera un errore generico.
+- **JSON o testo:** se uno script si aspetta il JSON, ometti `--locale` per conservare i due campi originali e l'avvertenza fissa in inglese. Se `report-status --help` elenca `it`, `python -m netscope report-status "REPORT.json" --locale it` mostra due righe in italiano. Il codice di stato canonico non cambia; non è una traduzione del rapporto completo. Nelle versioni precedenti ometti l'opzione non supportata.
+- **Prima di inviare:** sono inclusi solo lo stato registrato e l'avvertenza, senza indirizzi o altri dettagli. Non è un rapporto completo anonimizzato, una prova della connettività attuale o una valutazione della sicurezza. Conserva l'originale in privato; controlla separatamente schermate, cronologia del terminale e rapporti completi. La guida della CLI, gli errori e i codici esportati restano in inglese.
+
+Il pannello è visibile solo con un risultato completato, non durante l'attesa, in caso di errore o dopo averlo cancellato. Se non sono disponibili il pannello o `report-status`, condividi solo lo stato visibile, non l'intero rapporto. `diagnose --status-only` è diverso: esegue una diagnosi e ne limita la presentazione.
+
+## id
+
+**Bahasa Indonesia — bagikan lebih sedikit informasi**
+
+- **Laporan terbuka:** perluas **Bagikan status saja** di bawah hasil yang telah selesai. Periksa dua bidang JSON. Pilih **Salin JSON khusus status** atau **Unduh JSON khusus status** (`netscope-status.json`). Jika tindakan tidak tersedia, pilih dan salin teks yang ditampilkan. Periksa berkas unduhan sebelum membagikannya. Diagnosis tidak dijalankan ulang dan laporan tidak dikirim otomatis. Mengubah alamat di kolom isian tidak mengubah hasil sebelumnya. Jika tersedia **Format ringkasan**, **JSON (EN)** adalah pilihan awal. Pilih **Teks**, lalu **Salin teks status** atau **Unduh teks status** (`netscope-status.txt`). Kedua baris mengikuti bahasa antarmuka; mengganti bahasa tidak menjalankan diagnosis. Pemeriksaan baru atau penghapusan hasil mengembalikan format ke JSON. Jika tidak ada pemilih, gunakan pratinjau JSON.
+- **JSON tersimpan:** lihat bantuan versi terpasang dan [perintah umum](#commands). Pilih satu berkas lokal biasa berisi objek JSON UTF-8 berukuran paling besar 1 MiB. Jangan pilih URL, folder jaringan, tautan simbolis, atau drive jarak jauh. Perintah menampilkan ringkasan tanpa mengubah sumber atau membuat berkas baru. Berkas yang tidak dapat dibaca atau tidak valid menghasilkan pesan kesalahan umum.
+- **JSON atau teks:** jika skrip mengharapkan JSON, jangan gunakan `--locale` agar dua bidang asli dan peringatan tetap dalam bahasa Inggris. Jika `report-status --help` mencantumkan `id`, `python -m netscope report-status "REPORT.json" --locale id` menampilkan dua baris berbahasa Indonesia. Kode status kanonis tidak berubah; seluruh laporan tidak diterjemahkan. Pada versi lama, abaikan opsi yang belum didukung.
+- **Sebelum mengirim:** hanya status tercatat dan peringatan yang disertakan, tanpa alamat atau rincian lain. Ini bukan laporan lengkap yang dianonimkan, bukti konektivitas saat ini, atau penilaian keamanan. Simpan laporan asli secara pribadi; periksa tangkapan layar, riwayat terminal, dan laporan lengkap secara terpisah. Bantuan CLI, pesan kesalahan, dan kode yang diekspor tetap berbahasa Inggris.
+
+Panel hanya muncul untuk hasil yang selesai, bukan saat menunggu, terjadi kesalahan, atau setelah hasil dihapus. Jika panel atau `report-status` tidak tersedia, bagikan hanya status yang terlihat, bukan laporan lengkap. `diagnose --status-only` berbeda: perintah itu menjalankan diagnosis dan membatasi penyajian hasil.
+
+## az
+
+**Azərbaycanca — daha az məlumat paylaşın**
+
+- **Açıq hesabat:** tamamlanmış nəticənin altında **Yalnız vəziyyəti paylaş** bölməsini açın. JSON-un iki sahəsini yoxlayın. **Yalnız vəziyyət JSON-unu kopyala** və ya **Yalnız vəziyyət JSON-unu endir** seçin (`netscope-status.json`). Əməl mümkün deyilsə, göstərilən mətni seçin və kopyalayın. Endirilmiş faylı paylaşmazdan əvvəl yoxlayın. Diaqnostika təkrarlanmır, hesabat avtomatik göndərilmir. Ünvan sahəsini dəyişmək əvvəlki nəticəni dəyişdirmir. **Xülasə formatı** varsa, **JSON (EN)** ilkin seçimdir. **Mətn**, sonra **Vəziyyət mətnini kopyala** və ya **Vəziyyət mətnini endir** seçin (`netscope-status.txt`). İki sətir interfeys dilindədir; dilin dəyişməsi diaqnostika başlatmır. Yeni yoxlama və ya nəticəni təmizləmək formatı JSON-a qaytarır. Seçim yoxdursa, JSON önizləməsindən istifadə edin.
+- **Saxlanmış JSON:** quraşdırılmış versiyanın köməyinə və [ümumi əmrlərə](#commands) baxın. Ölçüsü ən çox 1 MiB olan UTF-8 JSON obyekti saxlayan adi yerli faylı seçin. URL, şəbəkə qovluğu, simvolik keçid və ya uzaq disk seçməyin. Əmr xülasəni göstərir, ilkin faylı dəyişdirmir və yeni fayl yaratmır. Oxunmayan və ya etibarsız fayl üçün ümumi xəta göstərilir.
+- **JSON və ya mətn:** skript JSON gözləyirsə, iki ilkin sahəni və sabit ingiliscə xəbərdarlığı saxlamaq üçün `--locale` seçimini göstərməyin. `report-status --help` `az` seçimini göstərirsə, `python -m netscope report-status "REPORT.json" --locale az` iki sətir azərbaycanca mətn göstərir. Kanonik vəziyyət kodu dəyişmir; bu, bütün hesabatın tərcüməsi deyil. Köhnə versiyada dəstəklənməyən seçimdən istifadə etməyin.
+- **Göndərməzdən əvvəl:** yalnız qeydə alınmış vəziyyət və xəbərdarlıq daxil edilir; ünvanlar və başqa təfərrüatlar yoxdur. Bu, anonimləşdirilmiş tam hesabat, cari bağlantının sübutu və ya təhlükəsizlik qiymətləndirməsi deyil. İlkin hesabatı məxfi saxlayın; ekran görüntülərini, terminal tarixçəsini və tam hesabatı ayrıca nəzərdən keçirin. CLI köməyi, xətalar və ixrac olunan kodlar ingiliscə qalır.
+
+Bölmə yalnız tamamlanmış nəticədə görünür; gözləmə, xəta və təmizləmə zamanı görünmür. Bölmə və ya `report-status` yoxdursa, tam hesabatı deyil, yalnız görünən vəziyyəti paylaşın. `diagnose --status-only` fərqlidir: bir diaqnostika apararaq nəticənin təqdimatını məhdudlaşdırır.
+
 ## Commands
 
-Commands are shared by all nine translations. Use `python3` or `py -3`
+Commands are shared by all 12 translations. Use `python3` or `py -3`
 instead of `python` if that is your installed Python launcher.
 The first help command does not read a report or start diagnostics.
 When the installed help lists `report-status`, check its options next:
@@ -159,7 +193,10 @@ python -m netscope report-status "REPORT.json" --locale tg
 ```
 
 Supported locale codes: `en`, `tg`, `ru`, `uz` (Latin script), `tr`,
-`es`, `fr`, `de`, `pt`. Only the two report-status examples that include
+`es`, `fr`, `de`, `pt`, `it`, `id`, `az` (Azerbaijani Latin).
+The translations are supplied here even when an older installed version
+has fewer interface or CLI locales. Check the actual installed selector
+and help before selecting one. Only the two report-status examples that include
 a filename read the one selected local report. Neither one performs a
 diagnostic, makes a request, writes a report or modifies the input. Both
 retain the existing regular UTF-8 JSON-object input limit of 1 MiB.
