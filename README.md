@@ -293,7 +293,10 @@ directory; see the [source-only local-report example](docs/platform-verification
 
 See the [status-sharing guide in 15 languages](docs/status-sharing.md)
 for localized instructions, exact controls, older-version guidance and
-format/privacy limits. Full reports may include hostnames, addresses,
+format/privacy limits. If you receive a status-only JSON file, see the
+[recipient workflow](docs/status-sharing.md#read-a-received-status-only-json)
+to read the same fixed status in your language without requesting the
+original full report. Full reports may include hostnames, addresses,
 findings and error details. Review the contents, screenshots and terminal
 history before sharing anything.
 
