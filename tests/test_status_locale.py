@@ -12,8 +12,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from netscope.local_report_status import status_from_local_report
-from netscope.status_locale import STATUS_TEXT_LOCALES, localized_status_text
+from netscope.local_report_status import MAX_LOCAL_REPORT_BYTES, status_from_local_report
+from netscope.status_locale import STATUS_TEXT_LOCALES, localized_report_error, localized_status_text
 
 
 CODES = ("healthy", "limited", "problem", "unavailable")
@@ -70,6 +70,23 @@ EXPECTED = {
         "Vəziyyət", ("Əlçatandır", "Qismən əlçatan", "Problem", "Qeydə alınmış vəziyyət mövcud deyil"),
         "Yalnız vəziyyət; bu, tam diaqnostika hesabatı və ya təhlükəsizlik qiymətləndirməsi deyil.",
     ),
+}
+
+
+# The generic failure is fixed, irrespective of the filename or error type.
+EXPECTED_ERRORS = {
+    "en": "Could not read a local JSON report. Choose one regular UTF-8 JSON file no larger than 1 MiB.",
+    "tg": "Ҳисоботи маҳаллии JSON хонда нашуд. Як файли оддии JSON-и UTF-8-ро бо ҳаҷми на бештар аз 1 MiB интихоб кунед.",
+    "ru": "Не удалось прочитать локальный JSON-отчёт. Выберите один обычный JSON-файл в UTF-8 размером не более 1 MiB.",
+    "uz": "Mahalliy JSON hisobotini o‘qib bo‘lmadi. Hajmi 1 MiB dan oshmaydigan bitta oddiy UTF-8 JSON faylini tanlang.",
+    "tr": "Yerel JSON raporu okunamadı. Boyutu en fazla 1 MiB olan normal bir UTF-8 JSON dosyası seçin.",
+    "es": "No se pudo leer el informe JSON local. Elige un único archivo JSON normal en UTF-8 de 1 MiB como máximo.",
+    "fr": "Impossible de lire le rapport JSON local. Choisissez un seul fichier JSON ordinaire en UTF-8 d’au plus 1 MiB.",
+    "de": "Der lokale JSON-Bericht konnte nicht gelesen werden. Wählen Sie eine reguläre UTF-8-JSON-Datei mit höchstens 1 MiB.",
+    "pt": "Não foi possível ler o relatório JSON local. Escolha um único arquivo JSON normal em UTF-8 de até 1 MiB.",
+    "it": "Impossibile leggere il rapporto JSON locale. Scegli un solo file JSON normale in UTF-8 di massimo 1 MiB.",
+    "id": "Laporan JSON lokal tidak dapat dibaca. Pilih satu berkas JSON UTF-8 biasa berukuran paling besar 1 MiB.",
+    "az": "Yerli JSON hesabatını oxumaq mümkün olmadı. Ölçüsü ən çox 1 MiB olan bir adi UTF-8 JSON faylı seçin.",
 }
 
 
@@ -164,21 +181,86 @@ class LocalizedStatusTests(unittest.TestCase):
         self.assertIn("report-status locale must be one of", stderr.getvalue())
         self.assert_no_private_fields(stderr.getvalue())
 
-    def test_localized_invalid_file_uses_same_generic_error(self):
+    def test_fixed_generic_error_text_default_and_all_locales(self):
+        self.assertEqual(tuple(EXPECTED_ERRORS), STATUS_TEXT_LOCALES)
+        self.assertEqual(localized_report_error(), EXPECTED_ERRORS["en"])
+        for locale in STATUS_TEXT_LOCALES:
+            with self.subTest(locale=locale):
+                self.assertEqual(localized_report_error(locale), EXPECTED_ERRORS[locale])
+                self.assert_no_private_fields(localized_report_error(locale))
+
+    def test_actual_both_cli_launchers_localize_only_generic_read_failure(self):
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        cases = (
+            ("missing", None),
+            ("malformed", b'{"status":"healthy"'),
+            ("non-utf8", b'{"status":"healthy","note":"\xff"}'),
+            ("oversized", b" " * (MAX_LOCAL_REPORT_BYTES + 1)),
+        )
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / (PRIVATE[4] + ".json")
-            data = b'{"status":"healthy"'
-            path.write_bytes(data)
-            default = self.invoke(path)
-            self.assertEqual(default.returncode, 1)
+            for case, data in cases:
+                if data is not None:
+                    path.write_bytes(data)
+                for module in ("netscope", "netscope.cli"):
+                    default = self.invoke(path, module=module, env=env)
+                    self.assertEqual(default.returncode, 1)
+                    self.assertEqual(default.stdout, b"")
+                    self.assertEqual(default.stderr, (EXPECTED_ERRORS["en"] + "\n").encode("utf-8"))
+                    for locale in STATUS_TEXT_LOCALES:
+                        with self.subTest(locale=locale, case=case, module=module):
+                            result = self.invoke(path, "--locale", locale, module=module, env=env)
+                            self.assertEqual(result.returncode, default.returncode)
+                            self.assertEqual(result.stdout, b"")
+                            self.assertEqual(result.stderr, (EXPECTED_ERRORS[locale] + "\n").encode("utf-8"))
+                            self.assert_no_private_fields(result.stderr.decode("utf-8"))
+                            if data is None:
+                                self.assertEqual(list(Path(folder).iterdir()), [])
+                            else:
+                                self.assertEqual(path.read_bytes(), data)
+                                self.assertEqual(list(Path(folder).iterdir()), [path])
+                if data is not None:
+                    path.unlink()
+
+    def test_localized_read_failure_never_retries_or_echoes_exception(self):
+        for locale in STATUS_TEXT_LOCALES:
+            for failure in (OSError(PRIVATE[3]), ValueError(PRIVATE[6])):
+                with self.subTest(locale=locale, failure=type(failure).__name__):
+                    stdout, stderr = io.StringIO(), io.StringIO()
+                    with (
+                        patch.object(sys, "argv", ["netscope", "report-status", PRIVATE[4],
+                                     "--locale", locale]),
+                        patch("netscope.local_report_status.status_from_local_report",
+                              side_effect=failure) as read,
+                        patch("netscope.smart.diagnose") as diagnose,
+                        patch("netscope.cli.build_report") as summary,
+                        patch("netscope.cli.save_report") as save,
+                        redirect_stdout(stdout), redirect_stderr(stderr),
+                        self.assertRaises(SystemExit) as context,
+                    ):
+                        runpy.run_module("netscope", run_name="__main__", alter_sys=True)
+                    read.assert_called_once_with(PRIVATE[4])
+                    for function in (diagnose, summary, save):
+                        function.assert_not_called()
+                    self.assertEqual(context.exception.code, 1)
+                    self.assertEqual(stdout.getvalue(), "")
+                    self.assertEqual(stderr.getvalue(), EXPECTED_ERRORS[locale] + "\n")
+                    self.assert_no_private_fields(stderr.getvalue())
+
+    def test_localized_error_ascii_terminal_fallback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / (PRIVATE[4] + ".json")
+            env = os.environ.copy()
+            env["PYTHONIOENCODING"] = "ascii"
             for locale in STATUS_TEXT_LOCALES:
                 with self.subTest(locale=locale):
-                    result = self.invoke(path, "--locale", locale)
-                    self.assertEqual(result.returncode, default.returncode)
+                    result = self.invoke(path, "--locale", locale, env=env)
+                    self.assertEqual(result.returncode, 1)
                     self.assertEqual(result.stdout, b"")
-                    self.assertEqual(result.stderr, default.stderr)
-                    self.assert_no_private_fields(result.stderr.decode("utf-8"))
-                    self.assertEqual(path.read_bytes(), data)
+                    self.assertEqual(result.stderr, (EXPECTED_ERRORS[locale] + "\n").encode("ascii", "backslashreplace"))
+                    self.assert_no_private_fields(result.stderr.decode("ascii"))
+                    self.assertFalse(path.exists())
 
     def test_text_variant_reuses_one_local_read_without_diagnosis_or_save(self):
         with tempfile.TemporaryDirectory() as folder:

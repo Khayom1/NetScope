@@ -172,7 +172,9 @@ The current source supports 12 web-interface and installation-guide languages, w
 language in the web interface to translate its controls and status
 messages. In the nine other interface locales, a visible notice explains that
 new diagnosis explanations use English. The existing service continues
-to generate explanation prose in `tg`, `ru` or `en`; CLI help and errors are in English.
+to generate explanation prose in `tg`, `ru` or `en`; CLI help and usage
+errors remain English. The generic saved-report read error follows an explicit
+supported `report-status --locale`.
 The offline `guide --locale` command and saved-report status text support
 12 languages: English (`en`), Tajik (`tg`), Russian (`ru`), Uzbek Latin
 (`uz`), Turkish (`tr`), Spanish (`es`), French (`fr`), German (`de`),
@@ -401,18 +403,21 @@ python -m netscope report-status REPORT.json --locale tg
 
 The text option supports `en` (English), `tg` (Tajik), `ru` (Russian),
 `uz` (Uzbek, Latin), `tr` (Turkish), `es` (Spanish), `fr` (French),
-`de` (German) and `pt` (Portuguese). It shows the unchanged canonical
+`de` (German), `pt` (Portuguese), `it` (Italian), `id` (Indonesian) and
+`az` (Azerbaijani, Latin). It shows the unchanged canonical
 status code alongside a translated label and the same caveat. This is
 only a presentation of the stored status, not a translation or new
-diagnosis of the full report. CLI help and input errors remain English.
+diagnosis of the full report. CLI help and usage errors remain English.
 Omit `--locale` when a script expects the canonical JSON format.
 
 A report without a recognized summary status produces `unavailable`; its other
 fields are not used to make a new diagnosis. This does not verify who
 created the file or whether its recorded status is accurate or current.
-Unreadable, malformed or oversized files produce a generic error (exit
-`1`) without printing the path or report contents. No output file is
-created, no input is changed, and no request or diagnostic is made.
+Unreadable, malformed or oversized files produce the same generic error
+(exit `1`) without printing the path or report contents. With an explicit
+supported `--locale`, this message is translated; without a locale, the
+original English error and canonical JSON output are unchanged. No output
+file is created, no input is changed, and no request or diagnostic is made.
 
 For more detailed support, share only a relevant finding or HTTP code
 rather than the full report. Before sharing a saved file or screenshot,

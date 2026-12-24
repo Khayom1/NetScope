@@ -366,17 +366,14 @@ def main() -> None:
         args, extra = parser.parse_known_args()
         if extra:
             parser.error("report-status requires exactly one local JSON file")
-        from .status_locale import STATUS_TEXT_LOCALES, localized_status_text
+        from .status_locale import STATUS_TEXT_LOCALES, localized_report_error, localized_status_text
         if args.locale is not None and args.locale not in STATUS_TEXT_LOCALES:
             parser.error("report-status locale must be one of " + ", ".join(STATUS_TEXT_LOCALES))
         from .local_report_status import status_from_local_report
         try:
             status = status_from_local_report(args.file)
         except (OSError, ValueError):
-            _print_terminal(
-                "Could not read a local JSON report. Choose one regular UTF-8 JSON file no larger than 1 MiB.",
-                sys.stderr,
-            )
+            _print_terminal(localized_report_error(args.locale), sys.stderr)
             raise SystemExit(1) from None
         if args.locale is None:
             print_result(status, as_json=True)
