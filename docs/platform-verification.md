@@ -111,6 +111,53 @@ and both synthetic input files remain unchanged. This is an offline
 source-launch/selected-input check, not installation, device or network
 verification.
 
+### Relative paths and filenames beginning with a hyphen
+
+A quoted relative path is resolved from the current working directory of
+the selected source-only CLI, not automatically from your report folder.
+If you are already in the intended source directory and know the location
+of a nearby local report, this explicitly selected relative path works:
+
+```sh
+python3 -m netscope report-status "../Saved reports/Report.json"
+```
+
+Replace the path with one you intended to read. If you change directories,
+resolve the intended path first as in the absolute-path example above.
+When Windows source and report folders are on different drives, use the
+quoted absolute path instead of a relative one.
+
+For a relative file or folder whose name begins with `-`, use the existing
+`--` option terminator **before** the filename. Put all options (including
+`--locale` and the supported `--utf8` flag) before that terminator:
+
+```sh
+python3 -m netscope report-status -- "-Saved reports/Report.json"
+python3 -m netscope report-status --locale en --utf8 -- "-Saved reports/Report.json"
+```
+
+In a POSIX shell, an explicit `./` prefix is another way to select a relative
+path beginning with a hyphen. The `--` form also avoids ambiguity with a
+literal name like `--version`: without the terminator, that spelling asks
+for the program version, not the contents of the file. A successful version
+or help command is not a report-status result. NetScope never guesses,
+searches for, renames or creates the selected report.
+
+The commands read the same explicitly selected local regular JSON file;
+default JSON and localized status text are unchanged. Check installed
+`report-status --help` before using newer output options. Ordinary quoting
+preserves spaces and Unicode characters; POSIX and Windows shell quoting
+and native launcher behavior can differ (the regression was run on Linux,
+not native Windows/macOS/Android).
+
+The focused path regression exercises the actual two local module entries
+from source checkout and a complete package extraction, with relative
+Unicode/space paths, option-like filenames, flags before `--`, all 15
+localized output choices, generic missing-file errors and the unchanged
+canonical JSON. It confirms one selected file open for a successful read,
+zero opens for usage/version-only cases, unchanged synthetic inputs and no
+network or diagnostic process.
+
 ## Check the local page, not just the health endpoint
 
 From the same source directory, optionally start the local service with your
