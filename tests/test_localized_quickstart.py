@@ -26,12 +26,16 @@ class LocalizedQuickStartTests(unittest.TestCase):
         self.assertEqual(tuple(sections[::2]), LOCALES)
         self.assertNotIn("\ufffd", guide)
         self.assertIn("[English](../INSTALL.txt)", header)
-        for link in ("../INSTALL.txt", "../README.md", "../TESTING.md"):
+        self.assertIn("[platform verification](platform-verification.md)", header)
+        for link in ("../INSTALL.txt", "../README.md", "../TESTING.md", "platform-verification.md"):
             self.assertTrue((GUIDE_PATH.parent / link).is_file(), link)
         self.assertIn("(docs/quick-start-languages.md)",
                       (REPO / "README.md").read_text(encoding="utf-8"))
         self.assertIn("docs/quick-start-languages.md",
                       (REPO / "INSTALL.txt").read_text(encoding="utf-8"))
+        for entry in ("INSTALL.txt", "TESTING.md"):
+            self.assertIn("docs/platform-verification.md",
+                          (REPO / entry).read_text(encoding="utf-8"))
         for locale, section in zip(sections[::2], sections[1::2]):
             with self.subTest(locale=locale):
                 self.assertIn(f"](#{locale})", header)
