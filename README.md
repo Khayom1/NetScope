@@ -49,7 +49,7 @@ A successful check is not a security assessment.
 | **Ping** | Reports ICMP reachability and parses packet-loss and latency statistics when the system ping utility is available. |
 | **IPv6 diagnostics** | Separates IPv6 DNS record availability from actual TCP/443 connectivity. |
 | **Traceroute** | Displays responding route hops when the optional system utility is installed. |
-| **Reports** | CLI: readable output and local JSON, TXT or Markdown files. Browser: local JSON download and print/PDF. |
+| **Reports** | CLI: readable output and local JSON, TXT or Markdown files; optional status-only diagnostic output. Browser: local JSON download and print/PDF. |
 | **Mobile web UI** | Runs a responsive browser interface on the same device through a loopback-only local server. |
 | **Multilingual experience** | Nine web-interface languages and nine installation-guide languages; smart diagnosis explanations in Tajik, Russian and English. See [language coverage](#language-coverage). |
 
@@ -331,9 +331,27 @@ response headers, not the full page.
 
 ### Share only what is needed
 
-For a support message, start with the relevant finding or HTTP code rather
-than the full report. Before sharing a saved file or screenshot, review it for
-hostnames, IP addresses and error text.
+For a support message, start with only what is needed. If a report is already
+open, you can copy its status label without running another check. If you
+choose to run a normal diagnosis on a system you are authorized to check,
+add `--status-only` to the existing CLI `diagnose` command. It displays
+and, with `--output`, saves only the existing summary status and a fixed
+caveat. The normal diagnosis runs once; this option changes presentation,
+not the checks it performs.
+
+A status-only report contains a fixed `healthy`, `limited`, `problem` or
+`unavailable` label and a note that it is not a full report or a security
+assessment. It does not contain the address, findings, error text or other
+report fields. You can use the usual JSON or readable output options; the
+saved file still uses the existing report-saving rules. The local save
+confirmation is separate from the shareable output. This is a new short
+summary, **not an anonymized full report** or a way to remove information
+from an existing file. Review what you share, including any terminal
+history that may contain the address you typed.
+
+For more detailed support, share only a relevant finding or HTTP code
+rather than the full report. Before sharing a saved file or screenshot,
+review it for hostnames, IP addresses and error text.
 
 The entered host can appear more than once: in the top-level `host`, in the
 DNS, TCP and ping results under `checks`, and in raw ping output or error
@@ -436,8 +454,8 @@ visibility signal, not proof of best-in-class quality or feature parity.
 Near-term **proposed** user-experience priorities:
 
 1. Improve first-visit text contrast, control comfort and accessibility.
-2. Offer an explicitly requested local status-only sharing format that
-   leaves private report details out.
+2. Extend the existing CLI status-only output to a simple, user-requested
+   browser presentation without exposing private report details.
 3. Make human-readable browser report export easier while keeping JSON and
    print/PDF options.
 4. Add concise localized in-app usage and report-management guidance.
