@@ -111,6 +111,21 @@ const badgeWords = {
   tg: {healthy:"ДАСТРАС", limited:"ҚИСМАН ДАСТРАС", problem:"МУШКИЛ"},
 };
 const badgeCasesByStatus = ["healthy", "limited", "problem", "fixture-status", undefined];
+// Measure the rendered placeholder, including opacity/alpha, against its actual field background.
+const placeholderContrast=page=>page.locator("#target").evaluate(field=>{
+  const rgb=value=>value.match(/[\d.]+/g).map(Number);
+  const style=getComputedStyle(field,"::placeholder"), background=rgb(getComputedStyle(field).backgroundColor);
+  const channels=rgb(style.color), opacity=Number(style.opacity)*(channels[3]??1);
+  const foreground=channels.slice(0,3).map((channel,i)=>channel*opacity+background[i]*(1-opacity));
+  const luminance=components=>{
+    const [r,g,b]=components.map(channel=>{
+      const v=channel/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;
+    });
+    return .2126*r+.7152*g+.0722*b;
+  };
+  const a=luminance(foreground),b=luminance(background.slice(0,3));
+  return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+});
 const browser = await chromium.launch({
   headless: true,
   executablePath: process.env.NETSCOPE_CHROMIUM,
@@ -158,6 +173,8 @@ try {
   assert.equal(await mobileHost.inputValue(),"","first-time users must choose an address themselves");
   assert.match(await mobileHost.getAttribute("placeholder"),/example\.com/,"example remains only a hint");
   assert.equal(mobileRequests.length,0,"first visit does not diagnose");
+  const firstContrast=await placeholderContrast(mobilePage);
+  assert.ok(firstContrast>=4.5,`first-visit default-dark placeholder contrast ${firstContrast.toFixed(3)}:1 is below 4.5:1`);
   for(const activation of ["tap","Enter"]){
     if(activation==="tap")await mobilePage.locator("#diagnose").tap();
     else await mobileHost.press(activation);
@@ -1047,6 +1064,93 @@ try {
     assert.equal(requests.length,before+2,"only explicit user activations send requests");
     expandedLocaleCases++;
   }
+  // Preferences remain readable and touch-friendly at narrow widths and actual 200% browser text.
+  let preferenceCases=0, preferenceForcedCases=0;
+  const lowestContrast={dark:Infinity,light:Infinity};
+  let shortestSelector=Infinity;
+  const beforePreferences=requests.length;
+  await page.goto(fixtureOrigin + "/");
+  for(const fontSize of [16,32]){
+    await cdp.send("Page.setFontSizes",{fontSizes:{standard:fontSize,fixed:fontSize}});
+    for(const width of [320,390]){
+      await page.setViewportSize({width,height:800});
+      for(const scheme of ["dark","light"]){
+        await page.locator("#theme").selectOption(scheme);
+        for(const forced of [false,true]){
+          await page.emulateMedia({media:"screen",forcedColors:forced?"active":"none",colorScheme:scheme});
+          for(const locale of localeCodes){
+            const contextLabel=`${locale} ${scheme} ${width}px ${fontSize}px${forced?" forced colors":""}`;
+            await page.locator("#language").selectOption(locale);
+            const state=await page.evaluate(()=>{
+              const header=document.querySelector(".top").getBoundingClientRect();
+              const selectors=["#language","#theme"].map(id=>{
+                const el=document.querySelector(id),bounds=el.getBoundingClientRect(),
+                  css=getComputedStyle(el);
+                const canvas=document.createElement("canvas");
+                const ctx=canvas.getContext("2d");
+                ctx.font=css.fontSize+" "+css.fontFamily;
+                const textWidth=ctx.measureText(el.selectedOptions[0].textContent).width;
+                // A native arrow needs space beyond the selected option's text and padding.
+                return {id,height:bounds.height,left:bounds.left,right:bounds.right,
+                  optionFits:el.clientWidth-textWidth>=parseFloat(css.paddingInlineStart)+
+                    parseFloat(css.paddingInlineEnd)+12};
+              });
+              const clipped=[...document.querySelectorAll(".top-choice label,.pill,.hero h1,.host-label,.primary")]
+                .filter(el=>el.getClientRects().length&&el.scrollWidth>el.clientWidth).map(el=>el.textContent);
+              return {font:parseFloat(getComputedStyle(document.documentElement).fontSize),
+                width:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth,
+                selectors,headerLeft:header.left,headerRight:header.right,clipped,
+                forced:matchMedia("(forced-colors: active)").matches};
+            });
+            assert.equal(state.font,fontSize,contextLabel+" actual default font preference");
+            assert.equal(state.forced,forced,contextLabel+" system palette setting");
+            assert.equal(state.width,state.viewport,contextLabel+" horizontal overflow");
+            assert.deepEqual(state.clipped,[],contextLabel+" clipped visible text");
+            for(const control of state.selectors){
+              assert.ok(control.left>=state.headerLeft&&control.right<=state.headerRight,
+                contextLabel+" selector outside header: "+JSON.stringify(control));
+              assert.ok(control.height>=44,contextLabel+" selector target height: "+JSON.stringify(control));
+              assert.ok(control.optionFits,contextLabel+" selected option should fit: "+JSON.stringify(control));
+              shortestSelector=Math.min(shortestSelector,control.height);
+            }
+            if(!forced){
+              const ratio=await placeholderContrast(page);
+              lowestContrast[scheme]=Math.min(lowestContrast[scheme],ratio);
+              assert.ok(ratio>=4.5,contextLabel+" placeholder contrast "+ratio.toFixed(3)+":1");
+              preferenceCases++;
+            }else{
+              const appearance=await page.locator("#target").evaluate(el=>{
+                const css=getComputedStyle(el,"::placeholder");
+                return {adjust:css.forcedColorAdjust,color:css.color,background:getComputedStyle(el).backgroundColor};
+              });
+              assert.equal(appearance.adjust,"auto","keep the system forced color palette");
+              assert.notEqual(appearance.color,appearance.background,"system placeholder remains distinguishable");
+              preferenceForcedCases++;
+            }
+            // Real Tab traversal in every locale/layout, not a programmatic focus assertion alone.
+            await page.locator("#theme").focus();
+            await page.keyboard.press("Shift+Tab");
+            for(const [i,selector] of ["#language","#theme","#target","#diagnose"].entries()){
+              if(i)await page.keyboard.press("Tab");
+              const focus=await page.locator(selector).evaluate(el=>{
+                const css=getComputedStyle(el);
+                return el===document.activeElement&&el.matches(":focus-visible")&&
+                  parseFloat(css.outlineWidth)>=(matchMedia("(forced-colors: active)").matches?2:3)&&
+                  parseFloat(css.outlineOffset)>=2&&css.outlineStyle==="solid";
+              });
+              assert.ok(focus,contextLabel+" keyboard focus: "+selector);
+            }
+          }
+        }
+      }
+    }
+  }
+  await page.emulateMedia({media:"screen",forcedColors:null,colorScheme:null});
+  await cdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
+  assert.equal(requests.length,beforePreferences,"changing language, theme, text size and focus does not diagnose");
+  assert.equal(preferenceCases,72);
+  assert.equal(preferenceForcedCases,72);
+  console.log(`Preference accessibility: ${preferenceCases} normal + ${preferenceForcedCases} forced-color layouts; minimum placeholder contrast dark ${lowestContrast.dark.toFixed(3)}:1, light ${lowestContrast.light.toFixed(3)}:1; shortest selector ${shortestSelector}px; zero diagnoses.`);
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
