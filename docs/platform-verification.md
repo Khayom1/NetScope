@@ -83,7 +83,12 @@ python3 -m unittest discover -s tests -p 'test_localized_quickstart.py' -v
 Use the documented launcher substitution on Windows or Termux. The tests
 check source extraction in a path containing spaces and Cyrillic text,
 normal CLI entry points, mock report content in UTF-8, the local setup page,
-and the installed documentation's language navigation. A passing UTF-8 test
+and the installed documentation's language navigation. The offline archive
+regression also executes both CLI entry modules without site packages
+(`-S -B`), comparing help/version, all 12 static guide languages and
+12 saved-report status text languages plus canonical JSON to the source.
+It feeds one local synthetic saved report, forbids socket/subprocess
+operations, and checks the input and extracted files remain unchanged. A passing UTF-8 test
 does not guarantee that every platform terminal/font displays every script.
 
 ## Recorded offline evidence — 2026-12-24
@@ -107,6 +112,50 @@ this record. These are unverified here, not known failures. Native ping,
 traceroute, console encoding, browser downloads, and physical accessibility
 also require separate platform-specific observations.
 
+## Additional Linux source-ZIP compatibility record — 2026-12-24
+
+After the 12-language offline guide and status-text expansion, the local
+Linux x86-64 environment had two actual Python interpreters. The exact
+source baseline was
+[64303b5b9c2c6615d21d3002d000696aac8b3a2d](https://github.com/Khayom1/NetScope/commit/64303b5b9c2c6615d21d3002d000696aac8b3a2d)
+with the additional source-archive regression and documentation applied.
+A complete local Git source ZIP was extracted under a directory named
+`NetScope source Хатлон`, independently of the checkout. The compile and
+guarded standard-library fixture suites gave these results:
+
+| Actual Python interpreter | Checkout | Extracted complete source ZIP |
+|---|---|---|
+| CPython 3.12.16 | Compile passed; 141/141 tests, no skips | Compile passed; 141/141 tests, no skips |
+| CPython 3.13.5 | Compile passed; 141/141 tests, no skips | Compile passed; 141/141 tests, no skips |
+
+These were two native Linux interpreter versions, not two operating
+systems. The new package-only source ZIP test also checks 30 fixed offline
+commands: bare help, explicit help, version, guide and status help,
+canonical saved-status JSON, 12 static guides and 12 localized saved-status
+texts. Both extracted entry modules match each source CLI output; the
+synthetic saved report and extracted package files are unchanged. Its
+`-B -S` child processes use no site packages and explicitly refuse socket
+or diagnostic subprocess actions. The full suite's local-service checks
+use loopback and synthetic fixtures only.
+
+To reproduce from a downloaded complete source archive, select an actual
+installed Python 3.10+ launcher and use the commands above. For an existing
+Git checkout, a local source ZIP may also be created without a remote
+request (use a new archive file outside the checkout):
+
+```text
+git archive --format=zip --output=../NetScope-source.zip HEAD
+```
+
+Extract it into a new directory and repeat the same compile/unittest
+checks there. Record each interpreter's real `--version`. Do not infer
+Python 3.10 or 3.11 runtime verification from these 3.12/3.13 results;
+neither interpreter was available in this record. Windows, native macOS,
+physical Android/Termux and handset performance remain unverified here.
+No live network diagnoses, external dependency installation, browser
+rendering or native ping/traceroute utility checks were included in this
+additional compatibility record.
+
 ## Record a new platform result
 
 For future tests, record what actually ran rather than marking every
@@ -127,4 +176,11 @@ Live diagnostics: not part of this offline verification
 
 Keep local paths, hostnames and other private details out of public test logs.
 For instructions in your preferred language, return to the
-[localized installation guides](quick-start-languages.md).
+[localized installation guides](quick-start-languages.md):
+
+[English](../INSTALL.txt) · [Тоҷикӣ](quick-start-languages.md#tg) ·
+[Русский](quick-start-languages.md#ru) · [Oʻzbekcha](quick-start-languages.md#uz) ·
+[Türkçe](quick-start-languages.md#tr) · [Español](quick-start-languages.md#es) ·
+[Français](quick-start-languages.md#fr) · [Deutsch](quick-start-languages.md#de) ·
+[Português](quick-start-languages.md#pt) · [Italiano](quick-start-languages.md#it) ·
+[Bahasa Indonesia](quick-start-languages.md#id) · [Azərbaycanca](quick-start-languages.md#az).

@@ -1855,6 +1855,158 @@ try {
   await statusCdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:13}});
   if(extraStatusContext)await extraStatusContext.close();
   console.log("Status-only sharing: 12 reports, 12 unchanged JSON + 12 localized text downloads, 48 localized text/status previews exact CLI vocabulary, clipboard success/denial/stale format/locale/result completion, 320/390px at 200% text, no implicit requests or private fields.");
+  // The shareable summary is short and fixed; all of it, including the caveat,
+  // should be readable in the native readonly textbox without nested scrolling.
+  const beforePreviewSizing=requests.length;
+  let previewLayouts=0,previewAXCases=0,previewSelections=0,previewFocusChecks=0,stableResizeChecks=0;
+  const clippedPreviews=[];
+  let largestHiddenPreview=0,previewDownloads=0;
+  for(const mode of ["native","fallback"]){
+    const previewContext=await browser.newContext({serviceWorkers:"block"});
+    try{
+      await previewContext.route("**/*",routeFixture);
+      const previewPage=await previewContext.newPage();
+      previewPage.on("pageerror",error=>errors.push(error.message));
+      previewPage.on("download",()=>previewDownloads++);
+      await previewPage.addInitScript(mode=>{
+        window.fixtureUnexpectedClipboardWrites=0;
+        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+          writeText(){window.fixtureUnexpectedClipboardWrites++;return Promise.resolve()}
+        }});
+        if(mode==="fallback"){
+          // Simulate an engine lacking this CSS sizing feature only; no security,
+          // clipboard or download permissions are changed.
+          const supports=CSS.supports.bind(CSS);
+          CSS.supports=(...args)=>args[0]==="field-sizing"&&args[1]==="content"?false:supports(...args);
+        }
+      },mode);
+      const previewCdp=await previewContext.newCDPSession(previewPage);
+      await previewCdp.send("Accessibility.enable");
+      await previewPage.goto(fixtureOrigin+"/");
+      if(mode==="fallback")await previewPage.addStyleTag({content:".status-only textarea{field-sizing:fixed!important}"});
+      const get=id=>previewPage.locator("#"+id),field=get("statusOnlyText"),choice=get("statusOnlyFormat");
+      assert.equal(await get("statusOnly").isHidden(),true);
+      const previewReport={host:"preview-fixture.invalid",status:fixtureSentinels[10],checks:{},findings:[]};
+      await get("target").fill(previewReport.host);
+      const submitted=previewPage.waitForRequest(fixtureOrigin+"/api/run");
+      await get("diagnose").press("Enter");await submitted;
+      await requests.at(-1).route.fulfill({json:{ok:true,result:previewReport}});
+      await previewPage.waitForFunction(()=>document.querySelector("#result").getAttribute("aria-busy")==="false");
+      await get("statusOnly").locator("summary").press("Enter");
+      const raw=await get("raw").textContent();
+      assert.deepEqual(JSON.parse(raw),previewReport);
+      const {root}=await previewCdp.send("DOM.getDocument");
+      const {nodeId}=await previewCdp.send("DOM.querySelector",{nodeId:root.nodeId,selector:"#statusOnlyText"});
+      for(const fontSize of [16,32]){
+        await previewCdp.send("Page.setFontSizes",{fontSizes:{standard:fontSize,fixed:fontSize}});
+        for(const width of [320,390]){
+          await previewPage.setViewportSize({width,height:900});
+          const scheme=width===320?"dark":"light";
+          await get("theme").selectOption(scheme);
+          for(const forced of [false,true]){
+            await previewPage.emulateMedia({media:"screen",forcedColors:forced?"active":"none",colorScheme:scheme});
+            for(const locale of localeCodes){
+              await get("language").selectOption(locale);
+              for(const format of ["json","text"]){
+                await choice.selectOption(format);
+                // Observe the settled measured size after a viewport, font or text change.
+                await previewPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+                const state=await field.evaluate(el=>({
+                  height:el.clientHeight,scrollHeight:el.scrollHeight,width:el.clientWidth,scrollWidth:el.scrollWidth,
+                  pageWidth:document.documentElement.scrollWidth,
+                  font:parseFloat(getComputedStyle(document.documentElement).fontSize),
+                  readOnly:el.readOnly,fieldSizing:getComputedStyle(el).fieldSizing,
+                }));
+                const name=[mode,locale,width,fontSize,forced?"forced":"normal",format].join("/");
+                const hidden=state.scrollHeight-state.height;
+                if(hidden>1){clippedPreviews.push({name,hidden});largestHiddenPreview=Math.max(largestHiddenPreview,hidden);}
+                assert.equal(state.pageWidth,width,name+" page reflow");
+                assert.equal(state.font,fontSize,name+" actual default font");
+                assert.equal(state.readOnly,true,name+" native readonly field");
+                assert.ok(state.scrollWidth-state.width<=1,name+" horizontal preview clipping");
+                const expected=format==="text"?expectedTextStatus(previewReport.status,locale):expectedStatus(previewReport.status);
+                assert.equal(await field.inputValue(),expected,name+" exact fixed summary bytes");
+                assert.equal(await field.getAttribute("lang"),format==="text"?locale:"en");
+                assert.equal(await get("raw").textContent(),raw,"preview layout cannot change full report");
+                if(fontSize===32&&width===320){
+                  const {nodes}=await previewCdp.send("Accessibility.getPartialAXTree",{nodeId,fetchRelatives:false});
+                  const ax=nodes.find(item=>!item.ignored);
+                  assert.equal(ax.role.value,"textbox");
+                  assert.equal(ax.name.value,format==="text"?packs[locale].statusOnlyTextLabel:packs[locale].statusOnlyJson);
+                  assert.equal(ax.description.value,packs[locale].statusOnlyNote);
+                  assert.equal(ax.value.value,expected);
+                  assert.equal(ax.properties.find(prop=>prop.name==="readonly").value.value,true);
+                  previewAXCases++;
+                  await choice.focus();
+                  await previewPage.keyboard.press("Tab");
+                  assert.equal(await field.evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true);
+                  await previewPage.keyboard.press("Control+a");
+                  assert.deepEqual(await field.evaluate(el=>[el.selectionStart,el.selectionEnd]),[0,expected.length],
+                    name+" ordinary keyboard selects the whole exact payload");
+                  previewSelections++;
+                  previewFocusChecks++;
+                  for(const button of [get("copyStatusOnly"),get("downloadStatusOnly")]){
+                    await previewPage.keyboard.press("Tab");
+                    assert.equal(await button.evaluate(el=>el===document.activeElement&&el.matches(":focus-visible")),true);
+                    previewFocusChecks++;
+                  }
+                }
+                previewLayouts++;
+              }
+            }
+          }
+        }
+      }
+      // Keep exactly the same field value and selection while the user's browser
+      // text preference and viewport change, including resize while collapsed.
+      await get("language").selectOption("az");
+      await choice.selectOption("text");
+      await previewPage.emulateMedia({media:"screen",forcedColors:"none"});
+      await previewCdp.send("Page.setFontSizes",{fontSizes:{standard:16,fixed:16}});
+      await previewPage.setViewportSize({width:390,height:900});
+      const settle=()=>previewPage.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+      await settle();
+      const stableValue=await field.inputValue();
+      await field.focus();await previewPage.keyboard.press("Control+a");
+      for(const resize of [
+        ()=>previewCdp.send("Page.setFontSizes",{fontSizes:{standard:32,fixed:32}}),
+        ()=>previewPage.setViewportSize({width:320,height:900}),
+      ]){
+        await resize();await settle();
+        const state=await field.evaluate(el=>({value:el.value,selection:[el.selectionStart,el.selectionEnd],
+          hidden:el.scrollHeight-el.clientHeight}));
+        assert.equal(state.value,stableValue);
+        assert.deepEqual(state.selection,[0,stableValue.length],"resize retains native selection");
+        assert.ok(state.hidden<=1,mode+" resize without value change reveals the whole preview");
+        stableResizeChecks++;
+      }
+      await get("statusOnly").locator("summary").press("Enter");
+      assert.equal(await get("statusOnly").evaluate(el=>el.open),false);
+      await previewPage.setViewportSize({width:390,height:900});
+      await settle();
+      await get("statusOnly").locator("summary").press("Enter");
+      await settle();
+      assert.equal(await field.inputValue(),stableValue);
+      assert.ok(await field.evaluate(el=>el.scrollHeight-el.clientHeight<=1),mode+" reopening fits the unchanged preview");
+      stableResizeChecks++;
+      assert.equal(await previewPage.evaluate(()=>window.fixtureUnexpectedClipboardWrites),0,"resizing/selection does not copy");
+      assert.equal(await get("statusOnlyFeedback").textContent(),"","no implicit export feedback");
+      await get("clearResult").press("Enter");
+      assert.equal(await get("statusOnly").isHidden(),true);
+      assert.equal(await field.inputValue(),"");
+      assert.equal(await get("diagnose").evaluate(el=>el===document.activeElement),true);
+    }finally{await previewContext.close()}
+  }
+  assert.equal(requests.length,beforePreviewSizing+2,"only two explicit synthetic reports; no sizing requests");
+  assert.equal(previewDownloads,0,"layout and keyboard navigation never download");
+  assert.equal(previewLayouts,384);
+  assert.equal(previewAXCases,96);
+  assert.equal(previewSelections,96);
+  assert.equal(previewFocusChecks,288);
+  assert.equal(stableResizeChecks,6);
+  assert.equal(clippedPreviews.length,0,
+    `nested preview scrolling in ${clippedPreviews.length}/${previewLayouts} layouts; worst ${largestHiddenPreview}px: ${JSON.stringify(clippedPreviews.slice(0,4))}`);
+  console.log(`Status preview sizing: ${previewLayouts}/384 complete views without internal clipping (native + simulated older browser), ${previewAXCases} accessible textbox values, ${previewSelections} exact keyboard selections, ${previewFocusChecks} focus checks + ${stableResizeChecks} same-value resize/reopen checks; no new export or automatic request.`);
   const storageOrigin = "http://netscope-storage.invalid";
   let storageCases = 0;
   for (const mode of ["blocked", "quota", "normal"]) {
@@ -1935,7 +2087,7 @@ try {
   assert.equal(largeTextCases,3);
   assert.equal(visibleFocusCases,22);
   assert.equal(expandedLocaleCases,9);
-  assert.equal(requests.length, 255, "only explicit diagnoses issue requests");
+  assert.equal(requests.length, 257, "only explicit diagnoses issue requests");
   console.log(`NetScope browser verification: ${cases}/9 lifecycle, ${pingCases}/99 ping states, ${languageCases}/9 localized combobox names, ${badgeCases}/45 status badges, ${pendingLanguageCases}/18 in-flight and ${completedLanguageCases}/18 completed language changes, ${findingLanguageCases}/18 mixed-language findings, ${emptyHostCases}/18 accessible blank-address states, ${pendingFocusCases}/9 pending keyboard focus states, ${targetCases}/54 diagnosis-target and draft captions, ${serviceErrorCases}/45 localized service errors, ${resultPlacementCases}/18 nearby visible result placements, ${addressLabelCases}/9 persistent address labels, ${compositionCases}/18 composition key states, ${storageCases}/3 language storage states, ${mobileCases.length}/3 mobile address entries and disclosure controls, ${documentTitleCases}/18 localized document names, ${forcedColorCases}/2 high-contrast control states, ${printCases}/2 printable report states, ${largeTextCases}/3 large-text reflow states, ${visibleFocusCases}/22 visible keyboard focus states, ${expandedLocaleCases}/9 extra interface locales, no external requests.`);
 } finally {
   await browser.close();
