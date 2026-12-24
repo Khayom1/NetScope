@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import platform
@@ -249,15 +250,51 @@ def _print_terminal(text: str, stream: TextIO) -> None:
     print(text, file=stream)
 
 
+class _OfflineTextOutputError(SystemExit):
+    """A failed explicit UTF-8 write must not trigger a second output flush."""
+
+    def __init__(self, native_stdout_broken_pipe: bool = False) -> None:
+        super().__init__(1)
+        self.native_stdout_broken_pipe = native_stdout_broken_pipe
+
+
 def _print_offline_text(text: str, stream: TextIO, utf8: bool = False) -> None:
-    """Write existing fixed guidance/status text, with an opt-in UTF-8 byte mode."""
-    binary = getattr(stream, "buffer", None) if utf8 else None
-    if binary is None:
-        # Retain the existing safe escape fallback for injected text-only streams.
+    """Write fixed offline text; explicit UTF-8 must be complete or fail."""
+    if not utf8:
         _print_terminal(text, stream)
         return
-    binary.write((text + "\n").encode("utf-8"))
-    binary.flush()
+    try:
+        binary = getattr(stream, "buffer", None)
+        if binary is not None:
+            sink, payload = binary, (text + "\n").encode("utf-8")
+        else:
+            # A genuine Unicode StringIO or declared UTF-8 text-only sink can
+            # accept the exact characters. Do not silently escape to ASCII
+            # or guess an unknown text-only encoding in explicit UTF-8 mode.
+            encoding = getattr(stream, "encoding", None)
+            normalized = encoding.lower().replace("-", "").replace("_", "") if isinstance(encoding, str) else None
+            if not (
+                (encoding is None and isinstance(stream, io.StringIO))
+                or normalized in ("utf8", "utf", "u8", "cp65001")
+            ):
+                raise OSError("incompatible UTF-8 output stream")
+            sink, payload = stream, text + "\n"
+        written = sink.write(payload)
+        if type(written) is not int or written != len(payload):
+            raise OSError("incomplete UTF-8 text write")
+        sink.flush()
+    except Exception as failure:
+        # Never retry a failed output stream or print its exception details.
+        if stream is not sys.stderr:
+            try:
+                _print_terminal("Could not write complete UTF-8 text.", sys.stderr)
+            except Exception:
+                pass
+        # The normal CLI already has closed-native-stdout recovery. Preserve
+        # that path without applying it to injected/custom streams.
+        raise _OfflineTextOutputError(
+            isinstance(failure, BrokenPipeError) and stream is sys.stdout and stream is sys.__stdout__
+        ) from None
 
 
 def _human_value(value: Any) -> str:
@@ -451,12 +488,20 @@ def main() -> None:
 
 
 def _run_cli() -> None:
+    offline_output_failed = False
     try:
         try:
             main()
+        except _OfflineTextOutputError as failure:
+            offline_output_failed = True
+            if failure.native_stdout_broken_pipe:
+                raise BrokenPipeError from None
+            raise
         finally:
-            # Catch buffered writes before Python's interpreter shutdown.
-            sys.stdout.flush()
+            # Catch buffered writes before Python's interpreter shutdown,
+            # but do not retry a failed explicit UTF-8 output operation.
+            if not offline_output_failed:
+                sys.stdout.flush()
     except BrokenPipeError:
         # Prevent the interpreter from retrying the failed stdout flush on exit.
         with open(os.devnull, "wb") as sink:

@@ -136,6 +136,10 @@ output encoding shows escaped characters, use
 `python -m netscope guide --locale tg --utf8` with a UTF-8-aware reader.
 The explicit option emits the same guide text as UTF-8 with LF line endings;
 it does not change your terminal encoding or guarantee font support.
+If the explicit UTF-8 stream cannot accept the complete output, the command
+exits with code `1` rather than retrying or silently escaping it. Partial
+bytes may already have been delivered; check the exit code before using
+the output.
 
 See [INSTALL.txt](INSTALL.txt) for source archives, platform-specific Python launchers, and the offline local-page setup check. The [installation guide is available in 12 languages](docs/quick-start-languages.md). The setup commands above do not run diagnostics.
 

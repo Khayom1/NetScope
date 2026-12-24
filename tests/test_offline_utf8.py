@@ -26,6 +26,81 @@ class AsciiTextOnly(io.StringIO):
         return "ascii"
 
 
+class UTF8TextOnly(io.StringIO):
+    @property
+    def encoding(self):
+        return "UTF_8"
+
+
+class UnknownEncodedTextOnly(io.StringIO):
+    @property
+    def encoding(self):
+        return "unverified-encoding"
+
+
+class UnverifiedTextOnly:
+    encoding = None
+
+    def __init__(self):
+        self.writes = 0
+        self.flushes = 0
+
+    def write(self, text):
+        self.writes += 1
+        return len(text)
+
+    def flush(self):
+        self.flushes += 1
+
+
+class SyntheticBinary:
+    def __init__(self, mode):
+        self.mode = mode
+        self.data = bytearray()
+        self.writes = 0
+        self.flushes = 0
+
+    def write(self, data):
+        self.writes += 1
+        if self.mode == "write-failure":
+            raise OSError(PRIVATE)
+        if self.mode == "broken-pipe":
+            raise BrokenPipeError(PRIVATE)
+        if self.mode in ("short", "none"):
+            self.data.extend(data[:4])
+            return 4 if self.mode == "short" else None
+        self.data.extend(data)
+        return len(data) + 1 if self.mode == "invalid-count" else len(data)
+
+    def flush(self):
+        self.flushes += 1
+        if self.mode == "flush-failure":
+            raise OSError(PRIVATE)
+
+
+class SyntheticBinaryStream:
+    def __init__(self, mode):
+        self.buffer = SyntheticBinary(mode)
+        self.flushes = 0
+
+    def flush(self):
+        self.flushes += 1
+
+
+class ShortUTF8TextOnly(UTF8TextOnly):
+    def __init__(self):
+        super().__init__()
+        self.writes = 0
+        self.flushes = 0
+
+    def write(self, text):
+        self.writes += 1
+        return super().write(text[:1])
+
+    def flush(self):
+        self.flushes += 1
+
+
 class OfflineUTF8Tests(unittest.TestCase):
     def run_cli(self, module, *args):
         env = os.environ.copy()
@@ -169,11 +244,115 @@ class OfflineUTF8Tests(unittest.TestCase):
                     for fn in (diagnose, summary, save):
                         fn.assert_not_called()
 
-    def test_text_only_stream_keeps_existing_safe_fallback(self):
+    def test_text_only_stream_requires_actual_unicode_capability_when_explicit(self):
         text = "Ҳолат"
-        normal = io.StringIO()
-        cli._print_offline_text(text, normal, True)
-        self.assertEqual(normal.getvalue(), text + "\n")
+        for stream in (io.StringIO(), UTF8TextOnly()):
+            with self.subTest(stream=type(stream).__name__):
+                cli._print_offline_text(text, stream, True)
+                self.assertEqual(stream.getvalue(), text + "\n")
         ascii_stream = AsciiTextOnly()
-        cli._print_offline_text(text, ascii_stream, True)
+        cli._print_offline_text(text, ascii_stream)
         self.assertEqual(ascii_stream.getvalue(), (text + "\n").encode("ascii", "backslashreplace").decode("ascii"))
+
+        for stream in (AsciiTextOnly(), UnknownEncodedTextOnly(), UnverifiedTextOnly(), ShortUTF8TextOnly()):
+            with self.subTest(stream=type(stream).__name__):
+                stderr = io.StringIO()
+                with redirect_stderr(stderr), self.assertRaises(SystemExit) as context:
+                    cli._print_offline_text(text, stream, True)
+                self.assertEqual(context.exception.code, 1)
+                self.assertEqual(stderr.getvalue(), "Could not write complete UTF-8 text.\n")
+                if isinstance(stream, (AsciiTextOnly, UnknownEncodedTextOnly)):
+                    self.assertEqual(stream.getvalue(), "")
+                elif isinstance(stream, UnverifiedTextOnly):
+                    self.assertEqual((stream.writes, stream.flushes), (0, 0))
+                else:
+                    self.assertEqual(stream.getvalue(), text[:1])
+                    self.assertEqual((stream.writes, stream.flushes), (1, 0))
+
+    def test_actual_guide_dispatch_fails_on_short_none_or_failed_binary_output(self):
+        for mode in ("short", "none", "invalid-count", "write-failure", "flush-failure", "broken-pipe"):
+            with self.subTest(mode=mode), ExitStack() as stack:
+                out = SyntheticBinaryStream(mode)
+                err = io.StringIO()
+                stack.enter_context(patch.object(sys, "argv", ["netscope", "guide", "--locale", "tg", "--utf8"]))
+                stack.enter_context(redirect_stdout(out))
+                stack.enter_context(redirect_stderr(err))
+                forbidden = ("builtins.open", "io.open", "os.open", "socket.socket", "subprocess.Popen",
+                             "netscope.local_report_status.status_from_local_report", "netscope.smart.diagnose",
+                             "netscope.cli.save_report")
+                mocks = [stack.enter_context(patch(name, side_effect=AssertionError("unexpected I/O")))
+                         for name in forbidden]
+                with self.assertRaises(SystemExit) as context:
+                    cli._run_cli()
+                self.assertEqual(context.exception.code, 1)
+                self.assertEqual(err.getvalue(), "Could not write complete UTF-8 text.\n")
+                self.assertNotIn(PRIVATE, err.getvalue())
+                self.assertEqual(out.buffer.writes, 1)
+                self.assertEqual(out.buffer.flushes, int(mode == "flush-failure"))
+                self.assertEqual(out.flushes, 0, "failed explicit output must not be flushed again")
+                for mock in mocks:
+                    mock.assert_not_called()
+
+    def test_failed_explicit_report_output_keeps_single_read_and_never_retries(self):
+        for locale in LOCALES:
+            for read_failure in (False, True):
+                with self.subTest(locale=locale, read_failure=read_failure), ExitStack() as stack:
+                    attempted = SyntheticBinaryStream("short")
+                    out = io.StringIO() if read_failure else attempted
+                    err = attempted if read_failure else io.StringIO()
+                    stack.enter_context(patch.object(sys, "argv", ["netscope", "report-status", PRIVATE, "--locale", locale, "--utf8"]))
+                    stack.enter_context(redirect_stdout(out))
+                    stack.enter_context(redirect_stderr(err))
+                    read = stack.enter_context(patch("netscope.local_report_status.status_from_local_report",
+                                                     side_effect=OSError(PRIVATE) if read_failure else None,
+                                                     return_value={"status": "limited"}))
+                    diagnose = stack.enter_context(patch("netscope.smart.diagnose"))
+                    summary = stack.enter_context(patch("netscope.cli.build_report"))
+                    save = stack.enter_context(patch("netscope.cli.save_report"))
+                    with self.assertRaises(SystemExit) as context:
+                        cli._run_cli()
+                    self.assertEqual(context.exception.code, 1)
+                    read.assert_called_once_with(PRIVATE)
+                    for fn in (diagnose, summary, save):
+                        fn.assert_not_called()
+                    self.assertEqual(attempted.buffer.writes, 1)
+                    self.assertEqual((attempted.buffer.flushes, attempted.flushes), (0, 0))
+                    self.assertNotIn(PRIVATE.encode(), bytes(attempted.buffer.data))
+                    if read_failure:
+                        self.assertEqual(out.getvalue(), "")
+                    else:
+                        self.assertEqual(err.getvalue(), "Could not write complete UTF-8 text.\n")
+
+    def test_actual_native_closed_stdout_pipe_utf8_fails_without_traceback(self):
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "ascii"
+        with subprocess.Popen(
+            [sys.executable, "-m", "netscope", "guide", "--locale", "tg", "--utf8"],
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env,
+        ) as process:
+            process.stdout.close()
+            error = process.stderr.read()
+            self.assertEqual(process.wait(timeout=10), 1)
+        self.assertNotIn(b"Traceback", error)
+        self.assertNotIn(b"Exception ignored", error)
+
+    def test_unusable_stderr_does_not_hide_nonzero_output_failure(self):
+        class UnusableStderr(io.StringIO):
+            def __init__(self):
+                super().__init__()
+                self.writes = 0
+
+            def write(self, text):
+                self.writes += 1
+                raise OSError(PRIVATE)
+
+        out = SyntheticBinaryStream("short")
+        err = UnusableStderr()
+        with patch.object(sys, "argv", ["netscope", "guide", "--locale", "tg", "--utf8"]), \
+                redirect_stdout(out), redirect_stderr(err), self.assertRaises(SystemExit) as context:
+            cli._run_cli()
+        self.assertEqual(context.exception.code, 1)
+        self.assertEqual(out.buffer.writes, 1)
+        self.assertEqual((out.buffer.flushes, out.flushes), (0, 0))
+        self.assertEqual(err.writes, 1)
+        self.assertEqual(err.getvalue(), "")

@@ -213,7 +213,10 @@ For a UTF-8-aware terminal or reader, this preserves the same text on stdout
 and the generic read error on stderr as UTF-8 with LF line endings.
 It cannot change the terminal font or decode settings. Without `--utf8`,
 the original encoding/escape fallback remains in effect; the option does
-not apply to canonical JSON or other commands.
+not apply to canonical JSON or other commands. If an output stream cannot
+accept the complete explicit UTF-8 text, exit `1` indicates a failure, with
+a fixed generic message on stderr if available. The command does not retry.
+Partial output may remain, so do not use it as a complete summary.
 
 Replace `REPORT.json` with the one existing local report file you intend to
 summarize. The two-field JSON below is synthetic; valid recorded statuses
