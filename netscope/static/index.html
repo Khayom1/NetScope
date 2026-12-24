@@ -1314,18 +1314,20 @@ function showStatusOnly(){
 async function copyStatusOnly(){
  const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
- const snapshot=completed,revision=statusOnlyRevision,isText=format==="text";
+ const snapshot=completed,revision=++statusOnlyRevision,isText=format==="text";
  let feedback=isText?"statusOnlyTextCopied":"statusOnlyCopied";
  // A user click may write only this fixed summary. No permissions prompt workaround.
  try{await navigator.clipboard.writeText(payload)}
  catch{feedback=isText?"statusOnlyTextCopyUnavailable":"statusOnlyCopyUnavailable"}
- // Late clipboard feedback must never describe a replaced report, format or text language.
+ // Late clipboard feedback must never describe a replaced report, presentation or a newer share action.
  if(completed!==snapshot||statusOnlyRevision!==revision)return;
  statusOnlyFeedback=feedback;updateStatusOnlyFeedback();
 }
 function downloadStatusOnly(){
  const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
+ // Explicit download feedback supersedes any earlier unresolved copy feedback.
+ statusOnlyRevision++;
  const isText=format==="text";
  let url="",link=null;
  try{
