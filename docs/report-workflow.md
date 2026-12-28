@@ -117,6 +117,15 @@ DNS, TCP and HTTPS observations are still available; no retry is issued
 and the headline is unchanged. Read the localized explanation in English,
 Tajik or Russian; check the native terminal encoding separately.
 
+For ping and traceroute, current source prefers nonblank decoded standard
+output and falls back to decoded standard error when standard output is
+empty or contains only whitespace. Older revisions may omit the fallback
+when standard output contains whitespace. This is the existing selected
+command output, not a second diagnostic attempt or a combined transcript.
+An error message is not a latency measurement or proof that a route was
+traversed; inspect the returned success flag and the available statistics.
+Keep native output private unless you have reviewed it for sensitive details.
+
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
 
