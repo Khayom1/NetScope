@@ -109,8 +109,13 @@ Read packet loss and round-trip timing only when those numeric fields are
 present in `statistics`. Native utilities can return a partial summary,
 localized output or no measurements at all. Current source also omits
 unparseable and nonfinite numeric groups rather than guessing a value; the
-original command output and return code remain available. A missing field does
-not mean zero, and valid independent measurements may still be present.
+original decoded command output and return code remain available. A missing
+field does not mean zero, and valid independent measurements may still be present.
+If native ping output cannot be decoded at all, current source reports
+that local error, without a packet-loss or round-trip measurement. The
+DNS, TCP and HTTPS observations are still available; no retry is issued
+and the headline is unchanged. Read the localized explanation in English,
+Tajik or Russian; check the native terminal encoding separately.
 
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.

@@ -134,6 +134,11 @@ or text size does not repeat a check.
 Use Tab and Shift+Tab for navigation, Enter or Space to activate a focused
 control, and the browser's text-size preference to enlarge text. After
 clearing a completed result, focus returns to **Diagnose connection**.
+When the current address differs from the submitted one, or the recorded
+explanation language differs from the interface, the existing report shows
+a note. Recent source revisions include both visible notes in the result's
+accessible description. This is tested markup and script behavior, not a
+certification of any particular screen reader.
 
 ### Manage a completed report
 
@@ -152,6 +157,15 @@ anonymized. When you need only the recorded status, prefer the status-only
 summary. See [Reports and evidence](#reports-and-evidence).
 
 ### When the local interface cannot complete a check
+
+The Web interface requires JavaScript. If scripts are disabled, its
+local-page notice explains that no check can start. You can use the
+command-line help without running a network check:
+
+```sh
+python -m netscope --help
+python -m netscope diagnose --help
+```
 
 If NetScope cannot reach its local service, confirm that the server is
 still running and the browser is on the same device. If the response
