@@ -190,7 +190,8 @@ Use the CLI codes below, not the Web tags `uz-Latn` or `zh-Hans`.
 explanations are available only in English, Tajik and Russian. The other
 12 interface languages explicitly disclose their English explanation fallback.
 A completed report retains the language selected when its check began.
-CLI help and usage errors remain English; localized status text retains
+Web request-validation errors are also English, distinct from localized
+interface guidance. CLI help and usage errors remain English; localized status text retains
 the same canonical status code.
 
 The application uses installed fonts and local language-specific fallbacks.
@@ -232,7 +233,8 @@ connection is working.
 | `limited` | Only one of DNS and HTTPS passed. Read the findings to distinguish them. |
 | `problem` | Neither passed. A separate TCP or ping result may still be available. |
 
-Missing ping results do not determine the headline. A failed ping is not
+Missing ping results do not determine the headline. An absent numeric ping
+measurement is not zero latency or zero packet loss. A failed ping is not
 proof that the internet is down. Review the findings and check details, not
 just the status. The [report reference](docs/report-workflow.md#interpret-existing-results)
 preserves the detailed result and HTTP-response explanations.

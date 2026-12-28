@@ -105,6 +105,13 @@ network context when comparing observations.
 | `checks.dns.elapsed_ms`, `checks.tcp_443.elapsed_ms` | The corresponding DNS or TCP operation time, including failed attempts. |
 | `checks.ping.statistics.avg_ms` | Round-trip time reported by the local ping utility, when available; a missing value is not zero latency. |
 
+Read packet loss and round-trip timing only when those numeric fields are
+present in `statistics`. Native utilities can return a partial summary,
+localized output or no measurements at all. Current source also omits
+unparseable and nonfinite numeric groups rather than guessing a value; the
+original command output and return code remain available. A missing field does
+not mean zero, and valid independent measurements may still be present.
+
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
 
