@@ -1227,8 +1227,9 @@ function showCompleted(t){
   }
   const values=$("checks").querySelectorAll(".check dd");
   checkLabels.forEach(([key],i)=>{
-   const value=data.checks[key]||{},good=key==="tcp_443"?value.open:value.ok;
-   values[i].textContent=key==="ping"?pingStatus(value,t):good?t.passed:t.failed;
+   const value=data.checks?.[key]||{},recorded=key==="tcp_443"?value.open:value.ok;
+   values[i].textContent=key==="ping"?pingStatus(value,t):recorded===true?t.passed:
+    recorded===false?t.failed:statusOnlyTextPacks[lang][1].unavailable;
   });
   $("findings").querySelectorAll(".finding b").forEach(label=>{label.textContent=t.try});
  }

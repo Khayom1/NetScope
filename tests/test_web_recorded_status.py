@@ -37,6 +37,23 @@ for(const lang of Object.keys(ctx.packs)){
   assert.equal($("diagnosisStatus").textContent,unavailable,lang);
   assert.equal(cells[0].textContent,"Passed");
  }
+ // Check cards distinguish an absent or malformed outcome from recorded false.
+ for(const unclear of [undefined,null,"false","true",1,0,[],{}]){
+  ctx.completed={kind:"result",data:{status:"limited",checks:{
+   dns:{ok:unclear},tcp_443:{open:unclear},https:{ok:unclear}
+  }}};
+  ctx.showCompleted(t);
+  for(const cell of cells.slice(0,3))assert.equal(cell.textContent,unavailable,lang);
+ }
+ for(const checks of [undefined,null,{}, {dns:null,tcp_443:null,https:null}]){
+  ctx.completed={kind:"result",data:{status:"limited",checks}};
+  ctx.showCompleted(t);
+  for(const cell of cells.slice(0,3))assert.equal(cell.textContent,unavailable,lang);
+ }
+ ctx.completed={kind:"result",data:{status:"limited",checks:{dns:{ok:true},tcp_443:{open:false},https:{ok:false}}}};
+ ctx.showCompleted(t);
+ assert.deepEqual(cells.slice(0,3).map(cell=>cell.textContent),["Passed","Failed","Failed"]);
+ assert.equal(cells[3].textContent,"Ping fixture");
  for(const status of ["healthy","limited","problem"]){
   ctx.completed={kind:"result",data:{status,checks:{}}};
   ctx.showCompleted(t);
