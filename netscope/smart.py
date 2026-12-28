@@ -123,6 +123,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_permission_action": "Use the DNS, TCP and HTTPS results. If ping is necessary, ask the device administrator whether it is allowed.",
             "ping_timeout_why": "The local ping command reached its time limit.",
             "ping_timeout_action": "Repeat the ping check or use the DNS, TCP and HTTPS results.",
+            "ping_start_title": "Local ping command could not be started",
+            "ping_start_why": "The operating system could not launch the local ping utility; no loss or round-trip measurement is available.",
+            "ping_start_action": "Use the DNS, TCP and HTTPS results; check the local ping utility separately.",
             "ping_decode_title": "Ping output could not be read",
             "ping_decode_why": "The local ping output could not be decoded. No packet-loss measurement is available.",
             "ping_decode_action": "Use the DNS, TCP and HTTPS results; check the local terminal encoding.",
@@ -199,6 +202,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_permission_action": "Используйте результаты DNS, TCP и HTTPS. Если нужен ping, уточните у администратора устройства, разрешён ли он.",
             "ping_timeout_why": "У команды ping истекло время ожидания.",
             "ping_timeout_action": "Повторите проверку ping или используйте результаты DNS, TCP и HTTPS.",
+            "ping_start_title": "Не удалось запустить локальную команду ping",
+            "ping_start_why": "Система не смогла запустить локальную утилиту ping; измерений потерь и задержки нет.",
+            "ping_start_action": "Используйте результаты DNS, TCP и HTTPS; проверьте локальную утилиту ping отдельно.",
             "ping_decode_title": "Не удалось прочитать вывод ping",
             "ping_decode_why": "Не удалось декодировать локальный вывод ping. Данных о потере пакетов нет.",
             "ping_decode_action": "Используйте результаты DNS, TCP и HTTPS; проверьте кодировку терминала.",
@@ -275,6 +281,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_permission_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед. Агар ping лозим бошад, аз мудири дастгоҳ пурсед, ки истифодаи он иҷозат аст ё не.",
             "ping_timeout_why": "Муҳлати интизории фармони ping ба охир расид.",
             "ping_timeout_action": "Санҷиши ping-ро такрор кунед ё натиҷаҳои DNS, TCP ва HTTPS-ро бинед.",
+            "ping_start_title": "Фармони маҳаллии ping оғоз нашуд",
+            "ping_start_why": "Система барномаи маҳаллии ping-ро оғоз карда натавонист; ченаки талаф ва таъхир дастрас нест.",
+            "ping_start_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед; барномаи маҳаллии ping-ро ҷудогона санҷед.",
             "ping_decode_title": "Натиҷаи ping хонда нашуд",
             "ping_decode_why": "Рамзгузории натиҷаи маҳаллии ping хонда нашуд. Ченаки талафи бастаҳо дастрас нест.",
             "ping_decode_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед; рамзгузории терминалро санҷед.",
@@ -395,6 +404,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping command permission denied": "ping_permission",
             "ping command timed out": "ping_timeout",
             "ping command output could not be decoded": "ping_decode",
+            "ping command could not be started": "ping_start",
         }.get(error)
         why = messages[f"{localized}_why"] if localized else ping.get("error", messages["ping_why"])
         action = messages[f"{localized}_action"] if localized else messages["ping_action"]
