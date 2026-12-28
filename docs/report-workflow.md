@@ -34,6 +34,15 @@ the completed report. In its JSON, read `findings` and
 These are observations for the entered address and the recorded run, not a
 guarantee that a whole website or the internet is working.
 
+If the recorded status is missing, blank, non-string or unfamiliar, newer
+Web revisions display the localized **Recorded status unavailable** label
+with neutral styling and announcement. The fixed status-only summary uses
+`unavailable`, not `limited`. This is a presentation fallback, not a fourth
+network diagnosis outcome. Individual recorded checks may still be useful;
+review the original JSON locally rather than infer partial reachability.
+Older interfaces may label missing status differently, so consult the
+saved report and the source revision before comparing results.
+
 ### HTTP and local-service caveats
 
 - A received HTTP error still indicates reachability for that HTTPS request.
@@ -147,6 +156,22 @@ This does not establish whether the destination was reached. It does not
 retry the route command or invent any hop results; check the local native
 utility and terminal encoding separately. Older revisions may handle the
 decoding failure differently.
+
+A revision with bounded route-launch errors distinguishes a utility that
+was found but is no longer available, permission denial, and other local
+start failures. Check the installed utility under the current account;
+do not infer that a destination is unreachable from these local errors.
+
+| Recorded route error | Interpretation |
+| --- | --- |
+| `route trace command no longer available` | The command was selected but could not be found when invoked. |
+| `route trace command permission denied` | The operating system denied starting the native command. |
+| `route trace command could not be started` | Another local native-command launch failure. |
+
+These results have `ok: false` without hop output; there is no automatic
+second attempt or fabricated route measurement. They do not include the
+local executable path or raw operating-system error. Older revisions can
+include native exception details: inspect old full reports before sharing.
 
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
