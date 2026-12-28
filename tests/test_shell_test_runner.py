@@ -25,14 +25,15 @@ class BashTestRunnerTests(unittest.TestCase):
             bin_dir.mkdir()
             (bin_dir / "dirname").symlink_to(DIRNAME)
             log = outside / "commands"
-            for name, (version_status, compile_status) in launches.items():
+            for name, (version_status, compile_status, *unit_statuses) in launches.items():
+                unit_status = unit_statuses[0] if unit_statuses else 0
                 launcher = bin_dir / name
                 launcher.write_text(
                     f"#!{BASH}\n"
                     'printf "%s|%s|%s\\n" "${0##*/}" "$PWD" "$*" >> "$NETSCOPE_TEST_LOG"\n'
                     f'if [[ "$1" = "-c" ]]; then exit {version_status}; fi\n'
                     f'if [[ "$2" = "compileall" ]]; then exit {compile_status}; fi\n'
-                    'if [[ "$2" = "unittest" ]]; then exit 0; fi\n'
+                    f'if [[ "$2" = "unittest" ]]; then exit {unit_status}; fi\n'
                     'exit 88\n',
                     encoding="utf-8",
                 )
@@ -79,3 +80,10 @@ class BashTestRunnerTests(unittest.TestCase):
         self.assertNotIn("All local checks passed.", result.stdout)
         self.assertEqual(len(calls), 2)
         self.assertEqual(calls[1], ("python3", "-m compileall -q netscope tests"))
+
+    def test_unit_failure_is_returned_without_false_success(self):
+        result, calls = self.run_fixture({"python3": (0, 0, 9), "python": (0, 0)})
+        self.assertEqual(result.returncode, 9)
+        self.assertNotIn("All local checks passed.", result.stdout)
+        self.assertEqual([name for name, _ in calls], ["python3"] * 3)
+        self.assertEqual(calls[2], ("python3", "-m unittest discover -s tests -v"))
