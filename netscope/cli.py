@@ -113,7 +113,7 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 def parse_ping_output(output: str) -> dict[str, Any]:
     """Parse common Linux, macOS and Windows ping summary formats."""
     loss = re.search(
-        r"([\d.]+)%\s*(?:packet\s+loss|loss)", output, re.IGNORECASE
+        r"(?<![\d.+-])([\d.]+)%\s*(?:packet\s+loss|loss)", output, re.IGNORECASE
     )
     rtt = re.search(
         r"(?:rtt|round-trip)\s+min/avg/max(?:/(?:mdev|stddev))?\s*=\s*"
@@ -141,10 +141,15 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         return dict(zip(keys, values))
 
     result = measurements(loss, ("packet_loss_percent",))
+    if result.get("packet_loss_percent", 0) > 100:
+        result.clear()
+    timings = {}
     if rtt:
-        result.update(measurements(rtt, ("min_ms", "avg_ms", "max_ms")))
+        timings = measurements(rtt, ("min_ms", "avg_ms", "max_ms"))
     elif windows_rtt:
-        result.update(measurements(windows_rtt, ("min_ms", "max_ms", "avg_ms")))
+        timings = measurements(windows_rtt, ("min_ms", "max_ms", "avg_ms"))
+    if timings and timings["min_ms"] <= timings["avg_ms"] <= timings["max_ms"]:
+        result.update(timings)
     return result
 
 
