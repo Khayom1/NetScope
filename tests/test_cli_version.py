@@ -55,3 +55,24 @@ class CLIVersionTests(unittest.TestCase):
             data = cli.build_report("example.test")
 
         self.assertEqual(data["version"], __version__)
+
+    def test_offline_subcommand_versions_do_not_read_report_or_render_guide(self):
+        with tempfile.TemporaryDirectory(prefix="netscope version ") as directory:
+            report = Path(directory) / "Набуда.json"
+            commands = (
+                ["report-status", "--version"],
+                ["report-status", str(report), "--locale", "tg", "--utf8", "--version"],
+                ["guide", "--locale", "tg", "--utf8", "--version"],
+            )
+            for module in ("netscope", "netscope.cli"):
+                for args in commands:
+                    with self.subTest(module=module, args=args):
+                        result = subprocess.run(
+                            [sys.executable, "-m", module, *args],
+                            check=False, capture_output=True, text=True, timeout=15,
+                        )
+                        self.assertEqual(result.returncode, 0, result.stderr)
+                        self.assertEqual(result.stdout, f"netscope {__version__}\n")
+                        self.assertEqual(result.stderr, "")
+                        self.assertFalse(report.exists())
+                        self.assertEqual(list(Path(directory).iterdir()), [])
