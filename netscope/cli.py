@@ -232,8 +232,12 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
         return {"host": host, "ok": False, "error": "traceroute timed out"}
     except UnicodeError:
         return {"host": host, "ok": False, "error": "route trace command output could not be decoded"}
-    except OSError as exc:
-        return {"host": host, "ok": False, "error": f"Could not run route trace: {exc}"}
+    except FileNotFoundError:
+        return {"host": host, "ok": False, "error": "route trace command no longer available"}
+    except PermissionError:
+        return {"host": host, "ok": False, "error": "route trace command permission denied"}
+    except OSError:
+        return {"host": host, "ok": False, "error": "route trace command could not be started"}
 
 
 def build_report(host: str = "example.com") -> dict[str, Any]:
