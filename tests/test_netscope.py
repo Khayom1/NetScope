@@ -120,7 +120,8 @@ class NetScopeTests(unittest.TestCase):
         result = traceroute_host("example.test")
         which.assert_called_once_with("traceroute")
         self.assertFalse(result["ok"])
-        self.assertIn("pkg install traceroute", result["error"])
+        self.assertEqual(result["error"],
+                         "traceroute command not found; check installation and PATH for your platform")
 
 
     def test_ipv6_dns_found_but_network_unreachable(self):
@@ -192,7 +193,8 @@ class NetScopeTests(unittest.TestCase):
     def test_traceroute_reports_execution_errors(self, run, which, system):
         result = traceroute_host("example.test")
         self.assertFalse(result["ok"])
-        self.assertIn("permission denied", result["error"])
+        self.assertEqual(result["error"], "route trace command could not be started")
+        self.assertNotIn("permission denied", result["error"])
 
     @patch("netscope.cli.platform.system", return_value="Linux")
     def test_traceroute_uses_icmp_flag(self, _system):

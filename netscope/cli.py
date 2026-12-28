@@ -215,13 +215,13 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
         executable = shutil.which("tracert")
         if not executable:
             return {"host": host, "ok": False,
-                    "error": "tracert command not found"}
+                    "error": "tracert command not found; check installation and PATH for your platform"}
         command = [executable, "-h", str(max_hops), "-w", str(timeout * 1000), host]
     else:
         executable = shutil.which("traceroute")
         if not executable:
             return {"host": host, "ok": False,
-                    "error": "traceroute not installed; run: pkg install traceroute"}
+                    "error": "traceroute command not found; check installation and PATH for your platform"}
         command = [executable, "-I", "-m", str(max_hops), "-w", str(timeout), host]
     try:
         completed = subprocess.run(command, capture_output=True, text=True,
