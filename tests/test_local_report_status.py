@@ -137,6 +137,9 @@ class LocalReportStatusTests(unittest.TestCase):
             b"{",
             b'{"status":"healthy","note":"\xff"}',
             b'{"status":"healthy","status":"problem"}',
+            # Escaped equivalent keys and nested duplicates are also ambiguous.
+            b'{"status":"healthy","st\\u0061tus":"problem"}',
+            b'{"status":"healthy","metadata":{"fixture":1,"fixture":2}}',
             b'{"status":"healthy","some":NaN}',
             b'{"status":"healthy","some":Infinity}',
             b'["healthy"]',
