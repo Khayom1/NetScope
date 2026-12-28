@@ -161,6 +161,38 @@ class LocalReportStatusTests(unittest.TestCase):
                     self.assert_private_absent(result.stderr)
                     self.assertEqual(path.read_bytes(), raw)
 
+    def test_standard_json_whitespace_and_escaped_members_preserve_recorded_status(self):
+        # Ordinary editors may use CRLF/indentation, and encoders may escape
+        # even ASCII members. These are the same JSON value, not new statuses.
+        accepted = (
+            b' \r\n\t { "status" : "limited" } \r\n',
+            b'{"st\\u0061tus":"lim\\u0069ted","note":"\\u0421\\u0430\\u043b\\u043e\\u043c"}',
+            b'{"metadata":{"status":"healthy"},"status":"limited"}',
+        )
+        rejected = (
+            b'{"status":"limited"} {"status":"healthy"}',
+            b'{"status":"limited"}\x00',
+            b'{"status":"limited",}',
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / (PRIVATE[5] + ".json")
+            for raw in accepted + rejected:
+                with self.subTest(raw=raw):
+                    path.write_bytes(raw)
+                    for module in ("netscope", "netscope.cli"):
+                        result = self.cli(path, module=module)
+                        if raw in accepted:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(result.stdout, expected("limited"))
+                            self.assertEqual(result.stderr, "")
+                        else:
+                            self.assertEqual(result.returncode, 1)
+                            self.assertEqual(result.stdout, "")
+                            self.assertIn("Could not read a local JSON report", result.stderr)
+                        self.assert_private_absent(result.stdout + result.stderr)
+                        self.assertEqual(path.read_bytes(), raw)
+                        self.assertEqual(list(Path(folder).iterdir()), [path])
+
     def test_permission_or_parser_failure_never_echoes_exception_or_path(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / (PRIVATE[5] + ".json")
