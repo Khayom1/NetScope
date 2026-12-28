@@ -78,6 +78,20 @@ Running the CLI without arguments also displays help. The two entry forms,
 `python -m netscope` and `python -m netscope.cli`, both use the existing local
 CLI. If your launcher is named `python3`, substitute that name.
 
+For a saved-report workflow, confirm that the current source supports the
+specific commands you intend to use before selecting a file:
+
+```bash
+python -m netscope report-status --help
+python -m netscope guide --help
+```
+
+These help commands need no report, host, or network check. The version
+number alone does not identify every source revision. If either command
+is absent, check the source checkout and consult the
+[offline source instructions](docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder)
+rather than starting a diagnostic or installing another package.
+
 The static guide opens no report and runs no diagnosis. To preserve its
 English text as explicit UTF-8 with LF line endings for a UTF-8-aware reader:
 
