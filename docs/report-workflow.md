@@ -124,6 +124,15 @@ DNS, TCP and HTTPS observations are still available; no retry is issued
 and the headline is unchanged. Read the localized explanation in English,
 Tajik or Russian; check the native terminal encoding separately.
 
+A revision with bounded native-launch error handling also reports a local
+failure when the operating system cannot start ping (for example, an
+invalid executable format). This is distinct from a missing command,
+denied permission, a timeout or undecodable output. No packet-loss
+or timing measurement is invented; the other completed DNS, TCP and
+HTTPS checks and their headline remain available. The command does not
+retry or expose the local executable path in this diagnostic. Check the
+local utility separately rather than infer that the remote host is down.
+
 For ping and traceroute, current source prefers nonblank decoded standard
 output and falls back to decoded standard error when standard output is
 empty or contains only whitespace. Older revisions may omit the fallback
@@ -165,6 +174,12 @@ fields measures a whole page's download time.
   `netscope-status.txt`. A new report or clear resets the choice to JSON.
   The existing readonly preview fits its contents, including a local
   layout fallback where native content-based sizing is unavailable.
+  On revisions that invalidate closed-panel feedback, closing this
+  disclosure clears the visible copy/download notice without altering
+  the summary or selected format. A pending clipboard request may have
+  completed outside NetScope; reopening the panel does not announce a
+  stale result or automatically copy again. Use an explicit new action
+  and the currently visible feedback if you want to copy or save again.
 - Browser printing removes controls and uses a readable print layout.
   Closing technical details omits raw JSON but does not anonymize other
   printed headings, target or findings.
