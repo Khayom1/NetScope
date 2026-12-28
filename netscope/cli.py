@@ -174,6 +174,8 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
         return {"host": host, "ok": False, "error": "ping command permission denied"}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "ping command timed out"}
+    except UnicodeError:
+        return {"host": host, "ok": False, "error": "ping command output could not be decoded"}
 
 
 def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, Any]:
