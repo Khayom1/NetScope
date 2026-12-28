@@ -18,9 +18,16 @@ SUPPORTED = (os.name == "posix" and BASH and DIRNAME
 
 @unittest.skipUnless(SUPPORTED, "requires POSIX Bash and dirname")
 class BashTestRunnerTests(unittest.TestCase):
-    def run_fixture(self, launches):
+    def run_fixture(self, launches, *, copied_source=False):
         with tempfile.TemporaryDirectory(prefix="netscope test runner ") as temp:
             outside = Path(temp)
+            expected_root = REPO
+            runner = RUNNER
+            if copied_source:
+                expected_root = outside / "NetScope source — Озмоиш"
+                runner = expected_root / "scripts" / "test.sh"
+                runner.parent.mkdir(parents=True)
+                shutil.copyfile(RUNNER, runner)
             bin_dir = outside / "bin"
             bin_dir.mkdir()
             (bin_dir / "dirname").symlink_to(DIRNAME)
@@ -40,13 +47,13 @@ class BashTestRunnerTests(unittest.TestCase):
                 launcher.chmod(0o755)
             env = os.environ.copy()
             env.pop("BASH_ENV", None)
-            env.update(PATH=str(bin_dir), NETSCOPE_TEST_LOG=str(log))
+            env.update(PATH=str(bin_dir), NETSCOPE_TEST_LOG=str(log), CDPATH=str(outside))
             result = subprocess.run(
-                [BASH, str(RUNNER)], cwd=outside, env=env, text=True,
+                [BASH, str(runner)], cwd=outside, env=env, text=True,
                 capture_output=True, timeout=15, check=False,
             )
             commands = [line.split("|", 2) for line in log.read_text().splitlines()] if log.exists() else []
-            self.assertTrue(all(Path(directory).resolve() == REPO for _, directory, _ in commands))
+            self.assertTrue(all(Path(directory).resolve() == expected_root for _, directory, _ in commands))
             return result, [(name, command) for name, _, command in commands]
 
     def test_supported_python3_is_preferred_and_runs_both_stages(self):
@@ -87,3 +94,12 @@ class BashTestRunnerTests(unittest.TestCase):
         self.assertNotIn("All local checks passed.", result.stdout)
         self.assertEqual([name for name, _ in calls], ["python3"] * 3)
         self.assertEqual(calls[2], ("python3", "-m unittest discover -s tests -v"))
+
+    def test_source_path_with_spaces_and_unicode_from_different_working_directory(self):
+        result, calls = self.run_fixture({"python3": (0, 0)}, copied_source=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertIn("All local checks passed.", result.stdout)
+        self.assertEqual([name for name, _ in calls], ["python3"] * 3)
+        self.assertEqual(calls[1:], [("python3", "-m compileall -q netscope tests"),
+                                     ("python3", "-m unittest discover -s tests -v")])
