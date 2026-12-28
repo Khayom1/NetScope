@@ -1215,10 +1215,16 @@ function showCompleted(t){
   if(!completed.detail)guidance=t[completed.reason];
   completed.messageNode.textContent=completed.detail||guidance;
  }else{
-  const data=completed.data,status=data.status||"limited";
-  title.textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
-  badge.textContent=Object.prototype.hasOwnProperty.call(t.badge,status)?t.badge[status]:status.toUpperCase();
-  badge.className="tag "+status;
+  const data=completed.data,status=data.status;
+  if(statusOnlyValues.includes(status)){
+   title.textContent=status==="healthy"?t.healthy:status==="problem"?t.problem:t.limited;
+   badge.textContent=t.badge[status];
+   badge.className="tag "+status;
+  }else{
+   // Missing or unfamiliar recorded status is not evidence of partial reachability.
+   const unavailable=statusOnlyTextPacks[lang][1].unavailable;
+   title.textContent=unavailable;badge.textContent=unavailable;badge.className="tag";
+  }
   const values=$("checks").querySelectorAll(".check dd");
   checkLabels.forEach(([key],i)=>{
    const value=data.checks[key]||{},good=key==="tcp_443"?value.open:value.ok;
