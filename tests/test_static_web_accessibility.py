@@ -71,3 +71,26 @@ class StaticWebAccessibilityTests(unittest.TestCase):
         self.assertEqual(self.ids["diagnosisStatus"]["attrs"]["role"], "status")
         self.assertEqual(self.ids["raw"]["attrs"]["aria-labelledby"], "technicalSummary")
         self.assertEqual(self.ids["raw"]["attrs"]["tabindex"], "0")
+
+    def test_uninitialized_document_has_honest_language_and_no_script_guidance(self):
+        document = next(node for node in self.nodes if node["tag"] == "html")
+        selected = [node for node in self.nodes
+                    if node["tag"] == "option" and "selected" in node["attrs"]
+                    and node["attrs"].get("lang") == "en"]
+        # JSON format is also selected and declared English. The language
+        # selector itself must agree with the untranslated initial document.
+        self.assertEqual(document["attrs"]["lang"], "en")
+        self.assertEqual([node["attrs"]["value"] for node in selected], ["en", "json"])
+        language_options = [node for node in self.nodes if node["tag"] == "option"
+                            and node["attrs"].get("value") in
+                            {"tg", "ru", "en", "uz-Latn", "tr", "es", "fr", "de",
+                             "pt", "it", "id", "az", "zh", "hi", "ja"}]
+        self.assertEqual(len(language_options), 15)
+        for option in language_options:
+            code = option["attrs"]["value"]
+            self.assertEqual(option["attrs"]["lang"], "zh-Hans" if code == "zh" else code)
+        notice = next(node for node in self.nodes if node["tag"] == "noscript")
+        wording = "".join(notice["text"])
+        self.assertIn("JavaScript is required", wording)
+        self.assertIn("NetScope command line", wording)
+        self.assertIn("No diagnosis can start", wording)
