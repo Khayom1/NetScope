@@ -159,8 +159,11 @@ summary. See [Reports and evidence](#reports-and-evidence).
 ### When the local interface cannot complete a check
 
 The Web interface requires JavaScript. If scripts are disabled, its
-local-page notice explains that no check can start. You can use the
-command-line help without running a network check:
+local-page notice explains that no check can start. A Diagnose connection
+button that remains disabled during local page initialization is not a
+diagnosis of the entered address. Reload the local page once; if the
+action is still unavailable, use the command-line help without running a
+network check:
 
 ```sh
 python -m netscope --help
