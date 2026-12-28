@@ -123,6 +123,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_permission_action": "Use the DNS, TCP and HTTPS results. If ping is necessary, ask the device administrator whether it is allowed.",
             "ping_timeout_why": "The local ping command reached its time limit.",
             "ping_timeout_action": "Repeat the ping check or use the DNS, TCP and HTTPS results.",
+            "ping_decode_title": "Ping output could not be read",
+            "ping_decode_why": "The local ping output could not be decoded. No packet-loss measurement is available.",
+            "ping_decode_action": "Use the DNS, TCP and HTTPS results; check the local terminal encoding.",
             "ping_action": "This alone does not mean the internet is down; some networks block ICMP. Use the DNS, TCP and HTTPS results.",
             "latency_title": "Ping latency is high",
             "latency_why": "Average round-trip time was {avg} ms.",
@@ -196,6 +199,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_permission_action": "Используйте результаты DNS, TCP и HTTPS. Если нужен ping, уточните у администратора устройства, разрешён ли он.",
             "ping_timeout_why": "У команды ping истекло время ожидания.",
             "ping_timeout_action": "Повторите проверку ping или используйте результаты DNS, TCP и HTTPS.",
+            "ping_decode_title": "Не удалось прочитать вывод ping",
+            "ping_decode_why": "Не удалось декодировать локальный вывод ping. Данных о потере пакетов нет.",
+            "ping_decode_action": "Используйте результаты DNS, TCP и HTTPS; проверьте кодировку терминала.",
             "ping_action": "Это не доказывает отсутствие интернета: некоторые сети блокируют ICMP. Ориентируйтесь также на DNS, TCP и HTTPS.",
             "latency_title": "Высокая задержка Ping",
             "latency_why": "Среднее время ответа составило {avg} мс.",
@@ -269,6 +275,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_permission_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед. Агар ping лозим бошад, аз мудири дастгоҳ пурсед, ки истифодаи он иҷозат аст ё не.",
             "ping_timeout_why": "Муҳлати интизории фармони ping ба охир расид.",
             "ping_timeout_action": "Санҷиши ping-ро такрор кунед ё натиҷаҳои DNS, TCP ва HTTPS-ро бинед.",
+            "ping_decode_title": "Натиҷаи ping хонда нашуд",
+            "ping_decode_why": "Рамзгузории натиҷаи маҳаллии ping хонда нашуд. Ченаки талафи бастаҳо дастрас нест.",
+            "ping_decode_action": "Натиҷаҳои DNS, TCP ва HTTPS-ро бинед; рамзгузории терминалро санҷед.",
             "ping_action": "Ин танҳо маънои қатъ будани интернетро надорад: баъзе шабакаҳо ICMP-ро мебанданд. Натиҷаҳои DNS, TCP ва HTTPS-ро низ бинед.",
             "latency_title": "Таъхири Ping баланд аст",
             "latency_why": "Вақти миёнаи ҷавоб {avg} мс буд.",
@@ -385,6 +394,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping command not found": "ping_missing",
             "ping command permission denied": "ping_permission",
             "ping command timed out": "ping_timeout",
+            "ping command output could not be decoded": "ping_decode",
         }.get(error)
         why = messages[f"{localized}_why"] if localized else ping.get("error", messages["ping_why"])
         action = messages[f"{localized}_action"] if localized else messages["ping_action"]
