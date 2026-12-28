@@ -1319,6 +1319,13 @@ function showStatusOnly(){
  $("downloadStatusOnly").disabled=!available;
  updateStatusOnlyPresentation();
 }
+function statusOnlyDisclosureChanged(){
+ // Closing a disclosure ends its visible feedback session. The fixed
+ // summary and selected format remain available on reopening.
+ if(!$("statusOnly").open){
+  statusOnlyRevision++;statusOnlyFeedback="";updateStatusOnlyFeedback();
+ }
+}
 async function copyStatusOnly(){
  const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
@@ -1328,7 +1335,7 @@ async function copyStatusOnly(){
  try{await navigator.clipboard.writeText(payload)}
  catch{feedback=isText?"statusOnlyTextCopyUnavailable":"statusOnlyCopyUnavailable"}
  // Late clipboard feedback must never describe a replaced report, presentation or a newer share action.
- if(completed!==snapshot||statusOnlyRevision!==revision)return;
+ if(completed!==snapshot||statusOnlyRevision!==revision||!$("statusOnly").open)return;
  statusOnlyFeedback=feedback;updateStatusOnlyFeedback();
 }
 function downloadStatusOnly(){
@@ -1535,6 +1542,7 @@ if(!nativeStatusPreviewSizing){
   statusPreviewObserver.observe($("statusOnlyLabel"));
  }
 }
+$("statusOnly").addEventListener("toggle",statusOnlyDisclosureChanged);
 $("statusOnlyFormat").addEventListener("change",()=>{
  if($("statusOnly").hidden){$("statusOnlyFormat").value="json";return}
  updateStatusOnlyPresentation();
