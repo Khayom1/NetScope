@@ -1502,6 +1502,11 @@ const followSystemTheme=()=>{if(theme==="system")applyTheme()};
 if(systemLight.addEventListener)systemLight.addEventListener("change",followSystemTheme);
 else systemLight.addListener(followSystemTheme);
 $("diagnose").addEventListener("click",diagnose);
+$("diagnose").addEventListener("keydown",e=>{
+ // Native button Enter generates a click on each repeated keydown.
+ // Keep the first press, Space activation and pointer clicks intact.
+ if(e.key==="Enter"&&e.repeat)e.preventDefault();
+});
 $("clearResult").addEventListener("click",dismissResult);
 $("downloadReport").addEventListener("click",downloadReport);
 $("selectReportText").addEventListener("click",selectReportText);
