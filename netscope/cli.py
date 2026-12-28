@@ -164,7 +164,7 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
     try:
         completed = subprocess.run(command, capture_output=True, text=True,
                                     timeout=count * timeout + 5)
-        output = (completed.stdout or completed.stderr).strip()
+        output = completed.stdout.strip() or completed.stderr.strip()
         return {"host": host, "ok": completed.returncode == 0,
                 "returncode": completed.returncode,
                 "statistics": parse_ping_output(output), "output": output}
@@ -219,7 +219,7 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
     try:
         completed = subprocess.run(command, capture_output=True, text=True,
                                    timeout=max_hops * timeout + 5)
-        output = (completed.stdout or completed.stderr).strip()
+        output = completed.stdout.strip() or completed.stderr.strip()
         return {"host": host, "ok": completed.returncode == 0, "output": output}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "traceroute timed out"}
