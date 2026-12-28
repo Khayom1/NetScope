@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import math
 import os
 import platform
 import re
@@ -127,16 +128,23 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         output,
         re.IGNORECASE | re.DOTALL,
     )
-    result: dict[str, Any] = {}
-    if loss:
-        result["packet_loss_percent"] = float(loss.group(1))
+    def measurements(match, keys):
+        if match is None:
+            return {}
+        try:
+            values = [float(value) for value in match.groups()]
+        except ValueError:
+            return {}
+        # Keep unparseable or nonfinite fields absent, not zero or guessed.
+        if not all(math.isfinite(value) for value in values):
+            return {}
+        return dict(zip(keys, values))
+
+    result = measurements(loss, ("packet_loss_percent",))
     if rtt:
-        result.update({"min_ms": float(rtt.group(1)), "avg_ms": float(rtt.group(2)),
-                       "max_ms": float(rtt.group(3))})
+        result.update(measurements(rtt, ("min_ms", "avg_ms", "max_ms")))
     elif windows_rtt:
-        result.update({"min_ms": float(windows_rtt.group(1)),
-                       "max_ms": float(windows_rtt.group(2)),
-                       "avg_ms": float(windows_rtt.group(3))})
+        result.update(measurements(windows_rtt, ("min_ms", "max_ms", "avg_ms")))
     return result
 
 
