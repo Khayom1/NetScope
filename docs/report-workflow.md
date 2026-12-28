@@ -125,11 +125,21 @@ command output, not a second diagnostic attempt or a combined transcript.
 An error message is not a latency measurement or proof that a route was
 traversed; inspect the returned success flag and the available statistics.
 Keep native output private unless you have reviewed it for sensitive details.
+If the saved route command output cannot be decoded, recent source
+returns a local decoding error with `ok: false` and no route output.
+This does not establish whether the destination was reached. It does not
+retry the route command or invent any hop results; check the local native
+utility and terminal encoding separately. Older revisions may handle the
+decoding failure differently.
 
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
 
 ### Browser report handling
+
+- In the target input, press Enter once to start a diagnosis. Recent source
+  ignores a held-key auto-repeat and IME composition; release the key and
+  press it again only when you intend to start a new check.
 
 - The completed report's **Diagnosis target** identifies the submitted
   address. Editing the entry field does not change the report or its
