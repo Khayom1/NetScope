@@ -43,6 +43,26 @@ review the original JSON locally rather than infer partial reachability.
 Older interfaces may label missing status differently, so consult the
 saved report and the source revision before comparing results.
 
+### Individual check cards: recorded failure versus missing evidence
+
+Read the boolean recorded for each check rather than treating all missing
+fields as failures:
+
+| Card | Field in the completed JSON |
+| --- | --- |
+| DNS | `checks.dns.ok` |
+| TCP 443 | `checks.tcp_443.open` |
+| HTTPS | `checks.https.ok` |
+
+Recent Web revisions show the localized passed or failed label only for
+literal JSON `true` or `false`, respectively. A missing check, `null`,
+string such as `"false"`, or numeric value is **Recorded status
+unavailable** (localized), not evidence of a failed or successful check.
+Ping still uses its existing packet-loss and reply guidance. This change
+only affects the presentation; it does not rewrite the JSON or recompute
+the overall diagnosis. Older interfaces may show different labels for
+missing fields. Check the actual report and source revision when in doubt.
+
 ### HTTP and local-service caveats
 
 - A received HTTP error still indicates reachability for that HTTPS request.
@@ -161,6 +181,14 @@ A revision with bounded route-launch errors distinguishes a utility that
 was found but is no longer available, permission denial, and other local
 start failures. Check the installed utility under the current account;
 do not infer that a destination is unreachable from these local errors.
+
+Before invocation, a missing `tracert` (Windows) or `traceroute`
+(other supported platforms) is a separate local availability issue.
+Newer revisions advise checking installation and PATH for your platform.
+Older Linux/macOS reports may suggest the Termux-specific
+`pkg install traceroute` command; it is not universal desktop advice.
+Follow [the platform setup guide](../INSTALL.txt) instead. A missing
+executable has no hop output and does not start a native route command.
 
 | Recorded route error | Interpretation |
 | --- | --- |

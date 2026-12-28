@@ -1,8 +1,10 @@
 """Keep native-command and unknown-status guidance precise without live checks."""
 import json
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from netscope.report_presentation import status_only_report
+from netscope.cli import traceroute_host
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -31,3 +33,31 @@ class ReportFailureDocsTests(unittest.TestCase):
         self.assertEqual(status_only_report({})["status"], "unavailable")
         for value in ("healthy", "limited", "problem"):
             self.assertEqual(status_only_report({"status": value})["status"], value)
+
+
+    def test_missing_route_command_docs_distinguish_platform_setup(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("checking installation and PATH for your platform", text)
+        self.assertIn("not universal desktop advice", text)
+        for system in ("Linux", "Darwin", "Windows"):
+            with self.subTest(system=system), patch(
+                "netscope.cli.platform.system", return_value=system
+            ), patch("netscope.cli.shutil.which", return_value=None) as which, patch(
+                "netscope.cli.subprocess.run"
+            ) as run:
+                report = traceroute_host("fixture.invalid")
+                command = "tracert" if system == "Windows" else "traceroute"
+                which.assert_called_once_with(command)
+                run.assert_not_called()
+                self.assertFalse(report["ok"])
+                self.assertNotIn("output", report)
+                self.assertIn(command, report["error"])
+
+    def test_individual_card_guidance_does_not_treat_missing_as_false(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        for field in ("checks.dns.ok", "checks.tcp_443.open", "checks.https.ok"):
+            self.assertIn(f"`{field}`", text)
+        self.assertIn("literal JSON `true` or `false`, respectively", text)
+        self.assertIn("not evidence of a failed or successful check", text)
+        self.assertIn("does not rewrite the JSON or recompute", text)
+        self.assertIn("Ping still uses its existing packet-loss and reply guidance", text)
