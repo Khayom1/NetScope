@@ -132,7 +132,9 @@ remembered when browser storage is available. Changing language, appearance
 or text size does not repeat a check.
 
 Use Tab and Shift+Tab for navigation, Enter or Space to activate a focused
-control, and the browser's text-size preference to enlarge text. After
+control, and the browser's text-size preference to enlarge text. In the target field,
+recent source starts only on a distinct Enter press, not a held-key repeat
+or an input-method composition event. After
 clearing a completed result, focus returns to **Diagnose connection**.
 When the current address differs from the submitted one, or the recorded
 explanation language differs from the interface, the existing report shows

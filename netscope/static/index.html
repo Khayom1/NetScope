@@ -1537,8 +1537,9 @@ $("statusOnlyFormat").addEventListener("change",()=>{
 $("copyStatusOnly").addEventListener("click",copyStatusOnly);
 $("downloadStatusOnly").addEventListener("click",downloadStatusOnly);
 $("target").addEventListener("keydown",e=>{
- // Enter can commit a keyboard suggestion. Some IMEs mark only keyCode 229.
- if(e.key==="Enter"&&!e.isComposing&&e.keyCode!==229)diagnose();
+ // A held Enter must not start another diagnosis after a fast result.
+ // Enter can also commit a keyboard suggestion; some IMEs mark only keyCode 229.
+ if(e.key==="Enter"&&!e.repeat&&!e.isComposing&&e.keyCode!==229)diagnose();
 });
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError();updateDraftNotice()});
 applyTheme();
