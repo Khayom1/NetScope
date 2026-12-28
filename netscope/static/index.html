@@ -1462,7 +1462,9 @@ async function diagnose(){
    // A failed request has no successful diagnostic prose to label.
    reportLanguage="";updateLanguageNotes();
    const messageNode=node("p","");
-   if(detail&&requestLanguage==="en")messageNode.lang="en";
+   // The local API emits English request errors regardless of the requested
+   // diagnostic prose language; localized fallback guidance inherits the UI language.
+   if(detail)messageNode.lang="en";
    $("checks").replaceChildren();
    $("findings").replaceChildren(messageNode);
    completed={kind:"error",messageNode,reason,detail};
