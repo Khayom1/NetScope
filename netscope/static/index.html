@@ -1131,11 +1131,17 @@ function applyTheme(){
  document.querySelector('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue("--bg").trim();
 }
 function updateDraftNotice(t=words[lang]){
- const result=$("result"),notice=$("resultDraft"),submitted=$("resultTargetHost").textContent;
+ const notice=$("resultDraft"),submitted=$("resultTargetHost").textContent;
  const differs=!!submitted&&$("target").value.trim()!==submitted;
  if(notice.textContent!==t.draftNotice)notice.textContent=t.draftNotice;
  if(notice.hidden!==!differs)notice.hidden=!differs;
- const description=differs?"resultTarget resultDraft":"resultTarget";
+ updateResultDescription();
+}
+function updateResultDescription(){
+ const result=$("result"),parts=["resultTarget"];
+ if(!$("resultDraft").hidden)parts.push("resultDraft");
+ if(!$("reportLanguageNote").hidden)parts.push("reportLanguageNote");
+ const description=parts.join(" ");
  if(result.getAttribute("aria-describedby")!==description)result.setAttribute("aria-describedby",description);
 }
 function updateLanguageNotes(t=words[lang]){
@@ -1147,6 +1153,7 @@ function updateLanguageNotes(t=words[lang]){
  name.textContent=reportLanguage?diagnosticLocaleNames[reportLanguage]:"";
  if(reportLanguage)name.lang=reportLanguage;
  else name.removeAttribute("lang");
+ updateResultDescription();
 }
 function applyLanguage(){
  const t=words[lang];document.documentElement.lang=interfaceLanguageTag(lang);$("language").value=lang;
