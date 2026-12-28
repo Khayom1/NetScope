@@ -111,6 +111,13 @@ localized output or no measurements at all. Current source also omits
 unparseable and nonfinite numeric groups rather than guessing a value; the
 original decoded command output and return code remain available. A missing
 field does not mean zero, and valid independent measurements may still be present.
+On a revision with the stricter ping-summary parser, percentages outside
+0–100 and timing groups whose minimum, average and maximum are not in
+ascending order are omitted. For example, an invalid round-trip group does
+not discard a separately valid packet-loss percentage. Equal timings and
+zero are valid measurements when the native utility actually reports them.
+Older revisions may retain impossible numeric values; check the original
+output and revision before comparing reports.
 If native ping output cannot be decoded at all, current source reports
 that local error, without a packet-loss or round-trip measurement. The
 DNS, TCP and HTTPS observations are still available; no retry is issued
@@ -139,7 +146,10 @@ fields measures a whole page's download time.
 
 - In the target input, press Enter once to start a diagnosis. Recent source
   ignores a held-key auto-repeat and IME composition; release the key and
-  press it again only when you intend to start a new check.
+  press it again only when you intend to start a new check. A revision with
+  native button repeat protection also ignores repeated Enter activation
+  when the diagnosis button has focus; an intentional new press, Space
+  activation or click remains available.
 
 - The completed report's **Diagnosis target** identifies the submitted
   address. Editing the entry field does not change the report or its
