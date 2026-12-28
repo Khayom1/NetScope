@@ -63,6 +63,10 @@ class LocalReportStatusTests(unittest.TestCase):
             for source, label in (("healthy", "healthy"), ("limited", "limited"),
                                   ("problem", "problem"), (PRIVATE[0], "unavailable"),
                                   (None, "unavailable"), ([], "unavailable"),
+                                  (True, "unavailable"), (0, "unavailable"),
+                                  ("HEALTHY", "unavailable"), (" healthy ", "unavailable"),
+                                  ("healthy\n", "unavailable"), ("healthy\u200b", "unavailable"),
+                                  ("he\u0430lthy", "unavailable"), ("Дастрас", "unavailable"),
                                   ({"hidden": PRIVATE[4]}, "unavailable")):
                 with self.subTest(source=source):
                     raw = json.dumps(fixture(source), ensure_ascii=False).encode("utf-8")
