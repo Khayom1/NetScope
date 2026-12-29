@@ -34,6 +34,35 @@ the completed report. In its JSON, read `findings` and
 These are observations for the entered address and the recorded run, not a
 guarantee that a whole website or the internet is working.
 
+If the recorded status is missing, blank, non-string or unfamiliar, newer
+Web revisions display the localized **Recorded status unavailable** label
+with neutral styling and announcement. The fixed status-only summary uses
+`unavailable`, not `limited`. This is a presentation fallback, not a fourth
+network diagnosis outcome. Individual recorded checks may still be useful;
+review the original JSON locally rather than infer partial reachability.
+Older interfaces may label missing status differently, so consult the
+saved report and the source revision before comparing results.
+
+### Individual check cards: recorded failure versus missing evidence
+
+Read the boolean recorded for each check rather than treating all missing
+fields as failures:
+
+| Card | Field in the completed JSON |
+| --- | --- |
+| DNS | `checks.dns.ok` |
+| TCP 443 | `checks.tcp_443.open` |
+| HTTPS | `checks.https.ok` |
+
+Recent Web revisions show the localized passed or failed label only for
+literal JSON `true` or `false`, respectively. A missing check, `null`,
+string such as `"false"`, or numeric value is **Recorded status
+unavailable** (localized), not evidence of a failed or successful check.
+Ping still uses its existing packet-loss and reply guidance. This change
+only affects the presentation; it does not rewrite the JSON or recompute
+the overall diagnosis. Older interfaces may show different labels for
+missing fields. Check the actual report and source revision when in doubt.
+
 ### HTTP and local-service caveats
 
 - A received HTTP error still indicates reachability for that HTTPS request.
@@ -147,6 +176,30 @@ This does not establish whether the destination was reached. It does not
 retry the route command or invent any hop results; check the local native
 utility and terminal encoding separately. Older revisions may handle the
 decoding failure differently.
+
+A revision with bounded route-launch errors distinguishes a utility that
+was found but is no longer available, permission denial, and other local
+start failures. Check the installed utility under the current account;
+do not infer that a destination is unreachable from these local errors.
+
+Before invocation, a missing `tracert` (Windows) or `traceroute`
+(other supported platforms) is a separate local availability issue.
+Newer revisions advise checking installation and PATH for your platform.
+Older Linux/macOS reports may suggest the Termux-specific
+`pkg install traceroute` command; it is not universal desktop advice.
+Follow [the platform setup guide](../INSTALL.txt) instead. A missing
+executable has no hop output and does not start a native route command.
+
+| Recorded route error | Interpretation |
+| --- | --- |
+| `route trace command no longer available` | The command was selected but could not be found when invoked. |
+| `route trace command permission denied` | The operating system denied starting the native command. |
+| `route trace command could not be started` | Another local native-command launch failure. |
+
+These results have `ok: false` without hop output; there is no automatic
+second attempt or fabricated route measurement. They do not include the
+local executable path or raw operating-system error. Older revisions can
+include native exception details: inspect old full reports before sharing.
 
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.

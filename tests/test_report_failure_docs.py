@@ -1,0 +1,63 @@
+"""Keep native-command and unknown-status guidance precise without live checks."""
+import json
+import unittest
+from unittest.mock import patch
+from pathlib import Path
+from netscope.report_presentation import status_only_report
+from netscope.cli import traceroute_host
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class ReportFailureDocsTests(unittest.TestCase):
+    def test_report_reference_distinguishes_local_launch_failure(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        for label in ("route trace command no longer available", "route trace command permission denied",
+                      "route trace command could not be started"):
+            self.assertIn(f"`{label}`", text)
+        self.assertIn("without hop output", text)
+        self.assertIn("no automatic\nsecond attempt or fabricated route measurement", text)
+        self.assertIn("Older revisions can\ninclude native exception details", text)
+
+    def test_missing_status_uses_existing_fixed_unavailable_summary(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("**Recorded status unavailable**", text)
+        self.assertIn("`unavailable`, not `limited`", text)
+        self.assertIn("not a fourth\nnetwork diagnosis outcome", text)
+        for value in (None, "", "private-fixture", 17, [], {}):
+            with self.subTest(value=value):
+                original = {"status": value, "host": "private-fixture", "checks": {"dns": {"ok": True}}}
+                summary = status_only_report(original)
+                self.assertEqual(summary["status"], "unavailable")
+                self.assertNotIn("private-fixture", json.dumps(summary))
+        self.assertEqual(status_only_report({})["status"], "unavailable")
+        for value in ("healthy", "limited", "problem"):
+            self.assertEqual(status_only_report({"status": value})["status"], value)
+
+
+    def test_missing_route_command_docs_distinguish_platform_setup(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("checking installation and PATH for your platform", text)
+        self.assertIn("not universal desktop advice", text)
+        for system in ("Linux", "Darwin", "Windows"):
+            with self.subTest(system=system), patch(
+                "netscope.cli.platform.system", return_value=system
+            ), patch("netscope.cli.shutil.which", return_value=None) as which, patch(
+                "netscope.cli.subprocess.run"
+            ) as run:
+                report = traceroute_host("fixture.invalid")
+                command = "tracert" if system == "Windows" else "traceroute"
+                which.assert_called_once_with(command)
+                run.assert_not_called()
+                self.assertFalse(report["ok"])
+                self.assertNotIn("output", report)
+                self.assertIn(command, report["error"])
+
+    def test_individual_card_guidance_does_not_treat_missing_as_false(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        for field in ("checks.dns.ok", "checks.tcp_443.open", "checks.https.ok"):
+            self.assertIn(f"`{field}`", text)
+        self.assertIn("literal JSON `true` or `false`, respectively", text)
+        self.assertIn("not evidence of a failed or successful check", text)
+        self.assertIn("does not rewrite the JSON or recompute", text)
+        self.assertIn("Ping still uses its existing packet-loss and reply guidance", text)
