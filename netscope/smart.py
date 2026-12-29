@@ -115,6 +115,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_407_action": "Check your configured proxy or ask its administrator. NetScope did not attempt proxy authentication.",
             "http_408_why": "The server reported that it did not receive a complete request in time. NetScope did receive an HTTPS response; this is not the same as its local HTTPS timeout.",
             "http_408_action": "Try again later. If the response recurs, check the service's status; the response alone does not identify which part of the path delayed the request.",
+            "http_410_why": "The HTTPS response reports that this resource is no longer available at the requested address and that the condition is likely permanent. This does not establish that the whole site is offline.",
+            "http_410_action": "Check for a current address or contact the service operator rather than repeatedly testing the old address.",
             "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
             "http_429_action": "Wait before trying again. Follow any retry guidance from the service.",
             "http_502_why": "The HTTPS response reports that a gateway or proxy received an invalid response from an upstream server. It does not establish which upstream component failed or whether your own connection caused the error.",
@@ -213,6 +215,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_407_action": "Проверьте настройки прокси или обратитесь к его администратору. NetScope не пытался аутентифицироваться на прокси.",
             "http_408_why": "Сервер сообщил, что не получил полный запрос вовремя. NetScope получил ответ HTTPS; это не то же самое, что локальное истечение времени ожидания HTTPS.",
             "http_408_action": "Повторите попытку позже. Если ответ повторяется, проверьте состояние сервиса; сам ответ не показывает, на каком участке возникла задержка.",
+            "http_410_why": "Ответ HTTPS сообщает, что ресурс больше недоступен по запрошенному адресу и это, вероятно, постоянное состояние. Это не означает, что весь сайт недоступен.",
+            "http_410_action": "Проверьте актуальный адрес или обратитесь к оператору сервиса вместо повторных проверок старого адреса.",
             "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
             "http_429_action": "Подождите перед повторной попыткой. Если сервис указал время ожидания, соблюдайте его.",
             "http_502_why": "Ответ HTTPS сообщает, что шлюз или прокси получил некорректный ответ от вышестоящего сервера. Он не устанавливает, какой компонент отказал или была ли причиной ваша связь.",
@@ -311,6 +315,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_407_action": "Танзимоти проксиро санҷед ё ба мудири он муроҷиат кунед. NetScope кӯшиши аутентификатсия дар проксиро накард.",
             "http_408_why": "Сервер хабар дод, ки дархости пурраро сари вақт нагирифт. NetScope ҷавоби HTTPS гирифт; ин аз анҷоми муҳлати интизории маҳаллии HTTPS фарқ мекунад.",
             "http_408_action": "Баъдтар такрор кунед. Агар ҷавоб такрор шавад, вазъи хадамотро санҷед; танҳо ҷавоб нишон намедиҳад, ки таъхир дар кадом қисми роҳ ба вуҷуд омад.",
+            "http_410_why": "Ҷавоби HTTPS хабар медиҳад, ки ин манбаъ дигар дар суроғаи дархостшуда дастрас нест ва эҳтимол ин ҳолат доимӣ аст. Ин маънои онро надорад, ки тамоми сомона дастрас нест.",
+            "http_410_action": "Суроғаи ҷориро санҷед ё ба мудири хадамот муроҷиат кунед, ба ҷойи такроран санҷидани суроғаи кӯҳна.",
             "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
             "http_429_action": "Пеш аз такрори санҷиш каме интизор шавед. Агар хадамот вақти интизориро нишон диҳад, онро риоя кунед.",
             "http_502_why": "Ҷавоби HTTPS хабар медиҳад, ки дарвоза ё прокси аз сервери болоӣ ҷавоби нодуруст гирифт. Ин нишон намедиҳад, ки кадом ҷузъ ноком шуд ё пайвасти шумо сабаби хато буд.",
@@ -422,6 +428,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             why, action = "http_407_why", "http_407_action"
         elif code == 408:
             why, action = "http_408_why", "http_408_action"
+        elif code == 410:
+            why, action = "http_410_why", "http_410_action"
         elif code == 429:
             why, action = "http_429_why", "http_429_action"
         elif code == 502:
