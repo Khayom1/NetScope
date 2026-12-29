@@ -56,8 +56,18 @@ fields as failures:
 
 Recent Web revisions show the localized passed or failed label only for
 literal JSON `true` or `false`, respectively. A missing check, `null`,
-string such as `"false"`, or numeric value is **Recorded status
-unavailable** (localized), not evidence of a failed or successful check.
+string such as `"false"`, or numeric value is **Result unavailable**
+on newer Web revisions, not evidence of a failed or successful check.
+Older interfaces may use **Recorded status unavailable** for an
+individual card too. The overall diagnosis headline and status-only
+summary describe the separately recorded report status, not an
+aggregation of these presentation labels. For example, in a report
+with no recognized overall status, DNS can still have `ok: true`,
+TCP can have `open: false`, and HTTPS can have no recorded outcome.
+The headline stays unavailable while the individual cards show passed,
+failed and unavailable respectively. Read the original fields rather
+than assigning one result to all three.
+
 Ping still uses its existing packet-loss and reply guidance. This change
 only affects the presentation; it does not rewrite the JSON or recompute
 the overall diagnosis. Older interfaces may show different labels for
@@ -129,7 +139,11 @@ files if you need a record of earlier observations.
 Recent Web revisions also require literal JSON success and a report
 object with a valid `findings` list before showing a completed result.
 An explicitly empty list is allowed; a missing or malformed list is
-not proof that nothing was found. These validation failures use the
+not proof that nothing was found. Newer interfaces show a localized
+note for a recorded empty list instead of leaving the findings panel
+blank. No recorded findings is not a claim of a healthy connection;
+the original status, checks, findings and other JSON fields remain
+unchanged. These validation failures use the
 local-response error guidance, rather than a connection-status headline.
 Older interfaces may handle unexpected response shapes differently.
 
