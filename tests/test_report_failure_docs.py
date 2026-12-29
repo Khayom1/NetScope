@@ -72,3 +72,21 @@ class ReportFailureDocsTests(unittest.TestCase):
         self.assertEqual(parse_ping_output("round-trip min/avg/max = 1/2/3 ms"),
                          {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
         self.assertEqual(parse_ping_output("25% packet loss"), {"packet_loss_percent": 25.0})
+
+    def test_total_and_partial_loss_guidance_preserves_original_measurements(self):
+        from netscope.cli import parse_ping_output
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("no\nsuccessful replies to time", text)
+        self.assertIn("omits contradictory reply RTT fields", text)
+        self.assertIn("Older revisions\nmay still show both", text)
+        self.assertIn("below 0.01% as less than 0.01%", text)
+        self.assertIn("above 99.99% as greater than 99.99%", text)
+        self.assertIn("numeric JSON field is not\nrounded by the Web card", text)
+        for raw in ("0.00001", "99.99999", "25.125"):
+            with self.subTest(loss=raw):
+                self.assertEqual(
+                    parse_ping_output(f"{raw}% packet loss"),
+                    {"packet_loss_percent": float(raw)},
+                )
+        self.assertEqual(parse_ping_output("100% packet loss"),
+                         {"packet_loss_percent": 100.0})
