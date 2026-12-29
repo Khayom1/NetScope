@@ -39,7 +39,7 @@ class NetScopeTests(unittest.TestCase):
         self.assertEqual(result["port"], 9)
 
     def test_ping_parser_extracts_stats(self):
-        sample = "4 packets transmitted, 4 received, 0% packet loss\\nrtt min/avg/max/mdev = 10.1/20.2/30.3/2.0 ms"
+        sample = "4 packets transmitted, 4 received, 0% packet loss\nrtt min/avg/max/mdev = 10.1/20.2/30.3/2.0 ms"
         result = parse_ping_output(sample)
         self.assertEqual(result["packet_loss_percent"], 0.0)
         self.assertEqual(result["avg_ms"], 20.2)

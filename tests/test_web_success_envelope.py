@@ -39,6 +39,10 @@ async function run(body,ok=true,status=ok?200:400){
   {ok:true,result:null}, {ok:true,result:[]}, {ok:true,result:"report"},
   {ok:true,result:7}, {ok:true},
   {ok:true,result:{status:"healthy",checks:{}}},
+  {ok:true,result:{status:"healthy",findings:[],checks:[]}},
+  {ok:true,result:{status:"healthy",findings:[],checks:"malformed"}},
+  {ok:true,result:{status:"healthy",findings:[],checks:12}},
+  {ok:true,result:{status:"healthy",findings:[],checks:false}},
   {ok:true,result:{status:"healthy",findings:null}},
   {ok:true,result:{status:"healthy",findings:{}}},
   {ok:true,result:{status:"healthy",findings:[null]}},
@@ -55,6 +59,14 @@ async function run(body,ok=true,status=ok?200:400){
  const result=await run({ok:true,result:report});
  assert.equal(result.renders,1);assert.equal(result.shares,1);
  assert.equal(result.ctx.completed.data,report);
+ // Older/missing measurement data is still unavailable, not a failed request.
+ for(const checks of [undefined,null,{dns:null},{dns:{ok:"unknown"}}]){
+  const partial={status:"limited",checks,findings:[]};
+  const okay=await run({ok:true,result:partial});
+  assert.equal(okay.renders,1);assert.equal(okay.shares,1);
+  assert.equal(okay.ctx.completed.data,partial);
+ }
+
  const withFindings={...report,findings:[{title:"Local finding",why:"Reason",action:"Try this"}]};
  const okay=await run({ok:true,result:withFindings});
  assert.equal(okay.renders,1);assert.equal(okay.shares,1);

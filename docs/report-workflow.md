@@ -102,6 +102,26 @@ not proof that nothing was found. These validation failures use the
 local-response error guidance, rather than a connection-status headline.
 Older interfaces may handle unexpected response shapes differently.
 
+For troubleshooting the local Web application, distinguish these synthetic
+examples of the response envelope from the report inside it. The table
+describes revisions with strict reply validation; it is not a set of
+requests to send to a live service.
+
+| Local HTTP result | Example response | What the interface should show |
+| --- | --- | --- |
+| Successful | `{"ok":true,"result":{"status":"problem","checks":{},"findings":[]}}` | Completed diagnosis with its recorded status; missing checks remain unavailable. |
+| Successful | `{"ok":false,"error":"Example error."}` | Contradictory local reply; fixed local-response guidance, not the supplied error text. |
+| Failed | `{"ok":false,"error":"Example error."}` | Local request failure, not a network diagnosis. |
+| Failed | `{"ok":true,"result":{"findings":[]}}` | Contradictory local reply; no completed report. |
+| Successful | `{"ok":true,"result":{"findings":[],"checks":[]}}` | Invalid checks collection on revisions that validate its shape; no completed report. |
+
+The `checks` collection is an object keyed by check name, not an array
+or scalar. An absent or null collection can mean measurements are
+unavailable; this is distinct from a malformed supplied collection.
+A missing individual outcome is never converted to a failed check.
+The interface does not invent measurements or change recorded status
+to make a response valid.
+
 If the message says the local service is unavailable, check that it is
 still running on the same device. If the response could not be read,
 reload the local page and use a matching service version. The interface

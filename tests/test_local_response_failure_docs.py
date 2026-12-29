@@ -19,6 +19,21 @@ class LocalResponseFailureDocsTests(unittest.TestCase):
         self.assertIn("does not automatically retry either failure", section)
         self.assertIn("unrecognized recorded status is a different case", section)
 
+    def test_synthetic_envelope_examples_are_valid_json_and_distinct(self):
+        import json
+        import re
+
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        examples = re.findall(r"^\| (Successful|Failed) \| `(\{.*?\})` \|", text, re.MULTILINE)
+        self.assertEqual(len(examples), 5)
+        bodies = [(http, json.loads(raw)) for http, raw in examples]
+        self.assertEqual(bodies[0][1]["result"]["status"], "problem")
+        self.assertIs(bodies[1][1]["ok"], False)
+        self.assertIs(bodies[3][1]["ok"], True)
+        self.assertEqual(bodies[4][1]["result"]["checks"], [])
+        self.assertIn("absent or null collection can mean measurements are", text)
+        self.assertIn("not a set of\nrequests to send to a live service", text)
+
     @unittest.skipUnless(shutil.which("node"), "Node needed for isolated Web test")
     def test_mocked_transport_and_decode_failures_clear_prior_report(self):
         script = r'''

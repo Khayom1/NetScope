@@ -120,3 +120,27 @@ class PingMeasurementBoundsTests(unittest.TestCase):
                     parse_ping_output(summary),
                     {"min_ms": 1.0, "max_ms": 3.0, "avg_ms": 2.0},
                 )
+
+    def test_unix_summary_never_combines_separate_lines(self):
+        for summary in (
+            "rtt\nmin/avg/max/mdev = 1/2/3/0 ms",
+            "rtt min/avg/max/mdev\n= 1/2/3/0 ms",
+            "rtt min/avg/max/mdev =\n1/2/3/0 ms",
+            "round-trip min/avg/max = 1/2/3\nms",
+            "notrtt min/avg/max/mdev = 1/2/3/0 ms",
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(parse_ping_output("25% packet loss\n" + summary),
+                                 {"packet_loss_percent": 25.0})
+        for summary in (
+            "rtt\tmin/avg/max/mdev\t=\t1/2/3/0\tms\r\n",
+            "    round-trip min/avg/max = 1/2/3 ms\n",
+        ):
+            self.assertEqual(parse_ping_output(summary),
+                             {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
+
+    def test_loss_phrase_requires_one_line(self):
+        for summary in ("25%\npacket loss", "25% packet\nloss", "25%\nloss"):
+            self.assertEqual(parse_ping_output(summary), {})
+        self.assertEqual(parse_ping_output("25%\tpacket\tloss"),
+                         {"packet_loss_percent": 25.0})
