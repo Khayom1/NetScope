@@ -123,3 +123,23 @@ class ReportFailureDocsTests(unittest.TestCase):
                 self.assertEqual(parse_ping_output("25% packet loss\n" + sample),
                                  {"packet_loss_percent": 25.0,
                                   "min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
+
+    def test_native_exit_and_recorded_summary_are_documented_separately(self):
+        from netscope.cli import parse_ping_output
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("### Separate a native command error from its recorded measurements")[1]
+        section = section.split("The Web ping card")[0]
+        self.assertIn("nonzero exit code", section)
+        self.assertIn("missing loss must not be read as 0%", section)
+        self.assertIn("DNS/TCP/HTTPS diagnosis headline is\nunchanged", section)
+        for native, expected in (
+            ("100% packet loss", {"packet_loss_percent": 100.0}),
+            ("25% packet loss", {"packet_loss_percent": 25.0}),
+            ("0% packet loss", {"packet_loss_percent": 0.0}),
+            ("rtt min/avg/max/mdev = 100/175/250/75 ms",
+             {"min_ms": 100.0, "avg_ms": 175.0, "max_ms": 250.0}),
+        ):
+            with self.subTest(native=native):
+                self.assertIn(f"`{native}`", section)
+                self.assertEqual(parse_ping_output(native), expected)
+        self.assertEqual(parse_ping_output("synthetic native error"), {})
