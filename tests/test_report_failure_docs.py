@@ -203,3 +203,49 @@ class ReportFailureDocsTests(unittest.TestCase):
             "older revisions may select the first matching summary",
         ):
             self.assertIn(phrase, section.replace("\n", " "))
+
+    def test_standalone_dns_and_tcp_guidance_distinguishes_empty_observations(self):
+        import socket
+        from netscope.cli import dns_lookup, check_port, ipv6_check
+
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("### Read a standalone DNS or TCP failure")[1]
+        section = section.split("### Read a standalone IPv6 result")[0]
+        for label in (
+            "DNS lookup returned no addresses",
+            "IPv6 DNS lookup returned no addresses",
+            "DNS lookup timed out",
+            "IPv6 DNS lookup timed out",
+            "DNS lookup failed without an error description",
+            "IPv6 DNS lookup failed without an error description",
+            "TCP connection timed out",
+            "TCP connection failed without an error description",
+        ):
+            self.assertIn(f"`{label}`", section)
+        for phrase in (
+            "does not prove that a hostname has no DNS records",
+            "does not prove that a port is closed",
+            "without an error",
+            "do not retry the operation or add targets",
+        ):
+            self.assertIn(phrase, " ".join(section.split()))
+
+        with patch("netscope.cli.socket.getaddrinfo", return_value=[]) as resolve:
+            result = dns_lookup("fixture.invalid")
+            resolve.assert_called_once_with("fixture.invalid", None, socket.AF_UNSPEC, socket.SOCK_STREAM)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["addresses"], [])
+        with (
+            patch("netscope.cli.socket.getaddrinfo", return_value=[]) as resolve,
+            patch("netscope.cli.socket.create_connection") as connect,
+        ):
+            result = ipv6_check("fixture.invalid")
+            self.assertFalse(result["dns_available"])
+            self.assertFalse(result["connectivity_available"])
+            connect.assert_not_called()
+            resolve.assert_called_once()
+        with patch("netscope.cli.socket.create_connection", side_effect=TimeoutError("fixture timeout")) as connect:
+            result = check_port("fixture.invalid", 443)
+            connect.assert_called_once()
+            self.assertFalse(result["open"])
+            self.assertEqual(result["error"], "fixture timeout")
