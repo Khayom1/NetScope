@@ -188,3 +188,18 @@ class ReportFailureDocsTests(unittest.TestCase):
         self.assertIn("does not establish that every packet arrived", section)
         self.assertIn("Older Web revisions may show the general", section)
         self.assertIn("do not change the stored report, rerun a probe", section)
+
+    def test_repeated_summary_guidance_does_not_choose_unverified_measurements(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("A newer parser also checks for conflicting repeated summaries")[1]
+        section = section.split("If native ping output cannot be decoded")[0]
+        for phrase in (
+            "Repeated identical measurements remain usable",
+            "`0% packet loss` followed by `100% packet loss`",
+            "rather than choosing either one",
+            "A valid loss percentage can remain recorded",
+            "consistent timing group can remain when loss is ambiguous",
+            "not averaged or counted again",
+            "older revisions may select the first matching summary",
+        ):
+            self.assertIn(phrase, section.replace("\n", " "))

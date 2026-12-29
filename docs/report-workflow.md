@@ -308,6 +308,21 @@ change what ping sends, its native return code, or the original decoded
 output. It also does not establish support for every native language or
 utility version. The examples above are synthetic, not a live measurement.
 
+A newer parser also checks for conflicting repeated summaries in the
+same decoded output. Repeated identical measurements remain usable;
+different recognized measurements within the same group are ambiguous.
+For example, `0% packet loss` followed by `100% packet loss` leaves the
+loss percentage unavailable, rather than choosing either one.
+A valid loss percentage can remain recorded when two timing groups
+disagree, such as `round-trip min/avg/max = 1/2/3 ms` and
+`round-trip min/avg/max = 4/5/6 ms`. Conversely, an independently
+consistent timing group can remain when loss is ambiguous; this is not
+proof of a particular loss rate. Identical reported min/avg/max values
+in repeated groups are not averaged or counted again. No new probe is
+run. Inspect the original decoded output and native return code; older
+revisions may select the first matching summary. Do not derive an
+overall diagnosis from conflicting ping measurements alone.
+
 If native ping output cannot be decoded at all, current source reports
 that local error, without a packet-loss or round-trip measurement. The
 DNS, TCP and HTTPS observations are still available; no retry is issued
