@@ -116,8 +116,8 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         r"(?<![\w.,+-])([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%\s*(?:packet\s+loss|loss)\b", output, re.IGNORECASE
     )
     rtt = re.search(
-        r"(?:rtt|round-trip)\s+min/avg/max(?:/(?:mdev|stddev))?\s*=\s*"
-        r"([\d.]+)/([\d.]+)/([\d.]+)(?:/[\d.]+)?\s*ms\b",
+        r"(?:rtt|round-trip)\s+min/avg/max(?P<spread>/(?:mdev|stddev))?\s*=\s*"
+        r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))\s*ms\b",
         output,
         re.IGNORECASE,
     )
@@ -128,11 +128,11 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         output,
         re.IGNORECASE | re.DOTALL,
     )
-    def measurements(match, keys):
-        if match is None:
+    def measurements(groups, keys):
+        if groups is None:
             return {}
         try:
-            values = [float(value) for value in match.groups()]
+            values = [float(value) for value in groups if value is not None]
         except ValueError:
             return {}
         # Keep unparseable or nonfinite fields absent, not zero or guessed.
@@ -140,14 +140,16 @@ def parse_ping_output(output: str) -> dict[str, Any]:
             return {}
         return dict(zip(keys, values))
 
-    result = measurements(loss, ("packet_loss_percent",))
+    result = measurements(loss.groups() if loss else None, ("packet_loss_percent",))
     if result.get("packet_loss_percent", 0) > 100:
         result.clear()
     timings = {}
     if rtt:
-        timings = measurements(rtt, ("min_ms", "avg_ms", "max_ms"))
+        # The optional dispersion label and fourth value must agree. Validate
+        # that value too, even though it is not part of the public report.
+        timings = measurements(rtt.groups()[1:], ("min_ms", "avg_ms", "max_ms"))
     elif windows_rtt:
-        timings = measurements(windows_rtt, ("min_ms", "max_ms", "avg_ms"))
+        timings = measurements(windows_rtt.groups(), ("min_ms", "max_ms", "avg_ms"))
     # Total reported loss leaves no successful replies to time. Retain the
     # recorded loss, but do not publish contradictory reply measurements.
     if (result.get("packet_loss_percent") != 100 and timings

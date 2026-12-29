@@ -87,6 +87,30 @@ server is still running and the browser is on the same device. If local
 response parsing fails, reload the page. Neither local-service message
 establishes that the entered destination is down.
 
+### When a local response cannot become a completed report
+
+A browser request failure or unreadable local response is different from
+a completed diagnosis with status `problem`. Starting a new diagnosis
+clears the preceding displayed report; a failed request does not produce
+a new completed report to download or share. Keep previously downloaded
+files if you need a record of earlier observations.
+
+Recent Web revisions also require literal JSON success and a report
+object with a valid `findings` list before showing a completed result.
+An explicitly empty list is allowed; a missing or malformed list is
+not proof that nothing was found. These validation failures use the
+local-response error guidance, rather than a connection-status headline.
+Older interfaces may handle unexpected response shapes differently.
+
+If the message says the local service is unavailable, check that it is
+still running on the same device. If the response could not be read,
+reload the local page and use a matching service version. The interface
+does not automatically retry either failure. An otherwise valid result
+with an unrecognized recorded status is a different case: its status
+may be shown as unavailable while its original recorded checks remain
+readable. See [status sharing](status-sharing.md) for that fixed fallback.
+Do not interpret either condition as confirmed remote connectivity loss.
+
 ## Save and read local reports
 
 ### CLI output rules
