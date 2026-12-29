@@ -40,6 +40,40 @@ class EmptyNativeErrorTests(unittest.TestCase):
         self.assertIsNone(reason)
         self.assertEqual(data["error"], "IPv6 DNS lookup failed without an error description")
 
+    def test_empty_resolver_result_is_distinct_from_an_exception(self):
+        for flags, family, expected in (
+            ([], socket.AF_UNSPEC, "DNS lookup returned no addresses"),
+            (["--ipv6"], socket.AF_INET6, "IPv6 DNS lookup returned no addresses"),
+        ):
+            with (
+                self.subTest(family=family),
+                patch("sys.argv", ["netscope", "dns", "fixture.test", "--json", *flags]),
+                patch("netscope.cli.socket.getaddrinfo", return_value=[]) as resolve,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                main()
+                resolve.assert_called_once_with("fixture.test", None, family, socket.SOCK_STREAM)
+                result = json.loads(out.getvalue())
+                self.assertEqual(set(result), {"host", "ok", "addresses", "error", "elapsed_ms"})
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["addresses"], [])
+                self.assertEqual(result["error"], expected)
+
+    def test_empty_ipv6_result_does_not_attempt_a_tcp_connection(self):
+        from netscope.cli import ipv6_check
+
+        with (
+            patch("netscope.cli.socket.getaddrinfo", return_value=[]) as resolve,
+            patch("netscope.cli.socket.create_connection") as connect,
+        ):
+            result = ipv6_check("fixture.test")
+        resolve.assert_called_once_with("fixture.test", None, socket.AF_INET6, socket.SOCK_STREAM)
+        connect.assert_not_called()
+        self.assertFalse(result["dns_available"])
+        self.assertFalse(result["connectivity_available"])
+        self.assertEqual(result["ipv6_addresses"], [])
+        self.assertEqual(result["dns_error"], "IPv6 DNS lookup returned no addresses")
+
     def test_tcp_cli_keeps_an_explicit_failure_and_one_connection_attempt(self):
         for failure, expected in (
             (OSError(), "TCP connection failed without an error description"),
