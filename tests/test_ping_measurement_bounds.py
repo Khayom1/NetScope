@@ -58,3 +58,17 @@ class PingMeasurementBoundsTests(unittest.TestCase):
             parse_ping_output("75% packet loss\nrtt min/avg/max/mdev = 2/2/2/0 ms"),
             {"packet_loss_percent": 75.0, "min_ms": 2.0, "avg_ms": 2.0, "max_ms": 2.0},
         )
+
+    def test_loss_token_does_not_extract_suffix_of_malformed_or_localized_numbers(self):
+        for loss in ("1e2", "1E2", "12,5", "prefix25", "1_25", "1.2.5"):
+            with self.subTest(loss=loss):
+                self.assertEqual(
+                    parse_ping_output(f"{loss}% packet loss\nrtt min/avg/max/mdev = 1/2/3/0 ms"),
+                    {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0},
+                )
+        for summary, expected in (
+            ("4 received, 25.5% packet loss", 25.5),
+            ("(25% loss)", 25.0),
+            ("0.001% packet loss", 0.001),
+        ):
+            self.assertEqual(parse_ping_output(summary), {"packet_loss_percent": expected})
