@@ -4,6 +4,8 @@ These checks do not execute JavaScript or establish rendered accessibility.
 """
 
 import unittest
+import shutil
+import subprocess
 from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
@@ -88,9 +90,32 @@ class StaticWebAccessibilityTests(unittest.TestCase):
         self.assertEqual(len(language_options), 15)
         for option in language_options:
             code = option["attrs"]["value"]
-            self.assertEqual(option["attrs"]["lang"], "zh-Hans" if code == "zh" else code)
+            self.assertEqual(option["attrs"]["lang"], {"zh": "zh-Hans", "az": "az-Latn"}.get(code, code))
         notice = next(node for node in self.nodes if node["tag"] == "noscript")
         wording = "".join(notice["text"])
         self.assertIn("JavaScript is required", wording)
         self.assertIn("NetScope command line", wording)
         self.assertIn("No diagnosis can start", wording)
+
+    @unittest.skipUnless(shutil.which("node"), "Node needed for isolated language tag check")
+    def test_script_specific_tags_preserve_the_existing_locale_keys(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        script = r"""
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const html=fs.readFileSync(process.argv[1],"utf8");
+const start=html.indexOf("const interfaceLanguageTag=");
+const end=html.indexOf("let lang=",start);
+assert.ok(start>=0&&end>start);
+const ctx={};vm.createContext(ctx);
+vm.runInContext(html.slice(start,end)+"\nthis.tag=interfaceLanguageTag;",ctx);
+for(const code of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","az","zh","hi","ja"]){
+ const expected=({az:"az-Latn",zh:"zh-Hans"})[code]||code;
+ assert.equal(ctx.tag(code),expected,code);
+}
+assert.ok(html.includes("document.documentElement.lang=interfaceLanguageTag(lang)"));
+assert.ok(html.includes('previewLanguage=isText?interfaceLanguageTag(lang):"en"'));
+assert.ok(html.includes('value="az" lang="az-Latn"'));
+"""
+        result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
+                                capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
