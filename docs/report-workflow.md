@@ -123,6 +123,32 @@ recorded status code. Do not infer the cause of a blank native error or
 use either message as evidence of the destination's permanent state.
 No automatic retry or extra request is added.
 
+### Distinguish an HTTP response from a local timeout
+
+An HTTPS HEAD request can receive HTTP 408 (the server reported that it
+did not receive a complete request in time) or HTTP 502 (the gateway or
+proxy reported an invalid upstream response). Neither code identifies
+the exact failing network component. A received HTTP 504 is similarly
+a server-side gateway timeout response, not a local timeout exception.
+
+For a native HTTP error response from the current urllib adapter,
+the report retains `checks.https.ok: true` and the actual
+`checks.https.status_code: 408` or `502`. Read the code alongside the
+DNS and direct TCP results. If the adapter returns a response object
+instead of raising an HTTP error, retain the recorded `ok` value;
+do not recompute it from the code alone. A local typed HTTPS timeout
+has `ok: false`, an `error` and no `status_code`. These differences do
+not establish the location or cause of a permanent outage.
+
+Newer Smart diagnosis revisions explain the received 408 and 502
+codes separately in English, Russian and Tajik; older revisions may
+use a generic HTTP explanation. Newer Web cards can show a recorded
+integer HTTP code from 100 through 599 alongside the separate
+localized HTTPS outcome, such as `Passed · HTTP 408`. An absent or
+invalid code is not displayed. Older Web interfaces may omit the
+code from the card; read the original JSON. Neither display changes
+the raw report, retries a request or certifies the page works.
+
 ### Read a certificate verification failure
 
 When DNS and the separate direct TCP check succeed but the HTTPS HEAD

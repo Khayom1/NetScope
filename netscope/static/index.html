@@ -1517,7 +1517,8 @@ async function diagnose(){
       ["title","why","action"].every(key=>typeof f[key]==="string"))){
    // Only a coherent HTTP/API failure envelope may supply service prose.
    // A malformed success response always uses the fixed local guidance.
-   if(!response.ok&&body?.ok===false){
+   if(!response.ok&&body?.ok===false&&body.result==null&&
+      (body.action==null||body.action==="diagnose")){
     if(response.status===429&&body.error===serviceRateLimitMessage)reason="rateLimited";
     else if(typeof body.error==="string"&&body.error.trim())detail=body.error;
    }

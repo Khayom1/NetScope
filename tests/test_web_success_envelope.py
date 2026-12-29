@@ -84,6 +84,15 @@ async function run(body,ok=true,status=ok?200:400){
   [{error:"synthetic missing marker"},false,400],
   [{ok:"false",error:"synthetic nonboolean marker"},false,400],
   [{ok:true,error:"fixture"},false,429],
+  // A failed response cannot simultaneously contain a result or another action.
+  [{ok:false,result:report,error:"synthetic incompatible result"},false,400],
+  [{ok:false,result:[],error:"synthetic invalid result"},false,400],
+  [{ok:false,result:0,error:"synthetic invalid result"},false,400],
+  [{ok:false,action:"ping",error:"synthetic other action"},false,400],
+  [{ok:false,action:12,error:"synthetic malformed action"},false,400],
+  [{ok:false,action:"",error:"synthetic empty action"},false,400],
+  [{ok:false,result:report,error:"fixture"},false,429],
+  [{ok:false,action:"ping",error:"fixture"},false,429],
  ]){
   const invalid=await run(body,goodHttp,status);
   assert.equal(invalid.renders,0);assert.equal(invalid.shares,0);
@@ -94,6 +103,9 @@ async function run(body,ok=true,status=ok?200:400){
  const actualError=await run({ok:false,error:"Invalid request."},false,400);
  assert.equal(actualError.ctx.completed.detail,"Invalid request.");
  assert.equal(actualError.ctx.completed.messageNode.lang,"en");
+ const legacy=await run({ok:false,result:null,action:"diagnose",error:"Invalid request."},false,400);
+ assert.equal(legacy.ctx.completed.detail,"Invalid request.");
+ assert.equal(legacy.ctx.completed.messageNode.lang,"en");
  const rate=await run({ok:false,error:"fixture"},false,429);
  assert.equal(rate.ctx.completed.reason,"rateLimited");
  assert.equal(rate.ctx.completed.detail,"");

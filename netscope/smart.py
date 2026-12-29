@@ -115,6 +115,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_408_action": "Try again later. If the response recurs, check the service's status; the response alone does not identify which part of the path delayed the request.",
             "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
             "http_429_action": "Wait before trying again. Follow any retry guidance from the service.",
+            "http_502_why": "The HTTPS response reports that a gateway or proxy received an invalid response from an upstream server. It does not establish which upstream component failed or whether your own connection caused the error.",
+            "http_502_action": "Check the service status and try again later. If the error persists, report the recorded HTTP 502 to the service operator.",
             "http_503_why": "The site answered over HTTPS but reported that it is temporarily unable to handle the request.",
             "http_503_action": "Retry later. Check the service status or follow its guidance on when to retry.",
             "http_504_why": "NetScope received an HTTPS response. The service says its gateway or proxy did not get a timely reply from another server.",
@@ -209,6 +211,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_408_action": "Повторите попытку позже. Если ответ повторяется, проверьте состояние сервиса; сам ответ не показывает, на каком участке возникла задержка.",
             "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
             "http_429_action": "Подождите перед повторной попыткой. Если сервис указал время ожидания, соблюдайте его.",
+            "http_502_why": "Ответ HTTPS сообщает, что шлюз или прокси получил некорректный ответ от вышестоящего сервера. Он не устанавливает, какой компонент отказал или была ли причиной ваша связь.",
+            "http_502_action": "Проверьте состояние сервиса и повторите попытку позже. Если ошибка повторяется, сообщите оператору сервиса записанный код HTTP 502.",
             "http_503_why": "Сайт ответил по HTTPS, но сообщил, что временно не может обработать запрос.",
             "http_503_action": "Повторите попытку позже. Проверьте состояние сервиса или его рекомендации о том, когда повторить попытку.",
             "http_504_why": "NetScope получил ответ HTTPS. Сервис сообщил, что его шлюз или прокси не дождался ответа от другого сервера.",
@@ -303,6 +307,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_408_action": "Баъдтар такрор кунед. Агар ҷавоб такрор шавад, вазъи хадамотро санҷед; танҳо ҷавоб нишон намедиҳад, ки таъхир дар кадом қисми роҳ ба вуҷуд омад.",
             "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
             "http_429_action": "Пеш аз такрори санҷиш каме интизор шавед. Агар хадамот вақти интизориро нишон диҳад, онро риоя кунед.",
+            "http_502_why": "Ҷавоби HTTPS хабар медиҳад, ки дарвоза ё прокси аз сервери болоӣ ҷавоби нодуруст гирифт. Ин нишон намедиҳад, ки кадом ҷузъ ноком шуд ё пайвасти шумо сабаби хато буд.",
+            "http_502_action": "Вазъи хадамотро санҷед ва баъдтар такрор кунед. Агар хато такрор шавад, рамзи сабтшудаи HTTP 502-ро ба мудири хадамот хабар диҳед.",
             "http_503_why": "Сомона тавассути HTTPS ҷавоб дод, аммо хабар дод, ки муваққатан дархостро иҷро карда наметавонад.",
             "http_503_action": "Баъдтар такрор кунед. Ҳолати хидматро санҷед ё агар хидмат вақти такрорро гуфта бошад, то он вақт интизор шавед.",
             "http_504_why": "NetScope аз HTTPS ҷавоб гирифт. Хадамот хабар дод, ки дарвоза ё проксии он аз сервери дигар сари вақт ҷавоб нагирифт.",
@@ -410,6 +416,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             why, action = "http_408_why", "http_408_action"
         elif code == 429:
             why, action = "http_429_why", "http_429_action"
+        elif code == 502:
+            why, action = "http_502_why", "http_502_action"
         elif code == 503:
             why, action = "http_503_why", "http_503_action"
         elif code == 504:
