@@ -62,6 +62,25 @@ class ReportFailureDocsTests(unittest.TestCase):
         self.assertIn("does not rewrite the JSON or recompute", text)
         self.assertIn("Ping still uses its existing packet-loss and reply guidance", text)
 
+    def test_unavailable_card_and_empty_findings_do_not_invent_report_status(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("### Individual check cards: recorded failure versus missing evidence")[1].split(
+            "### HTTP and local-service caveats")[0]
+        self.assertIn("**Result unavailable**", section)
+        self.assertIn("Older interfaces may use **Recorded status unavailable**", section)
+        self.assertIn("The headline stays unavailable", section)
+        self.assertIn("No recorded findings is not a claim of a healthy connection", text)
+        original = {"status": "unknown-fixture", "checks": {
+            "dns": {"ok": True}, "tcp_443": {"open": False}
+        }, "findings": []}
+        before = json.dumps(original, sort_keys=True)
+        self.assertEqual(status_only_report(original)["status"], "unavailable")
+        self.assertIs(original["checks"]["dns"]["ok"], True)
+        self.assertIs(original["checks"]["tcp_443"]["open"], False)
+        self.assertNotIn("https", original["checks"])
+        self.assertEqual(original["findings"], [])
+        self.assertEqual(json.dumps(original, sort_keys=True), before)
+
     def test_timing_unit_guidance_retains_valid_supported_examples(self):
         from netscope.cli import parse_ping_output
         text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
