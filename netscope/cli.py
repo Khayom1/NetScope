@@ -121,16 +121,16 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 
 def parse_ping_output(output: str) -> dict[str, Any]:
     """Parse common Linux, macOS and Windows ping summary formats."""
-    loss = re.search(
+    loss = re.finditer(
         r"(?<![\w.,+-])([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b", output, re.IGNORECASE
     )
-    rtt = re.search(
+    rtt = re.finditer(
         r"\b(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev))?[ \t]*=[ \t]*"
         r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))[ \t]*ms\b",
         output,
         re.IGNORECASE,
     )
-    windows_rtt = re.search(
+    windows_rtt = re.finditer(
         # A native English Windows summary is one comma-separated group;
         # never combine independent lines or text into a synthetic timing.
         r"\bMinimum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
@@ -151,16 +151,31 @@ def parse_ping_output(output: str) -> dict[str, Any]:
             return {}
         return dict(zip(keys, values))
 
-    result = measurements(loss.groups() if loss else None, ("packet_loss_percent",))
+    def consistent(groups):
+        recorded = None
+        for candidate in groups:
+            if not candidate or (recorded is not None and candidate != recorded):
+                return {}
+            recorded = candidate
+        return recorded or {}
+
+    result = consistent(
+        measurements(match.groups(), ("packet_loss_percent",)) for match in loss
+    )
     if result.get("packet_loss_percent", 0) > 100:
         result.clear()
-    timings = {}
-    if rtt:
+
+    def timing_groups():
         # The optional dispersion label and fourth value must agree. Validate
         # that value too, even though it is not part of the public report.
-        timings = measurements(rtt.groups()[1:], ("min_ms", "avg_ms", "max_ms"))
-    elif windows_rtt:
-        timings = measurements(windows_rtt.groups(), ("min_ms", "max_ms", "avg_ms"))
+        for match in rtt:
+            yield measurements(match.groups()[1:], ("min_ms", "avg_ms", "max_ms"))
+        for match in windows_rtt:
+            yield measurements(match.groups(), ("min_ms", "max_ms", "avg_ms"))
+
+    # A duplicate identical summary is harmless, but different matching
+    # measurements are ambiguous. Preserve raw output; do not choose one.
+    timings = consistent(timing_groups())
     # Total reported loss leaves no successful replies to time. Retain the
     # recorded loss, but do not publish contradictory reply measurements.
     if (result.get("packet_loss_percent") != 100 and timings
