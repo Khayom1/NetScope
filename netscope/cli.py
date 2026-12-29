@@ -130,20 +130,21 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     loss = re.finditer(
         r"(?<![\w.,+-])([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b", output, re.IGNORECASE
     )
+    # Native timing summaries begin a line; do not interpret quoted error prose.
     rtt = re.finditer(
-        r"\b(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev))?[ \t]*=[ \t]*"
+        r"^[ \t]*(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev))?[ \t]*=[ \t]*"
         r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))[ \t]*ms\b",
         output,
-        re.IGNORECASE,
+        re.IGNORECASE | re.MULTILINE,
     )
     windows_rtt = re.finditer(
         # A native English Windows summary is one comma-separated group;
         # never combine independent lines or text into a synthetic timing.
-        r"\bMinimum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
+        r"^[ \t]*Minimum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
         r"Maximum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
         r"Average[ \t]*=[ \t]*([\d.]+)[ \t]*ms\b",
         output,
-        re.IGNORECASE,
+        re.IGNORECASE | re.MULTILINE,
     )
     def measurements(groups, keys):
         if groups is None:
