@@ -90,3 +90,15 @@ class ReportFailureDocsTests(unittest.TestCase):
                 )
         self.assertEqual(parse_ping_output("100% packet loss"),
                          {"packet_loss_percent": 100.0})
+
+    def test_loss_token_guidance_preserves_native_supported_decimal_examples(self):
+        from netscope.cli import parse_ping_output
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("`1e2% packet loss` is not 2%", text)
+        self.assertIn("`12,5% packet loss` is not 5%", text)
+        self.assertIn("loss field absent rather than\nextracting a numeric suffix", text)
+        self.assertIn("not a promise\nthat every native terminal language is parsed", text)
+        for summary, loss in (("25.5% packet loss", 25.5), ("(25% loss)", 25.0)):
+            with self.subTest(summary=summary):
+                self.assertEqual(parse_ping_output(summary),
+                                 {"packet_loss_percent": loss})
