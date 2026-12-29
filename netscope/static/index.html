@@ -1191,6 +1191,9 @@ function applyLanguage(){
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n}
 function pingStatus(value,t){
  const loss=value.statistics?.packet_loss_percent;
+ // A contradictory native exit code cannot verify either command outcome.
+ const outcome=Number.isSafeInteger(value.returncode)&&typeof value.ok==="boolean"&&
+  value.ok!==(value.returncode===0)?undefined:value.ok;
  if(Number.isFinite(loss)){
   if(loss===100)return t.noReply;
   if(loss>0&&loss<100){
@@ -1201,15 +1204,15 @@ function pingStatus(value,t){
    // Keep the Tajik decimal comma even in browsers without Tajik locale data.
    return t.partialLoss+" ("+bound+(lang==="tg"?percent.replace(".",","):percent)+")";
   }
-  if(loss===0&&value.ok===true)return t.passed;
-  if(loss===0&&value.ok===false)return t.pingMeasuredError;
+  if(loss===0&&outcome===true)return t.passed;
+  if(loss===0&&outcome===false)return t.pingMeasuredError;
   if(loss===0)return t.pingZeroLossUnknown;
  }
  // A coherent RTT group proves a reply timing was recorded, even if
  // loss is unavailable or the native utility ended with a nonzero exit.
  const {min_ms:min,avg_ms:avg,max_ms:max}=value.statistics||{};
  if([min,avg,max].every(Number.isFinite)&&min>=0&&min<=avg&&avg<=max){
-  return value.ok===false?t.pingMeasuredError:t.pingTimingOnly;
+  return outcome===false?t.pingMeasuredError:t.pingTimingOnly;
  }
  // Missing measurements and command errors do not say whether the host replied.
  return t.pingUnavailable;

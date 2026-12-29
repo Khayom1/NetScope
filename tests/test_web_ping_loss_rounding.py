@@ -37,12 +37,21 @@ for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","
  assert.equal(get(25.125),"partial ("+local(0.25125)+")",lang);
  assert.equal(get(0),"passed");assert.equal(get(100),"no reply");
  assert.equal(get(0,false),"measured despite error");
+ for(const [ok,returncode] of [[true,1],[false,0],[true,2],[true,-9]]){
+  assert.equal(ctx.pingStatus({ok,returncode,statistics:{packet_loss_percent:0}},t),
+    "zero loss recorded; command outcome unknown",lang);
+ }
+ assert.equal(ctx.pingStatus({ok:true,returncode:0,statistics:{packet_loss_percent:0}},t),"passed");
+ assert.equal(ctx.pingStatus({ok:false,returncode:1,statistics:{packet_loss_percent:0}},t),"measured despite error");
+
  for(const unknown of [null,undefined,"true","false",0,1,{}])
   assert.equal(ctx.pingStatus({statistics:{packet_loss_percent:0},ok:unknown},t),
     "zero loss recorded; command outcome unknown",lang);
  const timing={min_ms:1,avg_ms:2,max_ms:3};
  assert.equal(ctx.pingStatus({ok:false,statistics:timing},t),"measured despite error");
  assert.equal(ctx.pingStatus({ok:true,statistics:timing},t),"timing recorded");
+ assert.equal(ctx.pingStatus({ok:false,returncode:0,statistics:timing},t),"timing recorded");
+ assert.equal(ctx.pingStatus({ok:false,returncode:2,statistics:timing},t),"measured despite error");
  assert.equal(ctx.pingStatus({ok:false,statistics:{...timing,packet_loss_percent:100}},t),"no reply");
  for(const invalid of [{avg_ms:2},{min_ms:3,avg_ms:2,max_ms:4},{min_ms:-1,avg_ms:2,max_ms:3},
    {min_ms:0,avg_ms:2,max_ms:"3"},{min_ms:0,avg_ms:2,max_ms:Infinity}])
