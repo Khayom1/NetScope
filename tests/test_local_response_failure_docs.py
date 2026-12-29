@@ -1,0 +1,59 @@
+"""Exercise the documented local failure flow without network access."""
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class LocalResponseFailureDocsTests(unittest.TestCase):
+    def test_docs_separate_local_failures_from_recorded_status(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("### When a local response cannot become a completed report")[1]
+        section = section.split("## Save and read local reports")[0]
+        self.assertIn("completed diagnosis with status `problem`", section)
+        self.assertIn("a new completed report to download or share", section)
+        self.assertIn("An explicitly empty list is allowed", section)
+        self.assertIn("does not automatically retry either failure", section)
+        self.assertIn("unrecognized recorded status is a different case", section)
+
+    @unittest.skipUnless(shutil.which("node"), "Node needed for isolated Web test")
+    def test_mocked_transport_and_decode_failures_clear_prior_report(self):
+        script = r'''
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const html=fs.readFileSync(process.argv[1],"utf8");
+const start=html.indexOf("async function diagnose(){"),end=html.indexOf('$("language").addEventListener',start);
+assert.ok(start>=0&&end>start);
+async function run(decodeFailure){
+ const nodes={},$=id=>nodes[id]??={value:"fixture.invalid",style:{},attrs:{},
+  getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v},
+  removeAttribute(k){delete this.attrs[k]},replaceChildren(){},focus(){}};
+ let requests=0,clears=0,exports=0;
+ const ctx={$,lang:"en",words:{en:{}},diagnosticLocales:["en","ru","tg"],
+  reportLanguage:"en",completed:{kind:"result",data:{status:"healthy"}},resultCleared:false,
+  serviceRateLimitMessage:"fixture",updateLanguageNotes(){},updateDraftNotice(){},
+  clearHostError(){},clearResultContents(){clears++;$("raw").textContent="";$("details").hidden=true},
+  showChecking(){},showCompleted(){},setActionLabel(){},node(){return {}},
+  showStatusOnly(){exports++},render(){throw Error("unexpected render")},
+  async fetch(){requests++;if(!decodeFailure)throw Error("synthetic transport error");
+   return {ok:true,status:200,json:async()=>{throw Error("synthetic decode error")}}}};
+ $("raw").textContent="previous report";$("details").hidden=false;
+ vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+ await ctx.diagnose();
+ assert.equal(requests,1);assert.equal(clears,1);assert.equal(exports,0);
+ assert.equal(ctx.completed.kind,"error");
+ assert.equal(ctx.completed.reason,decodeFailure?"invalidReply":"localUnavailable");
+ assert.equal(ctx.reportLanguage,"");
+ assert.equal($("raw").textContent,"");assert.equal($("details").hidden,true);
+ assert.equal($("result").attrs["aria-busy"],"false");
+ assert.equal($("diagnose").attrs["aria-disabled"],undefined);
+}
+(async()=>{await run(false);await run(true)})().catch(e=>{console.error(e);process.exitCode=1});
+'''
+        result = subprocess.run(
+            [shutil.which("node"), "-e", script, str(ROOT / "netscope/static/index.html")],
+            capture_output=True, text=True, timeout=10, check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
