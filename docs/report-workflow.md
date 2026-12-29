@@ -203,6 +203,9 @@ requests to send to a live service.
 | Failed | `{"ok":false,"error":"Example error."}` | Local request failure, not a network diagnosis. |
 | Failed | `{"ok":true,"result":{"findings":[]}}` | Contradictory local reply; no completed report. |
 | Successful | `{"ok":true,"result":{"findings":[],"checks":[]}}` | Invalid checks collection on revisions that validate its shape; no completed report. |
+| Failed | `{"ok":false,"result":{"findings":[]},"error":"Example error."}` | Newer revisions reject contradictory failure envelopes; fixed local-response guidance, not the supplied error text. |
+| Failed | `{"ok":false,"action":"ping","error":"Example error."}` | A failure from another action is not a diagnosis failure; newer revisions show fixed local-response guidance. |
+| Successful | `{"ok":true,"result":{"host":"other.invalid","findings":[]}}` | If the submitted target was `fixture.invalid`, newer revisions reject the mismatching recorded host instead of attaching it to that target. |
 
 The `checks` collection is an object keyed by check name, not an array
 or scalar. An absent or null collection can mean measurements are
@@ -210,6 +213,14 @@ unavailable; this is distinct from a malformed supplied collection.
 A missing individual outcome is never converted to a failed check.
 The interface does not invent measurements or change recorded status
 to make a response valid.
+
+A normal diagnosis records the submitted hostname or IP address after
+trimming surrounding whitespace. A newer Web revision rejects a
+different explicitly recorded host and keeps older replies without
+a host label usable. The submitted target in the heading must not
+be treated as proof that a contradictory response belongs to it.
+An inconsistent reply should not produce a new JSON download or
+status-only share, and does not prove the remote destination failed.
 
 If the message says the local service is unavailable, check that it is
 still running on the same device. If the response could not be read,

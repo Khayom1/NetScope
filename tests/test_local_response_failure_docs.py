@@ -25,12 +25,17 @@ class LocalResponseFailureDocsTests(unittest.TestCase):
 
         text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
         examples = re.findall(r"^\| (Successful|Failed) \| `(\{.*?\})` \|", text, re.MULTILINE)
-        self.assertEqual(len(examples), 5)
+        self.assertEqual(len(examples), 8)
         bodies = [(http, json.loads(raw)) for http, raw in examples]
         self.assertEqual(bodies[0][1]["result"]["status"], "problem")
         self.assertIs(bodies[1][1]["ok"], False)
         self.assertIs(bodies[3][1]["ok"], True)
         self.assertEqual(bodies[4][1]["result"]["checks"], [])
+        self.assertEqual(bodies[5], ("Failed", {"ok": False, "result": {"findings": []}, "error": "Example error."}))
+        self.assertEqual(bodies[6][1]["action"], "ping")
+        self.assertEqual(bodies[7][1]["result"]["host"], "other.invalid")
+        self.assertIn("instead of attaching it to that target", text)
+        self.assertIn("different explicitly recorded host", text)
         self.assertIn("absent or null collection can mean measurements are", text)
         self.assertIn("not a set of\nrequests to send to a live service", text)
 
@@ -72,3 +77,26 @@ async function run(decodeFailure){
             capture_output=True, text=True, timeout=10, check=False,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_diagnosis_records_exact_validated_host(self):
+        from unittest.mock import patch
+        from netscope.smart import diagnose
+        from netscope.web import validate_host
+
+        entered = "  Fixture.Invalid  "
+        target = validate_host(entered)
+        self.assertEqual(target, "Fixture.Invalid")
+        with (
+            patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)) as dns,
+            patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+            patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+            patch("netscope.smart.urlopen") as fetch,
+        ):
+            fetch.return_value.__enter__.return_value.status = 200
+            report = diagnose(target)
+            self.assertEqual(report["host"], target)
+            for attempt in (dns, tcp, ping, fetch):
+                attempt.assert_called_once()
+            self.assertEqual(dns.call_args.args[0], target)
+            self.assertEqual(tcp.call_args.args[0], target)
+            self.assertEqual(ping.call_args.args[0], target)
