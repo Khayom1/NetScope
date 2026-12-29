@@ -89,6 +89,12 @@ missing fields. Check the actual report and source revision when in doubt.
   authorized access or ask the service administrator.
 - HTTP 405 means the resource refused the existing HEAD request. NetScope
   does not make another page request or assume that a browser load will fail.
+- HTTP 407 reports that a proxy requires valid authentication for the
+  request, not that the destination account requires sign-in. Check the
+  configured proxy or ask its administrator.
+- HTTP 410 reports that the requested resource is no longer available
+  at that address and is likely gone permanently. It does not establish
+  that the whole site is offline. Check for a current address.
 - [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4) in a
   recorded diagnosis means the destination reported its request limit.
   NetScope does not retry automatically. The local interface's own
@@ -109,6 +115,16 @@ guidance. Read the actual recorded code in either case. NetScope does
 not attempt to sign in, send authentication credentials or retry to
 obtain access. Do not use the status as proof of website safety or
 successful access to a protected page.
+
+For a received HTTP 407 or 410, read the independently recorded
+`checks.https.status_code` and `checks.https.ok`. In the current
+urllib adapter, a raised HTTP error records `ok: true` as a received
+response, not successful authentication or content retrieval.
+Newer Smart diagnosis explanations distinguish proxy authentication
+and a resource reported gone in English, Russian and Tajik. Older
+revisions may use generic 4xx guidance. Neither response establishes
+the cause or duration of an outage, and NetScope does not add a
+proxy credential check or retry the old address automatically.
 
 Read `checks.https.error` when the existing HEAD attempt fails without
 an HTTP response. Newer source revisions use
