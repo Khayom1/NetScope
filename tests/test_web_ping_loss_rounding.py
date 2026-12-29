@@ -27,6 +27,22 @@ for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","
  assert.ok(pack.pingFinishedNoMeasurements,lang);
  assert.notEqual(pack.pingFinishedNoMeasurements,pack.pingUnavailable);
  assert.notEqual(pack.pingFinishedNoMeasurements,pack.passed);
+ assert.ok(pack.pingInterrupted&&pack.pingInterruptedMeasured,lang);
+ assert.notEqual(pack.pingInterrupted,pack.pingInterruptedMeasured);
+ assert.notEqual(pack.pingInterrupted,pack.pingUnavailable);
+ if(lang!=="en"){
+  assert.notEqual(pack.pingInterrupted,ctx.catalog.en.pingInterrupted);
+  assert.notEqual(pack.pingInterruptedMeasured,ctx.catalog.en.pingInterruptedMeasured);
+ }
+ for(const statistics of [undefined,{}, {packet_loss_percent:"0"}, {avg_ms:1}]){
+  assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics},pack),pack.pingInterrupted,lang);
+  assert.equal(ctx.pingStatus({ok:true,returncode:-15,statistics},pack),pack.pingUnavailable,lang);
+ }
+ assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics:{packet_loss_percent:0}},pack),pack.pingInterruptedMeasured,lang);
+ assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics:{min_ms:1,avg_ms:2,max_ms:3}},pack),pack.pingInterruptedMeasured,lang);
+ assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics:{packet_loss_percent:100}},pack),pack.noReply+" · "+pack.pingInterrupted,lang);
+ const partial=ctx.pingStatus({ok:false,returncode:1,statistics:{packet_loss_percent:25}},pack);
+ assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics:{packet_loss_percent:25}},pack),partial+" · "+pack.pingInterrupted,lang);
  if(lang!=="en")assert.notEqual(pack.pingFinishedNoMeasurements,ctx.catalog.en.pingFinishedNoMeasurements);
  for(const statistics of [undefined,{}, {packet_loss_percent:"0"},{avg_ms:1}]){
   assert.equal(ctx.pingStatus({ok:true,returncode:0,statistics},t),"command finished; measurements unavailable",lang);
