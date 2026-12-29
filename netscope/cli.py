@@ -195,9 +195,12 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
 def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, Any]:
     dns = dns_lookup(host, socket.AF_INET6)
     if not dns["ok"]:
+        detail = dns.get("error", "No IPv6 DNS records found")
+        if not isinstance(detail, str) or not detail.strip():
+            detail = "IPv6 DNS lookup failed without an error description"
         return {"host": host, "dns_available": False,
                 "connectivity_available": False, "ipv6_addresses": [],
-                "dns_error": dns.get("error", "No IPv6 DNS records found")}
+                "dns_error": detail}
     addresses = dns["addresses"]
     started = time.perf_counter()
     errors = []
@@ -209,7 +212,11 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
                         "tested_address": address, "tcp_443_reachable": True,
                         "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
         except OSError as exc:
-            errors.append(str(exc))
+            detail = str(exc)
+            if not detail.strip():
+                detail = ("IPv6 TCP connection timed out" if isinstance(exc, TimeoutError)
+                          else "IPv6 TCP connection failed")
+            errors.append(detail)
     return {"host": host, "dns_available": True, "connectivity_available": False,
             "ipv6_addresses": addresses, "tcp_443_reachable": False,
             "error": errors[-1] if errors else "IPv6 connection failed"}

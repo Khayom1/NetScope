@@ -14,10 +14,18 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 const html=fs.readFileSync(process.argv[1],"utf8");
 const start=html.indexOf("function pingStatus("),end=html.indexOf("function showCompleted(",start);
 assert.ok(start>=0&&end>start);
-const ctx={lang:"en"};vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
-const t={noReply:"no reply",partialLoss:"partial",passed:"passed",pingUnavailable:"unavailable"};
-for(const lang of ["en","tg","ru","uz","tr","es","fr","de","pt","it","id","az","zh","hi","ja"]){
+const wordsStart=html.indexOf("const words={"),wordsEnd=html.indexOf("\n};",wordsStart)+2;
+assert.ok(wordsStart>=0&&wordsEnd>wordsStart);
+const ctx={lang:"en",serviceRateLimitMessage:"fixture"};
+vm.createContext(ctx);vm.runInContext(html.slice(wordsStart,wordsEnd+1)+html.slice(start,end)+"\nthis.catalog=words;",ctx);
+const t={noReply:"no reply",partialLoss:"partial",passed:"passed",pingUnavailable:"unavailable",
+ pingMeasuredError:"measured despite error",pingTimingOnly:"timing recorded"};
+for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","az","zh","hi","ja"]){
  ctx.lang=lang;
+ const pack=ctx.catalog[lang];
+ assert.ok(pack.pingMeasuredError&&pack.pingTimingOnly);
+ assert.notEqual(pack.pingMeasuredError,pack.pingUnavailable);
+ if(lang!=="en")assert.notEqual(pack.pingMeasuredError,ctx.catalog.en.pingMeasuredError);
  const fmt=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2});
  const local=value=>lang==="tg"?fmt.format(value).replace(".",","):fmt.format(value);
  const get=(loss,ok=true)=>ctx.pingStatus({statistics:{packet_loss_percent:loss},ok},t);
@@ -25,7 +33,14 @@ for(const lang of ["en","tg","ru","uz","tr","es","fr","de","pt","it","id","az","
  assert.equal(get(99.99999),"partial (>"+local(0.9999)+")",lang);
  assert.equal(get(25.125),"partial ("+local(0.25125)+")",lang);
  assert.equal(get(0),"passed");assert.equal(get(100),"no reply");
- assert.equal(get(0,false),"unavailable");
+ assert.equal(get(0,false),"measured despite error");
+ const timing={min_ms:1,avg_ms:2,max_ms:3};
+ assert.equal(ctx.pingStatus({ok:false,statistics:timing},t),"measured despite error");
+ assert.equal(ctx.pingStatus({ok:true,statistics:timing},t),"timing recorded");
+ assert.equal(ctx.pingStatus({ok:false,statistics:{...timing,packet_loss_percent:100}},t),"no reply");
+ for(const invalid of [{avg_ms:2},{min_ms:3,avg_ms:2,max_ms:4},{min_ms:-1,avg_ms:2,max_ms:3},
+   {min_ms:0,avg_ms:2,max_ms:"3"},{min_ms:0,avg_ms:2,max_ms:Infinity}])
+  assert.equal(ctx.pingStatus({ok:false,statistics:invalid},t),"unavailable");
  for(const invalid of [undefined,null,"0",NaN,Infinity,-1,101])
   assert.equal(get(invalid),"unavailable");
 }
