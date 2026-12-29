@@ -109,6 +109,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_action": "Repeat the test; compare Wi-Fi/mobile data and move closer to the access point.",
             "ping_no_replies_title": "Ping reported no replies",
             "ping_no_replies_why": "The ping summary reported 100% packet loss for this check.",
+            "ping_measurements_error_title": "Ping reported measurements despite an error",
+            "ping_measurements_error_why": "The local ping command ended with an error, but its summary contains usable measurements. This does not establish that ping completed successfully.",
             "ping_inconclusive_title": "Ping result is inconclusive",
             "ping_inconclusive_why": "The local ping command ended with an error and did not report a packet-loss summary.",
             "ping_inconclusive_action": "Review the recorded ping output. Use the DNS, TCP and HTTPS results to assess the connection.",
@@ -188,6 +190,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_action": "Повторите проверку, сравните Wi-Fi и мобильную сеть, приблизьтесь к роутеру.",
             "ping_no_replies_title": "Ping сообщил, что ответов не было",
             "ping_no_replies_why": "По результатам этой проверки ping потеряно 100% пакетов.",
+            "ping_measurements_error_title": "Ping сообщил измерения, несмотря на ошибку",
+            "ping_measurements_error_why": "Локальная команда ping завершилась с ошибкой, но в её сводке есть пригодные измерения. Это не подтверждает успешное завершение ping.",
             "ping_inconclusive_title": "Результат ping неопределён",
             "ping_inconclusive_why": "Команда ping завершилась с ошибкой и не выдала сводку о потерях пакетов.",
             "ping_inconclusive_action": "Посмотрите вывод ping. Для оценки соединения используйте результаты DNS, TCP и HTTPS.",
@@ -267,6 +271,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "loss_action": "Санҷишро такрор кунед, Wi-Fi ва интернети мобилиро муқоиса кунед ва ба роутер наздиктар шавед.",
             "ping_no_replies_title": "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт",
             "ping_no_replies_why": "Натиҷаи ин санҷиши ping талафи 100% бастаҳои маълумотро нишон дод.",
+            "ping_measurements_error_title": "Ping бо вуҷуди хато ченакҳоро хабар дод",
+            "ping_measurements_error_why": "Фармони маҳаллии ping бо хато анҷом ёфт, аммо хулоса ченакҳои қобили истифода дорад. Ин анҷоми муваффақонаи ping-ро тасдиқ намекунад.",
             "ping_inconclusive_title": "Натиҷаи ping номуайян аст",
             "ping_inconclusive_why": "Фармони ping бо хато анҷом ёфт ва хулосаи талафи бастаҳоро надод.",
             "ping_inconclusive_action": "Натиҷаи сабтшудаи ping-ро бинед. Барои арзёбии пайваст аз натиҷаҳои DNS, TCP ва HTTPS истифода баред.",
@@ -366,6 +372,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     stats = ping.get("statistics", {})
     loss = stats.get("packet_loss_percent")
+    avg = stats.get("avg_ms")
     # A partial-loss summary proves some replies even if the command failed.
     partial_reply = loss is not None and 0 < loss < 100
     # A measured no-reply result is different from an unavailable command.
@@ -376,8 +383,15 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "why": messages["ping_no_replies_why"],
             "action": messages["ping_action"],
         })
-    elif ping.get("ok") or partial_reply:
-        avg = stats.get("avg_ms")
+    elif ping.get("ok") or partial_reply or loss == 0 or avg is not None:
+        # A nonzero exit does not invalidate a recorded timing or zero-loss
+        # summary. Keep the command failure distinct from network evidence.
+        if not ping.get("ok") and not partial_reply:
+            findings.append({
+                "title": messages["ping_measurements_error_title"],
+                "why": messages["ping_measurements_error_why"],
+                "action": messages["ping_inconclusive_action"],
+            })
         if loss is not None and loss > 0:
             findings.append({
                 "title": messages["loss_title"],
