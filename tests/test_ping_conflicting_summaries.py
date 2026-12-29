@@ -41,3 +41,31 @@ class ConflictingPingSummariesTests(unittest.TestCase):
                     "host": "fixture.test", "ok": False, "returncode": 1,
                     "statistics": expected, "output": native,
                 })
+
+    def test_cli_does_not_treat_quoted_timing_diagnostics_as_measurements(self):
+        cases = (
+            ('warning: "rtt min/avg/max/mdev = 1/2/3/0 ms"', {}),
+            ('error: Minimum = 1ms, Maximum = 3ms, Average = 2ms', {}),
+            ('diagnostic: round-trip min/avg/max = 1/2/3 ms\n25% packet loss',
+             {"packet_loss_percent": 25.0}),
+            ('warning: rtt min/avg/max/mdev = 9/9/9/0 ms\n  rtt min/avg/max/mdev = 1/2/3/0 ms',
+             {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0}),
+            ('error: Minimum = 9ms, Maximum = 9ms, Average = 9ms\n\tMinimum = 1ms, Maximum = 3ms, Average = 2ms',
+             {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0}),
+        )
+        for native, expected in cases:
+            with (
+                self.subTest(native=native),
+                patch("sys.argv", ["netscope", "ping", "fixture.test", "--json"]),
+                patch("netscope.cli.platform.system", return_value="Linux"),
+                patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                    stdout=native, stderr="", returncode=1)) as run,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                main()
+                run.assert_called_once()
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["statistics"], expected)
+                self.assertEqual(report["output"], native)
+                self.assertEqual(report["returncode"], 1)
+                self.assertFalse(report["ok"])
