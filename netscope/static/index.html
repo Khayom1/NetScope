@@ -86,7 +86,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}.primary:disabled{opacity:.
 <header class="top">
  <div class="brand"><div class="logo" aria-hidden="true">⌁</div>NetScope</div>
  <div class="top-tools">
-  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg" lang="tg">Тоҷикӣ</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en" selected>English</option><option value="uz-Latn" lang="uz-Latn">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="de" lang="de">Deutsch</option><option value="pt" lang="pt">Português</option><option value="it" lang="it">Italiano</option><option value="id" lang="id">Bahasa Indonesia</option><option value="az" lang="az">Azərbaycanca</option><option value="zh" lang="zh-Hans">简体中文</option><option value="hi" lang="hi">हिन्दी</option><option value="ja" lang="ja">日本語</option></select></div>
+  <div class="top-choice"><label for="language" id="languageLabel">Language</label><select id="language"><option value="tg" lang="tg">Тоҷикӣ</option><option value="ru" lang="ru">Русский</option><option value="en" lang="en" selected>English</option><option value="uz-Latn" lang="uz-Latn">O‘zbekcha</option><option value="tr" lang="tr">Türkçe</option><option value="es" lang="es">Español</option><option value="fr" lang="fr">Français</option><option value="de" lang="de">Deutsch</option><option value="pt" lang="pt">Português</option><option value="it" lang="it">Italiano</option><option value="id" lang="id">Bahasa Indonesia</option><option value="az" lang="az-Latn">Azərbaycanca</option><option value="zh" lang="zh-Hans">简体中文</option><option value="hi" lang="hi">हिन्दी</option><option value="ja" lang="ja">日本語</option></select></div>
   <div class="top-choice"><label for="theme" id="themeLabel">Appearance</label><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option></select></div>
   <span class="pill" id="privacyPill"><span aria-hidden="true">● </span><span id="privacyLabel">PRIVATE · LOCAL</span></span>
  </div>
@@ -937,8 +937,8 @@ tg:{selectReportText:"Интихоби матни JSON",rawSelectionNote:"JSON-�
 const diagnosticLocales=["tg","ru","en"];
 const diagnosticLocaleNames={tg:"Тоҷикӣ",ru:"Русский",en:"English"};
 const interfaceLocale=code=>Object.prototype.hasOwnProperty.call(words,code);
-// The internal zh code matches the CLI; mark its actual Simplified script in the DOM.
-const interfaceLanguageTag=code=>code==="zh"?"zh-Hans":code;
+// Keep existing locale and storage keys; identify the actual script for assistive technology.
+const interfaceLanguageTag=code=>code==="zh"?"zh-Hans":code==="az"?"az-Latn":code;
 let lang="tg",reportLanguage="";
 let theme="dark";
 const themeChoices=["dark","light","system"];

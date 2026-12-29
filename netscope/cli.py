@@ -79,8 +79,14 @@ def _dns_lookup_with_reason(
     try:
         results = socket.getaddrinfo(host, None, family, socket.SOCK_STREAM)
         addresses = sorted({item[4][0] for item in results})
-        return {"host": host, "ok": bool(addresses), "addresses": addresses,
-                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, None
+        result = {"host": host, "ok": bool(addresses), "addresses": addresses,
+                  "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+        if not addresses:
+            # An empty resolver result is not evidence of a missing DNS record:
+            # getaddrinfo reports usable addresses, not authoritative DNS status.
+            prefix = "IPv6 DNS lookup" if family == socket.AF_INET6 else "DNS lookup"
+            result["error"] = prefix + " returned no addresses"
+        return result, None
     except OSError as exc:
         reason = None
         if isinstance(exc, TimeoutError):

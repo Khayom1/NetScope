@@ -380,6 +380,29 @@ include native exception details: inspect old full reports before sharing.
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
 
+### Read a standalone DNS or TCP failure
+
+The existing `dns` and `port` commands report observations from the
+local system, not authoritative DNS record status or a port's permanent
+state. Read the recorded success flag and error together:
+
+| Evidence from newer source revisions | Interpretation |
+| --- | --- |
+| `ok: false`, `addresses: []`, `DNS lookup returned no addresses` | The resolver returned no usable addresses. |
+| `ok: false`, `addresses: []`, `IPv6 DNS lookup returned no addresses` | The IPv6-only lookup returned no usable IPv6 addresses. |
+| `DNS lookup timed out` or `IPv6 DNS lookup timed out` | The native resolver reported a timeout with no description. |
+| `DNS lookup failed without an error description` or `IPv6 DNS lookup failed without an error description` | The native resolver failed but provided no description. |
+| `open: false`, `TCP connection timed out` | The native connection attempt reported a timeout with no description. |
+| `open: false`, `TCP connection failed without an error description` | The connection attempt failed but provided no description. |
+
+A missing address does not prove that a hostname has no DNS records.
+An unsuccessful TCP connection does not prove that a port is closed:
+timeouts and other local or network failures can produce the same flag.
+Earlier versions may have an empty error, or an empty address list
+without an error. Nonempty native error descriptions are retained, not
+translated or replaced. These fallback messages do not retry the
+operation or add targets. Review the original report before sharing it.
+
 ### Read a standalone IPv6 result
 
 The existing `ipv6` command first looks up IPv6 addresses, then attempts
