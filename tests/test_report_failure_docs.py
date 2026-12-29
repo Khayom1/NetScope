@@ -102,3 +102,24 @@ class ReportFailureDocsTests(unittest.TestCase):
             with self.subTest(summary=summary):
                 self.assertEqual(parse_ping_output(summary),
                                  {"packet_loss_percent": loss})
+
+    def test_documented_coherent_native_timing_examples_match_parser(self):
+        from netscope.cli import parse_ping_output
+        import re
+
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("### Read only a coherent native timing group")[1]
+        section = section.split("If native ping output cannot be decoded")[0]
+        self.assertIn("finite fourth number", section)
+        self.assertIn("comma-separated group, not a combination of separate lines", section)
+        self.assertIn("Older revisions may extract", section)
+        self.assertIn("not a live measurement", section)
+        examples = re.findall(r"^\| `([^`]+)` \|", section, re.MULTILINE)
+        self.assertEqual(len(examples), 4)
+        for sample in examples:
+            with self.subTest(summary=sample):
+                self.assertEqual(parse_ping_output(sample),
+                                 {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
+                self.assertEqual(parse_ping_output("25% packet loss\n" + sample),
+                                 {"packet_loss_percent": 25.0,
+                                  "min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
