@@ -41,6 +41,17 @@ for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","
   assert.equal(ctx.pingStatus({ok,returncode,statistics:{packet_loss_percent:0}},t),
     "zero loss recorded; command outcome unknown",lang);
  }
+ // An absent code remains compatible with older reports; an explicit
+ // malformed code cannot confirm a native command outcome.
+ for(const returncode of [null,"0","1",false,[],{},1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1]){
+  for(const ok of [true,false]){
+   assert.equal(ctx.pingStatus({ok,returncode,statistics:{packet_loss_percent:0}},t),
+     "zero loss recorded; command outcome unknown",lang);
+   assert.equal(ctx.pingStatus({ok,returncode,statistics:{min_ms:1,avg_ms:2,max_ms:3}},t),
+     "timing recorded",lang);
+   assert.equal(ctx.pingStatus({ok,returncode,statistics:{packet_loss_percent:100}},t),"no reply",lang);
+  }
+ }
  assert.equal(ctx.pingStatus({ok:true,returncode:0,statistics:{packet_loss_percent:0}},t),"passed");
  assert.equal(ctx.pingStatus({ok:false,returncode:1,statistics:{packet_loss_percent:0}},t),"measured despite error");
 

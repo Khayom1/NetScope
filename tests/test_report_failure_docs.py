@@ -249,3 +249,42 @@ class ReportFailureDocsTests(unittest.TestCase):
             connect.assert_called_once()
             self.assertFalse(result["open"])
             self.assertEqual(result["error"], "fixture timeout")
+
+    def test_https_failure_guidance_distinguishes_a_missing_description_from_http_status(self):
+        from urllib.error import HTTPError, URLError
+        from netscope.smart import diagnose
+
+        guide = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = guide.split("### HTTP and local-service caveats")[1].split(
+            "### When a local response cannot become a completed report")[0]
+        for phrase in (
+            "HTTPS request timed out",
+            "HTTPS request failed without an error description",
+            "240 characters; it is not automatically redacted",
+            "no `status_code`",
+            "No automatic retry or extra request is added",
+        ):
+            self.assertIn(phrase, " ".join(section.split()))
+
+        for native, reachable in (
+            (URLError(TimeoutError("synthetic timeout")), False),
+            (HTTPError("https://fixture.invalid/", 504, "fixture", {}, None), True),
+        ):
+            with (
+                self.subTest(native=native),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                patch("netscope.smart.urlopen", side_effect=native) as fetch,
+            ):
+                result = diagnose("fixture.invalid")
+                fetch.assert_called_once()
+                self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                https = result["checks"]["https"]
+                self.assertIs(https["ok"], reachable)
+                if reachable:
+                    self.assertEqual(https["status_code"], 504)
+                    self.assertNotIn("error", https)
+                else:
+                    self.assertNotIn("status_code", https)
+                    self.assertEqual(https["error"], "synthetic timeout")

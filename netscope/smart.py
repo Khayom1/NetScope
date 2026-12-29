@@ -47,8 +47,12 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                       "note": "The server returned an HTTP error status."})
     except (URLError, OSError, TimeoutError) as exc:
         detail = getattr(exc, "reason", exc)
-        https["error"] = str(detail)[:240]
         https_timed_out = isinstance(detail, TimeoutError)
+        message = "" if detail is None else str(detail)[:240]
+        if not message.strip():
+            message = ("HTTPS request timed out" if https_timed_out
+                       else "HTTPS request failed without an error description")
+        https["error"] = message
 
     ping = cli.ping_host(host, count=3, timeout=max(1, int(timeout)))
     checks = {"dns": dns, "tcp_443": tcp, "https": https, "ping": ping}

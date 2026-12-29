@@ -1191,9 +1191,11 @@ function applyLanguage(){
 function node(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=String(txt);return n}
 function pingStatus(value,t){
  const loss=value.statistics?.packet_loss_percent;
- // A contradictory native exit code cannot verify either command outcome.
- const outcome=Number.isSafeInteger(value.returncode)&&typeof value.ok==="boolean"&&
-  value.ok!==(value.returncode===0)?undefined:value.ok;
+ // Older reports may omit the code. A present, malformed or contradictory
+ // native exit code cannot verify either command outcome.
+ const hasCode=Object.prototype.hasOwnProperty.call(value,"returncode");
+ const outcome=hasCode&&(!Number.isSafeInteger(value.returncode)||
+  (typeof value.ok==="boolean"&&value.ok!==(value.returncode===0)))?undefined:value.ok;
  if(Number.isFinite(loss)){
   if(loss===100)return t.noReply;
   if(loss>0&&loss<100){
