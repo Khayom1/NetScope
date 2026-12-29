@@ -1620,7 +1620,9 @@ $("downloadStatusOnly").addEventListener("click",downloadStatusOnly);
 $("target").addEventListener("keydown",e=>{
  // A held Enter must not start another diagnosis after a fast result.
  // Enter can also commit a keyboard suggestion; some IMEs mark only keyCode 229.
- if(e.key==="Enter"&&!e.repeat&&!e.isComposing&&e.keyCode!==229)diagnose();
+ // Modified or already-handled Enter events are not an explicit diagnosis request.
+ if(e.key==="Enter"&&!e.defaultPrevented&&!e.repeat&&!e.isComposing&&e.keyCode!==229&&
+   !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey)diagnose();
 });
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError();updateDraftNotice()});
 applyTheme();

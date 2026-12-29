@@ -7,7 +7,7 @@ from pathlib import Path
 
 class WebEnterRepeatTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node is needed for isolated keyboard-listener test")
-    def test_one_enter_action_without_repeat_or_composition(self):
+    def test_one_enter_action_without_repeat_composition_modifier_or_prior_handling(self):
         page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
         script = r'''
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
@@ -24,6 +24,11 @@ for(const event of [
  {key:"Enter",isComposing:true},
  {key:"Enter",keyCode:229},
  {key:"Escape"},
+ {key:"Enter",ctrlKey:true},
+ {key:"Enter",metaKey:true},
+ {key:"Enter",altKey:true},
+ {key:"Enter",shiftKey:true},
+ {key:"Enter",defaultPrevented:true},
  {key:"Enter",repeat:true,isComposing:false,keyCode:13}
 ])listener(event);
 assert.equal(calls,0);
