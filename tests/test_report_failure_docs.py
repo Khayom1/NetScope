@@ -288,3 +288,32 @@ class ReportFailureDocsTests(unittest.TestCase):
                 else:
                     self.assertNotIn("status_code", https)
                     self.assertEqual(https["error"], "synthetic timeout")
+
+    def test_successful_command_without_ping_measurements_is_not_zero_loss(self):
+        from types import SimpleNamespace
+        from netscope.cli import ping_host
+
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("The Web ping card is a compact human presentation")[1]
+        section = section.split("Recent revisions display")[0]
+        for phrase in (
+            "Command finished; measurements unavailable",
+            "Ping measurements unavailable",
+            "malformed or contradictory code makes the command outcome unknown",
+            "Empty `statistics: {}` is not 0% loss",
+            "new label triggers a second ping or changes the DNS/TCP/HTTPS headline",
+        ):
+            self.assertIn(phrase, " ".join(section.split()))
+        for sample in ("", "synthetic localized native output"):
+            with (
+                self.subTest(sample=sample),
+                patch("netscope.cli.platform.system", return_value="Linux"),
+                patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                    stdout=sample, stderr="", returncode=0)) as run,
+            ):
+                result = ping_host("fixture.invalid")
+                run.assert_called_once()
+                self.assertTrue(result["ok"])
+                self.assertEqual(result["returncode"], 0)
+                self.assertEqual(result["statistics"], {})
+                self.assertEqual(result["output"], sample)

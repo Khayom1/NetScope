@@ -248,11 +248,27 @@ English labels (translated into the selected interface language):
 | --- | --- |
 | Loss is 100%, regardless of command outcome | No reply |
 | Loss is greater than 0% and less than 100% | Partial loss (recorded percentage) |
-| Loss is 0% and `ok` is literally `true` | Passed |
-| Loss is 0%, or loss is unavailable with a coherent reply timing group; in either case `ok` is literally `false` | Measurements recorded; ping error |
-| Loss is 0% but `ok` is missing or is not a Boolean | 0% loss recorded; command outcome unknown |
-| Loss is unavailable but a coherent reply timing group exists, and `ok` is not literally `false` | Reply timing recorded |
-| Neither a valid loss nor a coherent timing group is recorded | Result unavailable |
+| Loss is 0% and the recorded command outcome is successful | Passed |
+| Loss is 0%, or loss is unavailable with a coherent reply timing group; in either case the recorded command outcome is a failure | Measurements recorded; ping error |
+| Loss is 0% but `ok` is missing or is not a Boolean, or the recorded exit code is malformed or contradicts it | 0% loss recorded; command outcome unknown |
+| Loss is unavailable but a coherent reply timing group exists without a confirmed command failure | Reply timing recorded |
+| No usable loss or timing is recorded, but `ok: true` and integer `returncode: 0` agree | Command finished; measurements unavailable |
+| Neither a valid loss nor a coherent timing group is recorded, and a zero exit is not confirmed | Result unavailable |
+
+For newer Web revisions, a present exit code must be an integer and
+agree with the Boolean outcome; a malformed or contradictory code makes
+the command outcome unknown. Older reports that omit the field may still
+use the recorded Boolean outcome. Independent loss and RTT measurements
+are not discarded because the command outcome is unknown.
+
+A native command can finish with a zero exit while its output contains
+no recognized loss or timing summary. The newer smart diagnosis explains
+this as **Ping measurements unavailable** in its three prose languages;
+the Web card uses **Command finished; measurements unavailable** in the
+interface language. Empty `statistics: {}` is not 0% loss. The raw
+`ok`, `returncode` and selected output remain unchanged. Older revisions
+may show no separate finding or the generic unavailable card. Neither
+new label triggers a second ping or changes the DNS/TCP/HTTPS headline.
 
 Check the actual `checks.ping.ok` field, `returncode`, `error` and
 `statistics` in technical details before interpreting the compact card.
