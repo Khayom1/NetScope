@@ -29,3 +29,17 @@ class PingMeasurementBoundsTests(unittest.TestCase):
         ):
             self.assertEqual(parse_ping_output(summary),
                              {"min_ms": 0.0, "avg_ms": 0.0, "max_ms": 0.0})
+
+    def test_partial_numbers_and_non_native_units_are_not_measurements(self):
+        for summary in (
+            "round-trip min/avg/max = 1/2/3e9 ms",
+            "rtt min/avg/max/mdev = 1/2/3-4/0.5 ms",
+            "round-trip min/avg/max = 1/2/3 seconds",
+            "round-trip min/avg/max = 1/2/3 msExtra",
+            "Minimum = 1ms, Maximum = 3ms, Average = 2msExtra",
+            "Minimum = 1msExtra, Maximum = 3ms, Average = 2ms",
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(parse_ping_output("25% packet loss\n" + summary),
+                                 {"packet_loss_percent": 25.0})
+        self.assertEqual(parse_ping_output("25% packet lossExtra"), {})

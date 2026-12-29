@@ -147,6 +147,20 @@ not discard a separately valid packet-loss percentage. Equal timings and
 zero are valid measurements when the native utility actually reports them.
 Older revisions may retain impossible numeric values; check the original
 output and revision before comparing reports.
+
+Revisions with stricter unit-boundary parsing require a complete native
+millisecond suffix for round-trip values. For example, a compact
+`round-trip min/avg/max = 1/2/3 ms` summary has an average of 2 ms;
+`round-trip min/avg/max = 1/2/3e9 ms` and values labeled seconds are
+not valid measurements in these supported summary formats. Likewise,
+`msExtra` or `lossExtra` is not a recognized unit or loss label.
+A valid independent loss percentage remains recorded if timing is invalid.
+Older parsers may accept a partial number or suffix; verify the native
+output and source version rather than interpreting it as a real
+measurement. Timing and loss fields are omitted when unrecognized, not
+converted to another unit. The native return code, raw decoded output,
+check count, and DNS/TCP/HTTPS headline rules are unchanged.
+
 If native ping output cannot be decoded at all, current source reports
 that local error, without a packet-loss or round-trip measurement. The
 DNS, TCP and HTTPS observations are still available; no retry is issued

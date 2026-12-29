@@ -61,3 +61,14 @@ class ReportFailureDocsTests(unittest.TestCase):
         self.assertIn("not evidence of a failed or successful check", text)
         self.assertIn("does not rewrite the JSON or recompute", text)
         self.assertIn("Ping still uses its existing packet-loss and reply guidance", text)
+
+    def test_timing_unit_guidance_retains_valid_supported_examples(self):
+        from netscope.cli import parse_ping_output
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("round-trip min/avg/max = 1/2/3 ms", text)
+        self.assertIn("round-trip min/avg/max = 1/2/3e9 ms", text)
+        self.assertIn("Older parsers may accept a partial number or suffix", text)
+        self.assertIn("not\nconverted to another unit", text)
+        self.assertEqual(parse_ping_output("round-trip min/avg/max = 1/2/3 ms"),
+                         {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
+        self.assertEqual(parse_ping_output("25% packet loss"), {"packet_loss_percent": 25.0})

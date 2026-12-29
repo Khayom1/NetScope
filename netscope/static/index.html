@@ -1194,9 +1194,12 @@ function pingStatus(value,t){
  if(Number.isFinite(loss)){
   if(loss===100)return t.noReply;
   if(loss>0&&loss<100){
-   const percent=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2}).format(loss/100);
+   // Keep tiny nonzero losses and partial losses near 100% distinct from the endpoints.
+   const bound=loss<0.01?"<":loss>99.99?">":"";
+   const shown=loss<0.01?0.01:loss>99.99?99.99:loss;
+   const percent=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2}).format(shown/100);
    // Keep the Tajik decimal comma even in browsers without Tajik locale data.
-   return t.partialLoss+" ("+(lang==="tg"?percent.replace(".",","):percent)+")";
+   return t.partialLoss+" ("+bound+(lang==="tg"?percent.replace(".",","):percent)+")";
   }
   if(loss===0&&value.ok===true)return t.passed;
  }
