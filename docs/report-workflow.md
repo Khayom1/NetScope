@@ -430,6 +430,17 @@ be recorded. On older revisions, check the raw summary before relying
 on a parsed percentage. A localized Web display is not a promise
 that every native terminal language is parsed.
 
+Newer loss parsers also require a recognized native summary prefix at
+the start of the line (or a standalone loss fragment). A Linux summary
+such as `3 packets transmitted, 2 received, +1 errors, 33.3% packet loss`
+records the reported 33.3%; the additional error count is not a separate
+loss measurement. Windows `Packets: Sent = 4, Received = 3, Lost = 1 (25% loss)`
+records 25%. An error message such as `Utility help: "100% packet loss"`
+is not evidence of total loss. Older revisions may parse percentages
+from such diagnostic prose, so inspect the original decoded output.
+A newer parser can still retain an independent native summary on another
+line. Neither the original exit code nor the raw text is rewritten.
+
 ### Read only a coherent native timing group
 
 The parser recognizes these existing English-language timing summaries

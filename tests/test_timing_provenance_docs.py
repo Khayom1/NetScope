@@ -43,3 +43,34 @@ class TimingProvenanceDocsTests(unittest.TestCase):
                         self.assertEqual(result["statistics"], {"min_ms": 1, "avg_ms": 2, "max_ms": 3})
                     else:
                         self.assertEqual(result["statistics"], {})
+
+    def test_loss_examples_use_native_summaries_not_error_quotes(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs/report-workflow.md").read_text(encoding="utf-8")
+        unix = "3 packets transmitted, 2 received, +1 errors, 33.3% packet loss"
+        windows = "Packets: Sent = 4, Received = 3, Lost = 1 (25% loss)"
+        quoted = 'Utility help: "100% packet loss"'
+        for text in (unix, windows, quoted, "not evidence of total loss"):
+            self.assertIn(text, doc)
+        anchored = "Recognize a native summary line" in inspect.getsource(parse_ping_output)
+        for system, summary, loss in (("Linux", unix, 33.3), ("Windows", windows, 25.0)):
+            for output, expected in (
+                (summary, {"packet_loss_percent": loss}),
+                (quoted, {} if anchored else {"packet_loss_percent": 100.0}),
+                (quoted + "\n" + summary, {"packet_loss_percent": loss} if anchored else {}),
+            ):
+                with self.subTest(system=system, output=output):
+                    with (
+                        patch("netscope.cli.platform.system", return_value=system),
+                        patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                            stdout=output, stderr="", returncode=1,
+                        )) as native,
+                    ):
+                        result = ping_host("fixture.invalid")
+                    native.assert_called_once()
+                    self.assertEqual(result["output"], output)
+                    self.assertEqual(result["returncode"], 1)
+                    if not anchored and output.startswith(quoted + "\n"):
+                        self.assertIn(result["statistics"], ({}, {"packet_loss_percent": 100.0}))
+                    else:
+                        self.assertEqual(result["statistics"], expected)
+                    self.assertFalse(result["ok"])
