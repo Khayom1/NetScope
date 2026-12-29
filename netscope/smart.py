@@ -117,6 +117,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_measurements_error_why": "The local ping command ended with an error, but its summary contains usable measurements. This does not establish that ping completed successfully.",
             "ping_no_measurements_title": "Ping measurements unavailable",
             "ping_no_measurements_why": "The local ping command returned zero, but no usable loss or reply timing was parsed. This does not establish zero packet loss.",
+            "ping_interrupted_title": "Local ping command was interrupted",
+            "ping_interrupted_why": "The local ping process ended with a negative return code, indicating signal termination on POSIX. Recorded measurements may cover only part of the check.",
             "ping_inconclusive_title": "Ping result is inconclusive",
             "ping_inconclusive_why": "The local ping command ended with an error and did not report a packet-loss summary.",
             "ping_inconclusive_action": "Review the recorded ping output. Use the DNS, TCP and HTTPS results to assess the connection.",
@@ -200,6 +202,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_measurements_error_why": "Локальная команда ping завершилась с ошибкой, но в её сводке есть пригодные измерения. Это не подтверждает успешное завершение ping.",
             "ping_no_measurements_title": "Измерения ping недоступны",
             "ping_no_measurements_why": "Команда ping вернула нулевой код, но пригодные данные о потерях или времени ответа не распознаны. Это не означает отсутствие потерь.",
+            "ping_interrupted_title": "Локальная команда ping прервана",
+            "ping_interrupted_why": "Локальный процесс ping завершился с отрицательным кодом, что в POSIX означает завершение по сигналу. Записанные измерения могут относиться только к части проверки.",
             "ping_inconclusive_title": "Результат ping неопределён",
             "ping_inconclusive_why": "Команда ping завершилась с ошибкой и не выдала сводку о потерях пакетов.",
             "ping_inconclusive_action": "Посмотрите вывод ping. Для оценки соединения используйте результаты DNS, TCP и HTTPS.",
@@ -283,6 +287,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_measurements_error_why": "Фармони маҳаллии ping бо хато анҷом ёфт, аммо хулоса ченакҳои қобили истифода дорад. Ин анҷоми муваффақонаи ping-ро тасдиқ намекунад.",
             "ping_no_measurements_title": "Ченакҳои ping дастрас нестанд",
             "ping_no_measurements_why": "Фармони маҳаллии ping бо рамзи сифр анҷом ёфт, аммо ченаки қобили истифодаи талаф ё вақти ҷавоб пайдо нашуд. Ин маънои набудани талафро надорад.",
+            "ping_interrupted_title": "Фармони маҳаллии ping қатъ шуд",
+            "ping_interrupted_why": "Раванди маҳаллии ping бо рамзи манфӣ анҷом ёфт, ки дар POSIX қатъшавӣ бо сигналро ифода мекунад. Ченакҳои сабтшуда метавонанд танҳо қисми санҷишро фаро гиранд.",
             "ping_inconclusive_title": "Натиҷаи ping номуайян аст",
             "ping_inconclusive_why": "Фармони ping бо хато анҷом ёфт ва хулосаи талафи бастаҳоро надод.",
             "ping_inconclusive_action": "Натиҷаи сабтшудаи ping-ро бинед. Барои арзёбии пайваст аз натиҷаҳои DNS, TCP ва HTTPS истифода баред.",
@@ -383,6 +389,16 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     stats = ping.get("statistics", {})
     loss = stats.get("packet_loss_percent")
     avg = stats.get("avg_ms")
+    # subprocess uses a negative return code for signal termination on POSIX.
+    # Retain any recorded measurements but distinguish an interrupted command.
+    code = ping.get("returncode")
+    interrupted = type(code) is int and code < 0
+    if interrupted:
+        findings.append({
+            "title": messages["ping_interrupted_title"],
+            "why": messages["ping_interrupted_why"],
+            "action": messages["ping_inconclusive_action"],
+        })
     # A partial-loss summary proves some replies even if the command failed.
     partial_reply = loss is not None and 0 < loss < 100
     # A measured no-reply result is different from an unavailable command.
@@ -402,7 +418,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     elif ping.get("ok") or partial_reply or loss == 0 or avg is not None:
         # A nonzero exit does not invalidate a recorded timing or zero-loss
         # summary. Keep the command failure distinct from network evidence.
-        if not ping.get("ok") and not partial_reply:
+        if not ping.get("ok") and not partial_reply and not interrupted:
             findings.append({
                 "title": messages["ping_measurements_error_title"],
                 "why": messages["ping_measurements_error_why"],
@@ -420,6 +436,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                 "why": messages["latency_why"].format(avg=avg),
                 "action": messages["latency_action"]
             })
+    elif interrupted:
+        # The interruption finding above already explains absent measurements.
+        pass
     elif not stats and ping.get("returncode"):
         # A command error without usable statistics does not establish packet loss.
         findings.append({

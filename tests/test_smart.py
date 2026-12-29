@@ -726,6 +726,37 @@ class SmartDiagnosisTests(unittest.TestCase):
                     if high:
                         self.assertIn("175.0", findings[1]["why"])
 
+    def test_cli_distinguishes_signal_termination_from_ping_measurements(self):
+        expected = {
+            "en": ("Local ping command was interrupted", "Packet loss was reported by ping",
+                   "Ping reported no replies"),
+            "ru": ("Локальная команда ping прервана", "Ping обнаружил потерю пакетов",
+                   "Ping сообщил, что ответов не было"),
+            "tg": ("Фармони маҳаллии ping қатъ шуд", "Ping талафи бастаҳои маълумотро нишон дод",
+                   "Ping хабар дод, ки ҳеҷ ҷавоб нагирифт"),
+        }
+        cases = (
+            ("", {}, None),
+            ("0% packet loss", {"packet_loss_percent": 0.0}, None),
+            ("33.3% packet loss", {"packet_loss_percent": 33.3}, 1),
+            ("100% packet loss", {"packet_loss_percent": 100.0}, 2),
+        )
+        for lang, titles in expected.items():
+            for sample, stats, extra in cases:
+                with self.subTest(lang=lang, statistics=stats):
+                    result = self._cli_with_ping_summary(lang, -15, sample)
+                    self.assertEqual(result["status"], "healthy")
+                    ping = result["checks"]["ping"]
+                    self.assertIs(ping["ok"], False)
+                    self.assertEqual(ping["returncode"], -15)
+                    self.assertEqual(ping["statistics"], stats)
+                    self.assertEqual(ping["output"], sample)
+                    findings = result["findings"][1:]
+                    self.assertEqual([item["title"] for item in findings],
+                                     [titles[0]] + ([titles[extra]] if extra else []))
+                    self.assertIn("POSIX", findings[0]["why"])
+                    self.assertIn("HTTPS", findings[0]["action"])
+
     def test_cli_separates_inconclusive_ping_from_measured_packet_loss(self):
         sample = "ping: fixture command error (no summary)"
         expected = {

@@ -270,6 +270,22 @@ interface language. Empty `statistics: {}` is not 0% loss. The raw
 may show no separate finding or the generic unavailable card. Neither
 new label triggers a second ping or changes the DNS/TCP/HTTPS headline.
 
+A negative native return code indicates signal termination on POSIX.
+In revisions that distinguish interruption from an ordinary command
+error, smart diagnosis shows **Local ping command was interrupted** and
+retains the already recorded measurements, which may cover only part of
+the check. Do not infer which network condition caused the interruption.
+
+For the newer Web card, a coherent negative integer return code and
+`ok: false` produce **Command interrupted** without measurements, or
+**Measurements recorded; command interrupted** for zero loss or coherent
+reply timings. A recorded partial or total loss keeps its percentage or
+No reply label with the interruption qualifier. These specific labels
+take priority over the generic command-error labels in the table above.
+A contradictory or malformed code still cannot confirm interruption.
+Older revisions may show a generic command error instead. The raw
+statistics and command result are unchanged; no extra probe is launched.
+
 Check the actual `checks.ping.ok` field, `returncode`, `error` and
 `statistics` in technical details before interpreting the compact card.
 A reply timing group does not establish that every packet arrived; 0%
