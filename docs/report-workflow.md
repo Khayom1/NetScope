@@ -227,7 +227,29 @@ unchanged. Use the original recorded results, and do not retry solely
 because this table contains an example.
 
 The Web ping card is a compact human presentation, not a replacement for
-`checks.ping.statistics.packet_loss_percent`. Recent revisions display
+`checks.ping.statistics.packet_loss_percent`. In newer Web revisions
+that distinguish recorded measurements from command outcome, use these
+English labels (translated into the selected interface language):
+
+| Recorded evidence | Web ping card |
+| --- | --- |
+| Loss is 100%, regardless of command outcome | No reply |
+| Loss is greater than 0% and less than 100% | Partial loss (recorded percentage) |
+| Loss is 0% and `ok` is literally `true` | Passed |
+| Loss is 0%, or loss is unavailable with a coherent reply timing group; in either case `ok` is literally `false` | Measurements recorded; ping error |
+| Loss is 0% but `ok` is missing or is not a Boolean | 0% loss recorded; command outcome unknown |
+| Loss is unavailable but a coherent reply timing group exists, and `ok` is not literally `false` | Reply timing recorded |
+| Neither a valid loss nor a coherent timing group is recorded | Result unavailable |
+
+Check the actual `checks.ping.ok` field, `returncode`, `error` and
+`statistics` in technical details before interpreting the compact card.
+A reply timing group does not establish that every packet arrived; 0%
+recorded loss without a Boolean outcome does not establish command
+success. The newer labels do not change the stored report, rerun a probe,
+or recalculate diagnosis status. Older Web revisions may show the general
+unavailable label in these cases.
+
+Recent revisions display
 a nonzero partial loss below 0.01% as less than 0.01%, and a partial loss
 above 99.99% as greater than 99.99% (using the interface's number
 formatting). For example, raw values 0.00001 and 99.99999 are still
