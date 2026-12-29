@@ -97,3 +97,26 @@ class PingMeasurementBoundsTests(unittest.TestCase):
                     parse_ping_output(summary),
                     {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0},
                 )
+
+    def test_windows_timing_requires_one_complete_comma_separated_group(self):
+        for summary in (
+            "Minimum = 1ms\nMaximum = 3ms\nAverage = 2ms",
+            "Minimum = 1ms, unrelated text, Maximum = 3ms, Average = 2ms",
+            "Minimum = 1ms, Maximum = 3ms\nother summary: Average = 2ms",
+            "NotMinimum = 1ms, Maximum = 3ms, Average = 2ms",
+            "Minimum = 1ms Maximum = 3ms Average = 2ms",
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(
+                    parse_ping_output("(25% loss)\n" + summary),
+                    {"packet_loss_percent": 25.0},
+                )
+        for summary in (
+            "Minimum = 1ms, Maximum = 3ms, Average = 2ms",
+            "    Minimum = 1 ms,\t Maximum = 3 ms, Average = 2 ms\r\n",
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(
+                    parse_ping_output(summary),
+                    {"min_ms": 1.0, "max_ms": 3.0, "avg_ms": 2.0},
+                )
