@@ -450,6 +450,15 @@ comma-separated group, not a combination of separate lines or unrelated
 text. Older revisions may extract some values from such malformed
 summaries.
 
+Newer timing parsers also require the recognized summary to begin a
+native output line, with optional indentation. For example, an error line
+`Utility help: "round-trip min/avg/max = 1/2/3 ms"` is quoted diagnostic
+text, not a measured reply. The same distinction applies to a quoted
+Windows timing group. An actual independent summary line can still be
+parsed. Older revisions may extract timings from the quoted text;
+the original decoded output and command return code remain available.
+A quoted timing example does not establish remote latency.
+
 Do not infer a minimum, average or maximum from an incomplete group.
 A separately valid loss percentage can still be reported. This does not
 change what ping sends, its native return code, or the original decoded
