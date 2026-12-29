@@ -73,6 +73,14 @@ class ConflictingPingSummariesTests(unittest.TestCase):
     def test_cli_uses_native_loss_lines_not_quoted_diagnostic_examples(self):
         cases = (
             ('warning: "100% packet loss"', {}),
+            ('100% packet loss expected for disconnected simulation', {}),
+            ('25% packet loss, example only', {}),
+            ('Packets: Sent = 4, Received = 0, Lost = 4 (100% loss', {}),
+            ('(100% loss) is a quoted fixture', {}),
+            ('25% packet loss expected\n0% packet loss, time 100ms',
+             {"packet_loss_percent": 0.0}),
+            ('25% packet loss, time 100ms\r\n', {"packet_loss_percent": 25.0}),
+            ('(25% loss),', {"packet_loss_percent": 25.0}),
             ('error: Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)', {}),
             ('error: 3 packets transmitted, 0 received, 100% packet loss\n'
              '3 packets transmitted, 2 received, +1 errors, 33.3% packet loss, time 20ms',
