@@ -69,6 +69,14 @@ missing fields. Check the actual report and source revision when in doubt.
   DNS and the separate direct TCP result remain independent observations.
 - A TCP connection followed by an HTTPS timeout is recorded as a timeout,
   not proof that the whole service is permanently unavailable.
+- [HTTP 401](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.2)
+  reports that the request lacks valid authentication for this resource.
+  It does not establish that the connection failed or that an account's
+  password is wrong. Open the service normally if sign-in is required.
+- [HTTP 403](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.4)
+  reports that the server understood the request but refused it. The
+  response alone does not identify the access rule or reason. Check your
+  authorized access or ask the service administrator.
 - HTTP 405 means the resource refused the existing HEAD request. NetScope
   does not make another page request or assume that a browser load will fail.
 - [HTTP 429](https://www.rfc-editor.org/rfc/rfc6585.html#section-4) in a
@@ -81,6 +89,16 @@ missing fields. Check the actual report and source revision when in doubt.
 - [HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5)
   is a received response reporting a gateway timeout, not NetScope's own
   wait for a response timing out.
+
+For either received response, the relevant raw report fields are
+`checks.https.ok: true` and `checks.https.status_code: 401` or `403`.
+A separate DNS failure may still make the overall report limited.
+Newer Smart diagnosis revisions can explain these two codes separately
+in English, Russian and Tajik; older versions may use generic 4xx
+guidance. Read the actual recorded code in either case. NetScope does
+not attempt to sign in, send authentication credentials or retry to
+obtain access. Do not use the status as proof of website safety or
+successful access to a protected page.
 
 Read `checks.https.error` when the existing HEAD attempt fails without
 an HTTP response. Newer source revisions use

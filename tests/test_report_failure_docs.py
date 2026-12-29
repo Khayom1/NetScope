@@ -353,3 +353,47 @@ class ReportFailureDocsTests(unittest.TestCase):
                 self.assertEqual(result["returncode"], -15)
                 self.assertEqual(result["statistics"], stats)
                 self.assertEqual(result["output"], output)
+
+    def test_access_response_guidance_matches_recorded_https_evidence(self):
+        from urllib.error import HTTPError
+        from netscope.smart import diagnose
+
+        guide = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = guide.split("### HTTP and local-service caveats")[1].split(
+            "### When a local response cannot become a completed report")[0]
+        normalized = " ".join(section.split())
+        for phrase in (
+            "request lacks valid authentication",
+            "does not establish that the connection failed",
+            "server understood the request but refused it",
+            "does not identify the access rule or reason",
+            "`checks.https.ok: true`",
+            "`checks.https.status_code: 401` or `403`",
+            "older versions may use generic 4xx guidance",
+            "does not attempt to sign in, send authentication credentials or retry",
+        ):
+            self.assertIn(phrase, normalized)
+        host = "fixture.invalid"
+        for code in (401, 403):
+            for dns_ok in (True, False):
+                with (
+                    self.subTest(code=code, dns_ok=dns_ok),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": dns_ok}, None)) as dns,
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen", side_effect=HTTPError(
+                        f"https://{host}/", code, "fixture", {}, None
+                    )) as fetch,
+                ):
+                    result = diagnose(host)
+                    self.assertEqual(result["status"], "healthy" if dns_ok else "limited")
+                    self.assertEqual(result["checks"]["https"], {
+                        "checked": True, "ok": True, "status_code": code,
+                        "note": "The server returned an HTTP error status.",
+                    })
+                    self.assertIn(str(code), result["findings"][-1]["title"])
+                    for operation in (dns, tcp, ping, fetch):
+                        operation.assert_called_once()
+                    request = fetch.call_args.args[0]
+                    self.assertEqual(request.get_method(), "HEAD")
+                    self.assertFalse(request.has_header("Authorization"))

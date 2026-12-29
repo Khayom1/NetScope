@@ -97,6 +97,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_redirect_why": "The check ended on a redirect and did not receive a final response from the destination.",
             "http_redirect_action": "Open the original address in a browser to check whether the final page loads.",
             "http_4xx": "Check the URL and whether the service requires access or sign-in.",
+            "http_401_why": "The HTTPS server reported that this request lacks valid authentication for the resource. This is not a connection failure.",
+            "http_401_action": "Open the service normally and check whether sign-in is required. NetScope did not attempt to sign in.",
+            "http_403_why": "The HTTPS server understood the request but refused it. The response alone does not identify the access rule or reason.",
+            "http_403_action": "Check whether you have permission to use this resource, or ask the service administrator.",
             "http_404_why": "The HTTPS server responded but reported that it could not find the page at this address.",
             "http_404_action": "Check the URL or open a known working page on the same site.",
             "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
@@ -182,6 +186,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_redirect_why": "Проверка завершилась перенаправлением: NetScope не получил итогового ответа от целевого адреса.",
             "http_redirect_action": "Откройте исходный адрес в браузере и проверьте, загружается ли конечная страница.",
             "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
+            "http_401_why": "Сервер сообщил по HTTPS, что у запроса нет действительной аутентификации для ресурса. Это не сбой соединения.",
+            "http_401_action": "Откройте сервис обычным способом и проверьте, требуется ли вход. NetScope не пытался войти в аккаунт.",
+            "http_403_why": "Сервер HTTPS понял запрос, но отказался его выполнить. Сам ответ не указывает правило доступа или причину.",
+            "http_403_action": "Проверьте, разрешён ли вам доступ к ресурсу, или обратитесь к администратору сервиса.",
             "http_404_why": "Сервер ответил по HTTPS, но сообщил, что страница по этому адресу не найдена.",
             "http_404_action": "Проверьте URL или откройте другую страницу сайта, которая точно работает.",
             "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
@@ -267,6 +275,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_redirect_why": "Санҷиш бо ҷавоби равонакунӣ анҷом ёфт; NetScope ҷавоби ниҳоӣ нагирифт.",
             "http_redirect_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифаи ниҳоӣ бор мешавад ё не.",
             "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
+            "http_401_why": "Сервер тавассути HTTPS хабар дод, ки дархост барои ин манбаъ аутентификатсияи дуруст надорад. Ин нокомии пайваст нест.",
+            "http_401_action": "Хадамотро ба таври муқаррарӣ кушоед ва санҷед, ки ворид шудан ба ҳисоб лозим аст ё не. NetScope кӯшиши ворид шудан накард.",
+            "http_403_why": "Сервери HTTPS дархостро фаҳмид, вале иҷрои онро рад кард. Танҳо ҷавоб қоидаи иҷозат ё сабаби радро нишон намедиҳад.",
+            "http_403_action": "Санҷед, ки истифодаи ин манбаъ ба шумо иҷозат аст ё ба мудири хадамот муроҷиат кунед.",
             "http_404_why": "Сервер тавассути HTTPS ҷавоб дод, аммо хабар дод, ки саҳифа дар ин суроға ёфт нашуд.",
             "http_404_action": "Суроғаи саҳифаро санҷед ё саҳифаи дигари сомонаро, ки кор мекунад, кушоед.",
             "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
@@ -366,7 +378,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "action": messages["http_redirect_action"],
         })
     elif isinstance(code, int) and 400 <= code < 600:
-        if code == 404:
+        if code == 401:
+            why, action = "http_401_why", "http_401_action"
+        elif code == 403:
+            why, action = "http_403_why", "http_403_action"
+        elif code == 404:
             why, action = "http_404_why", "http_404_action"
         elif code == 405:
             # The check uses HEAD; a 405 does not tell us whether a regular page load works.
