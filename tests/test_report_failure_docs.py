@@ -171,3 +171,20 @@ class ReportFailureDocsTests(unittest.TestCase):
             self.assertTrue(result["dns_available"])
             self.assertFalse(result["connectivity_available"])
             self.assertEqual(result["error"], "fixture last")
+
+    def test_web_ping_labels_distinguish_recorded_measurements_from_outcome(self):
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("The Web ping card is a compact human presentation")[1]
+        section = section.split("Revisions with stricter unit-boundary")[0]
+        for label in (
+            "Measurements recorded; ping error",
+            "0% loss recorded; command outcome unknown",
+            "Reply timing recorded",
+            "Result unavailable",
+            "No reply",
+        ):
+            self.assertIn(label, section)
+        self.assertIn("Loss is 0% but `ok` is missing or is not a Boolean", section)
+        self.assertIn("does not establish that every packet arrived", section)
+        self.assertIn("Older Web revisions may show the general", section)
+        self.assertIn("do not change the stored report, rerun a probe", section)

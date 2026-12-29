@@ -90,7 +90,12 @@ def _dns_lookup_with_reason(
                 reason = "dns_temporary"
             elif exc.errno is not None and exc.errno == getattr(socket, "EAI_FAIL", None):
                 reason = "dns_resolver_failure"
-        return {"host": host, "ok": False, "error": str(exc),
+        detail = str(exc)
+        if not detail.strip():
+            prefix = "IPv6 DNS lookup" if family == socket.AF_INET6 else "DNS lookup"
+            detail = prefix + (" timed out" if isinstance(exc, TimeoutError)
+                               else " failed without an error description")
+        return {"host": host, "ok": False, "error": detail,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, reason
 
 
@@ -105,9 +110,13 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
             return {"host": host, "port": port, "open": True,
                     "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
     except OSError as exc:
+        detail = str(exc)
+        if not detail.strip():
+            detail = ("TCP connection timed out" if isinstance(exc, TimeoutError)
+                      else "TCP connection failed without an error description")
         return {"host": host, "port": port, "open": False,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
-                "error": str(exc)}
+                "error": detail}
 
 
 def parse_ping_output(output: str) -> dict[str, Any]:

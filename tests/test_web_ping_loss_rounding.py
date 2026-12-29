@@ -19,11 +19,14 @@ assert.ok(wordsStart>=0&&wordsEnd>wordsStart);
 const ctx={lang:"en",serviceRateLimitMessage:"fixture"};
 vm.createContext(ctx);vm.runInContext(html.slice(wordsStart,wordsEnd+1)+html.slice(start,end)+"\nthis.catalog=words;",ctx);
 const t={noReply:"no reply",partialLoss:"partial",passed:"passed",pingUnavailable:"unavailable",
- pingMeasuredError:"measured despite error",pingTimingOnly:"timing recorded"};
+ pingMeasuredError:"measured despite error",pingTimingOnly:"timing recorded",pingZeroLossUnknown:"zero loss recorded; command outcome unknown"};
 for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","az","zh","hi","ja"]){
  ctx.lang=lang;
  const pack=ctx.catalog[lang];
- assert.ok(pack.pingMeasuredError&&pack.pingTimingOnly);
+ assert.ok(pack.pingMeasuredError&&pack.pingTimingOnly&&pack.pingZeroLossUnknown);
+ assert.notEqual(pack.pingZeroLossUnknown,pack.passed);
+ assert.notEqual(pack.pingZeroLossUnknown,pack.pingUnavailable);
+ if(lang!=="en")assert.notEqual(pack.pingZeroLossUnknown,ctx.catalog.en.pingZeroLossUnknown);
  assert.notEqual(pack.pingMeasuredError,pack.pingUnavailable);
  if(lang!=="en")assert.notEqual(pack.pingMeasuredError,ctx.catalog.en.pingMeasuredError);
  const fmt=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2});
@@ -34,6 +37,9 @@ for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","
  assert.equal(get(25.125),"partial ("+local(0.25125)+")",lang);
  assert.equal(get(0),"passed");assert.equal(get(100),"no reply");
  assert.equal(get(0,false),"measured despite error");
+ for(const unknown of [null,undefined,"true","false",0,1,{}])
+  assert.equal(ctx.pingStatus({statistics:{packet_loss_percent:0},ok:unknown},t),
+    "zero loss recorded; command outcome unknown",lang);
  const timing={min_ms:1,avg_ms:2,max_ms:3};
  assert.equal(ctx.pingStatus({ok:false,statistics:timing},t),"measured despite error");
  assert.equal(ctx.pingStatus({ok:true,statistics:timing},t),"timing recorded");
