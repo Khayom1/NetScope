@@ -148,6 +148,24 @@ zero are valid measurements when the native utility actually reports them.
 Older revisions may retain impossible numeric values; check the original
 output and revision before comparing reports.
 
+When a native summary explicitly reports 100% packet loss, there are no
+successful replies to time. A revision with the total-loss consistency
+check keeps the recorded loss and omits contradictory reply RTT fields,
+even if that summary includes a zero-valued or nonzero timing group.
+The decoded native output is retained for inspection. Older revisions
+may still show both; do not interpret those timings as measured latency.
+
+The Web ping card is a compact human presentation, not a replacement for
+`checks.ping.statistics.packet_loss_percent`. Recent revisions display
+a nonzero partial loss below 0.01% as less than 0.01%, and a partial loss
+above 99.99% as greater than 99.99% (using the interface's number
+formatting). For example, raw values 0.00001 and 99.99999 are still
+partial loss, not 0% or 100%. Ordinary partial loss is rounded for display
+to at most two decimal places. The original numeric JSON field is not
+rounded by the Web card. Use it and the decoded output when precision
+matters; neither the card nor these formatting changes recompute the
+diagnosis headline.
+
 Revisions with stricter unit-boundary parsing require a complete native
 millisecond suffix for round-trip values. For example, a compact
 `round-trip min/avg/max = 1/2/3 ms` summary has an average of 2 ms;

@@ -1377,7 +1377,11 @@ function clearRawReportSelection(){
  const selection=window.getSelection?.();
  // Do not disturb a selection elsewhere on the page.
  if(rawOwnsSelection(selection))selection.removeAllRanges();
- if(downloadFeedback==="reportTextSelected"){downloadFeedback="";updateDownloadFeedback()}
+ // Both selection outcomes describe the now-closed disclosure. Download
+ // feedback is independent and remains available.
+ if(["reportTextSelected","reportTextSelectionUnavailable"].includes(downloadFeedback)){
+  downloadFeedback="";updateDownloadFeedback();
+ }
 }
 function fullReportSelectionAvailable(){
  const details=$("details");

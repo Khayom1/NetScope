@@ -43,3 +43,18 @@ class PingMeasurementBoundsTests(unittest.TestCase):
                 self.assertEqual(parse_ping_output("25% packet loss\n" + summary),
                                  {"packet_loss_percent": 25.0})
         self.assertEqual(parse_ping_output("25% packet lossExtra"), {})
+
+    def test_total_loss_does_not_publish_contradictory_reply_timings(self):
+        for summary in (
+            "100% packet loss\nrtt min/avg/max/mdev = 1/2/3/0.5 ms",
+            "100% packet loss\nround-trip min/avg/max = 1/2/3 ms",
+            "(100% loss)\nMinimum = 0ms, Maximum = 0ms, Average = 0ms",
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(parse_ping_output(summary), {"packet_loss_percent": 100.0})
+
+    def test_partial_loss_retains_valid_recorded_reply_timings(self):
+        self.assertEqual(
+            parse_ping_output("75% packet loss\nrtt min/avg/max/mdev = 2/2/2/0 ms"),
+            {"packet_loss_percent": 75.0, "min_ms": 2.0, "avg_ms": 2.0, "max_ms": 2.0},
+        )

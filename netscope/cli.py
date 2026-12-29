@@ -148,7 +148,10 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         timings = measurements(rtt, ("min_ms", "avg_ms", "max_ms"))
     elif windows_rtt:
         timings = measurements(windows_rtt, ("min_ms", "max_ms", "avg_ms"))
-    if timings and timings["min_ms"] <= timings["avg_ms"] <= timings["max_ms"]:
+    # Total reported loss leaves no successful replies to time. Retain the
+    # recorded loss, but do not publish contradictory reply measurements.
+    if (result.get("packet_loss_percent") != 100 and timings
+            and timings["min_ms"] <= timings["avg_ms"] <= timings["max_ms"]):
         result.update(timings)
     return result
 
