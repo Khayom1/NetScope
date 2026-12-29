@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import socket
+import ssl
 import time
 from ipaddress import IPv6Address
 from typing import Any
@@ -35,6 +36,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     tcp = cli.check_port(host, 443, timeout)
     https: dict[str, Any] = {"checked": True, "ok": False}
     https_timed_out = False
+    https_certificate_failed = False
     try:
         request = Request(f"https://{_https_authority(host)}/", method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
@@ -48,6 +50,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     except (URLError, OSError, TimeoutError) as exc:
         detail = getattr(exc, "reason", exc)
         https_timed_out = isinstance(detail, TimeoutError)
+        https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)
         message = "" if detail is None else str(detail)[:240]
         if not message.strip():
             message = ("HTTPS request timed out" if https_timed_out
@@ -80,6 +83,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_failed_title": "TCP port 443 was reachable, but HTTPS failed",
             "https_failed_why": "DNS resolved the host and the TCP check connected, but the HTTPS request did not succeed.",
             "https_failed_action": "Check the device's date and time, HTTPS proxy settings, and whether the service is working.",
+            "https_certificate_title": "TCP port 443 was reachable, but HTTPS certificate verification failed",
+            "https_certificate_why": "The HTTPS request could not verify the certificate. The exception alone does not establish whether the cause is an expired certificate, hostname mismatch or a trust configuration problem.",
+            "https_certificate_action": "Check the device date and time and the service certificate or ask the administrator. Keep certificate verification enabled.",
             "https_timeout_title": "TCP port 443 was reachable, but the HTTPS request timed out",
             "https_timeout_why": "The separate TCP check connected, but the HTTPS request reached its time limit.",
             "https_timeout_action": "Try again. If only this service keeps timing out, check its status.",
@@ -169,6 +175,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_failed_title": "TCP-порт 443 доступен, но запрос HTTPS завершился ошибкой",
             "https_failed_why": "DNS определил адрес, и проверка TCP подключилась к серверу, но запрос HTTPS не удался.",
             "https_failed_action": "Проверьте дату и время на устройстве, настройки HTTPS-прокси и состояние сервиса.",
+            "https_certificate_title": "TCP-порт 443 доступен, но проверка сертификата HTTPS не удалась",
+            "https_certificate_why": "При запросе HTTPS не удалось проверить сертификат. Само исключение не определяет, истёк ли срок сертификата, не совпадает ли имя или есть ли проблема с настройками доверия.",
+            "https_certificate_action": "Проверьте дату и время устройства и сертификат сервиса или обратитесь к администратору. Не отключайте проверку сертификатов.",
             "https_timeout_title": "TCP-порт 443 доступен, но истекло время ожидания запроса HTTPS",
             "https_timeout_why": "Отдельная проверка TCP установила соединение, но время ожидания запроса HTTPS истекло.",
             "https_timeout_action": "Повторите попытку. Если время ожидания истекает только у этого сервиса, проверьте его состояние.",
@@ -258,6 +267,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_failed_title": "TCP-порти 443 дастрас буд, аммо дархости HTTPS ноком шуд",
             "https_failed_why": "DNS суроғаи сомонаро ёфт ва санҷиши TCP пайваст шуд, вале дархости HTTPS муваффақ нашуд.",
             "https_failed_action": "Сана ва вақти дастгоҳ, танзимоти проксии HTTPS ва ҳолати хадамотро санҷед.",
+            "https_certificate_title": "TCP-порти 443 дастрас буд, аммо тасдиқи сертификати HTTPS ноком шуд",
+            "https_certificate_why": "Дархости HTTPS сертификатро тасдиқ карда натавонист. Танҳо ин хато нишон намедиҳад, ки муҳлати сертификат гузаштааст, номи мизбон номувофиқ аст ё танзимоти эътимод мушкил дорад.",
+            "https_certificate_action": "Сана ва вақти дастгоҳ ва сертификати хадамотро санҷед ё ба мудир муроҷиат кунед. Санҷиши сертификатро хомӯш накунед.",
             "https_timeout_title": "TCP-порти 443 дастрас буд, аммо муҳлати интизории дархости HTTPS ба охир расид",
             "https_timeout_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо муҳлати интизории дархости HTTPS ба охир расид.",
             "https_timeout_action": "Санҷишро такрор кунед. Агар ин ҳолат танҳо барои ҳамин хадамот такрор шавад, вазъи онро санҷед.",
@@ -353,7 +365,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         if not tcp.get("open"):
             reason = "tcp_failed"
         else:
-            reason = "https_timeout" if https_timed_out else "https_failed"
+            reason = ("https_certificate" if https_certificate_failed else
+                      "https_timeout" if https_timed_out else "https_failed")
         findings.append({
             "title": messages[f"{reason}_title"],
             "why": messages[f"{reason}_why"],
