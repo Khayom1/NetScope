@@ -67,6 +67,20 @@ async function run(body,ok=true,status=ok?200:400){
   assert.equal(okay.ctx.completed.data,partial);
  }
 
+ // The service preserves the submitted trimmed host. Older replies may
+ // omit the label, but an explicit contradictory label cannot be shared.
+ const matched={...report,host:"fixture.invalid"};
+ const confirmed=await run({ok:true,action:"diagnose",result:matched});
+ assert.equal(confirmed.renders,1);assert.equal(confirmed.shares,1);
+ assert.equal(confirmed.ctx.completed.data,matched);
+ for(const host of ["other.invalid","",null,12,true,[],{}, " fixture.invalid "]){
+  const mismatch=await run({ok:true,action:"diagnose",result:{...report,host}});
+  assert.equal(mismatch.renders,0);assert.equal(mismatch.shares,0);
+  assert.equal(mismatch.ctx.completed.kind,"error");
+  assert.equal(mismatch.ctx.completed.reason,"invalidReply");
+  assert.equal(mismatch.ctx.completed.detail,"");
+  assert.equal(mismatch.ctx.reportLanguage,"");
+ }
  const withFindings={...report,findings:[{title:"Local finding",why:"Reason",action:"Try this"}]};
  const okay=await run({ok:true,result:withFindings});
  assert.equal(okay.renders,1);assert.equal(okay.shares,1);

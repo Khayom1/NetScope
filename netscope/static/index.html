@@ -1508,9 +1508,12 @@ async function diagnose(){
   // An absent checks map means unavailable measurements; a scalar or array
   // is not a valid map and must not become a shareable diagnosis.
   // A success envelope cannot include an error or identify another action.
-  // Older replies without an action label remain usable.
+  // Older replies without an action or host label remain usable. A recorded
+  // host must match the exact submitted value; never attach another target
+  // to this result heading, technical export or status-only share.
   if(!response.ok||body?.ok!==true||body.error!=null||(body.action!=null&&body.action!=="diagnose")||
      !body.result||typeof body.result!=="object"||Array.isArray(body.result)||
+     (Object.prototype.hasOwnProperty.call(body.result,"host")&&body.result.host!==host)||
      (body.result.checks!=null&&(typeof body.result.checks!=="object"||Array.isArray(body.result.checks)))||
      !Array.isArray(body.result.findings)||!body.result.findings.every(f=>
       f&&typeof f==="object"&&!Array.isArray(f)&&
