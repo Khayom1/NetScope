@@ -111,6 +111,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_404_action": "Check the URL or open a known working page on the same site.",
             "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
             "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
+            "http_407_why": "The HTTPS response reports that the proxy requires valid authentication for this request. It does not establish that the destination service requires sign-in.",
+            "http_407_action": "Check your configured proxy or ask its administrator. NetScope did not attempt proxy authentication.",
             "http_408_why": "The server reported that it did not receive a complete request in time. NetScope did receive an HTTPS response; this is not the same as its local HTTPS timeout.",
             "http_408_action": "Try again later. If the response recurs, check the service's status; the response alone does not identify which part of the path delayed the request.",
             "http_429_why": "The server reported too many requests in a short time. HTTPS responded, but the service limited this request.",
@@ -207,6 +209,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_404_action": "Проверьте URL или откройте другую страницу сайта, которая точно работает.",
             "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
             "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
+            "http_407_why": "Ответ HTTPS сообщает, что прокси требует действительной аутентификации для этого запроса. Это не означает, что целевой сервис требует входа в аккаунт.",
+            "http_407_action": "Проверьте настройки прокси или обратитесь к его администратору. NetScope не пытался аутентифицироваться на прокси.",
             "http_408_why": "Сервер сообщил, что не получил полный запрос вовремя. NetScope получил ответ HTTPS; это не то же самое, что локальное истечение времени ожидания HTTPS.",
             "http_408_action": "Повторите попытку позже. Если ответ повторяется, проверьте состояние сервиса; сам ответ не показывает, на каком участке возникла задержка.",
             "http_429_why": "Сервер сообщил, что за короткое время поступило слишком много запросов. Ответ HTTPS получен, но сервис ограничил запрос.",
@@ -303,6 +307,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_404_action": "Суроғаи саҳифаро санҷед ё саҳифаи дигари сомонаро, ки кор мекунад, кушоед.",
             "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
             "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
+            "http_407_why": "Ҷавоби HTTPS хабар медиҳад, ки прокси барои ин дархост аутентификатсияи дуруст талаб мекунад. Ин нишон намедиҳад, ки хадамоти мақсаднок воридшавӣ талаб мекунад.",
+            "http_407_action": "Танзимоти проксиро санҷед ё ба мудири он муроҷиат кунед. NetScope кӯшиши аутентификатсия дар проксиро накард.",
             "http_408_why": "Сервер хабар дод, ки дархости пурраро сари вақт нагирифт. NetScope ҷавоби HTTPS гирифт; ин аз анҷоми муҳлати интизории маҳаллии HTTPS фарқ мекунад.",
             "http_408_action": "Баъдтар такрор кунед. Агар ҷавоб такрор шавад, вазъи хадамотро санҷед; танҳо ҷавоб нишон намедиҳад, ки таъхир дар кадом қисми роҳ ба вуҷуд омад.",
             "http_429_why": "Сервер хабар дод, ки дар муддати кӯтоҳ дархостҳо аз ҳад зиёд буданд. Ҷавоби HTTPS расид, вале хадамот дархостро маҳдуд кард.",
@@ -412,6 +418,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         elif code == 405:
             # The check uses HEAD; a 405 does not tell us whether a regular page load works.
             why, action = "http_405_why", "http_405_action"
+        elif code == 407:
+            why, action = "http_407_why", "http_407_action"
         elif code == 408:
             why, action = "http_408_why", "http_408_action"
         elif code == 429:
