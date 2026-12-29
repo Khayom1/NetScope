@@ -15,7 +15,7 @@ const html=fs.readFileSync(process.argv[1],"utf8");
 const start=html.indexOf("async function diagnose(){");
 const end=html.indexOf('$("language").addEventListener',start);
 assert.ok(start>=0&&end>start);
-async function run(body,ok=true){
+async function run(body,ok=true,status=ok?200:400){
  const nodes={},$=id=>nodes[id]??={value:"fixture.invalid",style:{},attrs:{},
   getAttribute(k){return this.attrs[k]},setAttribute(k,v){this.attrs[k]=v},
   removeAttribute(k){delete this.attrs[k]},replaceChildren(){},focus(){}};
@@ -26,7 +26,7 @@ async function run(body,ok=true){
   clearHostError(){},clearResultContents(){},showChecking(){},showCompleted(){},
   setActionLabel(){},node(){return {}},showStatusOnly(){shares++},
   render(data){renders++;ctx.completed={kind:"result",data}},
-  async fetch(){requests++;return {ok,status:200,json:async()=>body}}};
+  async fetch(){requests++;return {ok,status,json:async()=>body}}};
  vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
  await ctx.diagnose();
  assert.equal(requests,1);
@@ -59,6 +59,26 @@ async function run(body,ok=true){
  const okay=await run({ok:true,result:withFindings});
  assert.equal(okay.renders,1);assert.equal(okay.shares,1);
  assert.equal(okay.ctx.completed.data,withFindings);
+ for(const [body,goodHttp,status] of [
+  [{ok:true,result:null,error:"synthetic malformed detail"},true,200],
+  [{ok:false,error:"synthetic contradictory detail"},true,200],
+  [{ok:true,result:report,error:"synthetic contradictory detail"},false,500],
+  [{error:"synthetic missing marker"},false,400],
+  [{ok:"false",error:"synthetic nonboolean marker"},false,400],
+  [{ok:true,error:"fixture"},false,429],
+ ]){
+  const invalid=await run(body,goodHttp,status);
+  assert.equal(invalid.renders,0);assert.equal(invalid.shares,0);
+  assert.equal(invalid.ctx.completed.reason,"invalidReply");
+  assert.equal(invalid.ctx.completed.detail,"");
+  assert.equal(invalid.ctx.completed.messageNode.lang,undefined);
+ }
+ const actualError=await run({ok:false,error:"Invalid request."},false,400);
+ assert.equal(actualError.ctx.completed.detail,"Invalid request.");
+ assert.equal(actualError.ctx.completed.messageNode.lang,"en");
+ const rate=await run({ok:false,error:"fixture"},false,429);
+ assert.equal(rate.ctx.completed.reason,"rateLimited");
+ assert.equal(rate.ctx.completed.detail,"");
  const failed=await run({ok:true,result:report},false);
  assert.equal(failed.renders,0);assert.equal(failed.shares,0);
 })().catch(e=>{console.error(e);process.exitCode=1});

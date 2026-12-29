@@ -122,11 +122,13 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         re.IGNORECASE,
     )
     windows_rtt = re.search(
-        r"Minimum\s*=\s*([\d.]+)\s*ms\b.*?"
-        r"Maximum\s*=\s*([\d.]+)\s*ms\b.*?"
-        r"Average\s*=\s*([\d.]+)\s*ms\b",
+        # A native English Windows summary is one comma-separated group;
+        # never combine independent lines or text into a synthetic timing.
+        r"\bMinimum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
+        r"Maximum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
+        r"Average[ \t]*=[ \t]*([\d.]+)[ \t]*ms\b",
         output,
-        re.IGNORECASE | re.DOTALL,
+        re.IGNORECASE,
     )
     def measurements(groups, keys):
         if groups is None:

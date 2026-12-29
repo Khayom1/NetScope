@@ -1482,8 +1482,12 @@ async function diagnose(){
      !Array.isArray(body.result.findings)||!body.result.findings.every(f=>
       f&&typeof f==="object"&&!Array.isArray(f)&&
       ["title","why","action"].every(key=>typeof f[key]==="string"))){
-   if(response.status===429&&body?.error===serviceRateLimitMessage)reason="rateLimited";
-   else if(typeof body?.error==="string"&&body.error.trim())detail=body.error;
+   // Only a coherent HTTP/API failure envelope may supply service prose.
+   // A malformed success response always uses the fixed local guidance.
+   if(!response.ok&&body?.ok===false){
+    if(response.status===429&&body.error===serviceRateLimitMessage)reason="rateLimited";
+    else if(typeof body.error==="string"&&body.error.trim())detail=body.error;
+   }
   }else{
    render(body.result,requestLanguage);
    succeeded=true;

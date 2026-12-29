@@ -213,6 +213,32 @@ be recorded. On older revisions, check the raw summary before relying
 on a parsed percentage. A localized Web display is not a promise
 that every native terminal language is parsed.
 
+### Read only a coherent native timing group
+
+The parser recognizes these existing English-language timing summaries
+without adding a new measurement:
+
+| Native summary example | Recorded timing fields |
+| --- | --- |
+| `round-trip min/avg/max = 1/2/3 ms` | Minimum 1, average 2, maximum 3 ms |
+| `rtt min/avg/max/mdev = 1/2/3/0.5 ms` | The same three timings; mdev is not a separate report field |
+| `round-trip min/avg/max/stddev = 1/2/3/0.5 ms` | The same three timings; stddev is not a separate report field |
+| `Minimum = 1ms, Maximum = 3ms, Average = 2ms` | The same three timings in the Windows field order |
+
+Recent stricter parsers require the Linux/macOS summary header to match
+the number of timing values. A declared mdev or stddev needs a valid
+finite fourth number; an unlabeled fourth value or a missing declared
+value is not accepted. The Windows summary must be a single
+comma-separated group, not a combination of separate lines or unrelated
+text. Older revisions may extract some values from such malformed
+summaries.
+
+Do not infer a minimum, average or maximum from an incomplete group.
+A separately valid loss percentage can still be reported. This does not
+change what ping sends, its native return code, or the original decoded
+output. It also does not establish support for every native language or
+utility version. The examples above are synthetic, not a live measurement.
+
 If native ping output cannot be decoded at all, current source reports
 that local error, without a packet-loss or round-trip measurement. The
 DNS, TCP and HTTPS observations are still available; no retry is issued
