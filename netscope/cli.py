@@ -113,18 +113,18 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 def parse_ping_output(output: str) -> dict[str, Any]:
     """Parse common Linux, macOS and Windows ping summary formats."""
     loss = re.search(
-        r"(?<![\d.+-])([\d.]+)%\s*(?:packet\s+loss|loss)", output, re.IGNORECASE
+        r"(?<![\d.+-])([\d.]+)%\s*(?:packet\s+loss|loss)\b", output, re.IGNORECASE
     )
     rtt = re.search(
         r"(?:rtt|round-trip)\s+min/avg/max(?:/(?:mdev|stddev))?\s*=\s*"
-        r"([\d.]+)/([\d.]+)/([\d.]+)",
+        r"([\d.]+)/([\d.]+)/([\d.]+)(?:/[\d.]+)?\s*ms\b",
         output,
         re.IGNORECASE,
     )
     windows_rtt = re.search(
-        r"Minimum\s*=\s*([\d.]+)\s*ms.*?"
-        r"Maximum\s*=\s*([\d.]+)\s*ms.*?"
-        r"Average\s*=\s*([\d.]+)\s*ms",
+        r"Minimum\s*=\s*([\d.]+)\s*ms\b.*?"
+        r"Maximum\s*=\s*([\d.]+)\s*ms\b.*?"
+        r"Average\s*=\s*([\d.]+)\s*ms\b",
         output,
         re.IGNORECASE | re.DOTALL,
     )
