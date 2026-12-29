@@ -441,6 +441,17 @@ from such diagnostic prose, so inspect the original decoded output.
 A newer parser can still retain an independent native summary on another
 line. Neither the original exit code nor the raw text is rewritten.
 
+More recent versions also validate the end of the loss summary.
+`3 packets transmitted, 2 received, 33.3% packet loss, time 2000ms`
+is a recognized native Linux summary; the time suffix is not reply RTT.
+`(25% loss),` is a supported Windows-style fragment. But
+`100% packet loss expected` is a prediction, not measured loss, and
+`Packets: Sent = 4, Received = 0, Lost = 4 (100% loss`
+has an unclosed parenthesis. Do not use either as evidence of total loss.
+Older versions may extract those incomplete or trailing-text percentages;
+check the decoded output and the parser version. An independently valid
+summary on another line still retains its own measured evidence.
+
 ### Read only a coherent native timing group
 
 The parser recognizes these existing English-language timing summaries
