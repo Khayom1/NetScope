@@ -143,3 +143,31 @@ class ReportFailureDocsTests(unittest.TestCase):
                 self.assertIn(f"`{native}`", section)
                 self.assertEqual(parse_ping_output(native), expected)
         self.assertEqual(parse_ping_output("synthetic native error"), {})
+
+    def test_ipv6_documentation_distinguishes_dns_and_tcp_observations(self):
+        from netscope.cli import ipv6_check
+        text = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = text.split("### Read a standalone IPv6 result")[1].split("### Browser report handling")[0]
+        for phrase in (
+            "IPv6 TCP connection timed out",
+            "IPv6 TCP connection failed",
+            "IPv6 DNS lookup failed without an error description",
+            "does not establish that no IPv6 DNS records exist",
+            "not every address or the cause of the entire failure",
+        ):
+            self.assertIn(phrase, section.replace("\n", " "))
+        with patch("netscope.cli.dns_lookup", return_value={"ok": False, "error": "fixture DNS failure"}), \
+             patch("netscope.cli.socket.create_connection") as connection:
+            result = ipv6_check("fixture.test")
+            connection.assert_not_called()
+            self.assertEqual(result["dns_error"], "fixture DNS failure")
+            self.assertFalse(result["dns_available"])
+        with patch("netscope.cli.dns_lookup", return_value={
+            "ok": True, "addresses": ["2001:db8::1", "2001:db8::2"],
+        }), patch("netscope.cli.socket.create_connection",
+                  side_effect=[OSError("fixture first"), OSError("fixture last")]) as connection:
+            result = ipv6_check("fixture.test")
+            self.assertEqual(connection.call_count, 2)
+            self.assertTrue(result["dns_available"])
+            self.assertFalse(result["connectivity_available"])
+            self.assertEqual(result["error"], "fixture last")

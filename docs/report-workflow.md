@@ -343,6 +343,31 @@ include native exception details: inspect old full reports before sharing.
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
 
+### Read a standalone IPv6 result
+
+The existing `ipv6` command first looks up IPv6 addresses, then attempts
+TCP port 443 on the returned addresses until one connects. A successful
+TCP connection is not a TLS or HTTP page test.
+
+| Recorded fields | Interpretation |
+| --- | --- |
+| `dns_available: false` | The IPv6 lookup did not return addresses; read `dns_error`. No TCP attempt was made. |
+| `dns_available: true`, `connectivity_available: false` | IPv6 addresses were found, but none of the existing TCP attempts connected. Read `error`. |
+| `dns_available: true`, `connectivity_available: true` | The address in `tested_address` connected to TCP port 443; other returned addresses may not have been tested. |
+
+If multiple TCP attempts failed, the error field describes the last
+attempt, not every address or the cause of the entire failure. A revision
+with empty-error handling reports `IPv6 TCP connection timed out` when a
+native timeout provides no message, and `IPv6 TCP connection failed` when
+another native connection error has no message. A blank resolver error
+becomes `IPv6 DNS lookup failed without an error description`, which
+does not establish that no IPv6 DNS records exist. Older revisions may
+show an empty error field. Nonempty native error text is preserved.
+
+These fields neither certify general IPv6 access nor establish that a
+website is unavailable. They do not add retries, ports, or probes. Keep
+raw addresses and native errors private unless reviewed for sharing.
+
 ### Browser report handling
 
 - In the target input, press Enter once to start a diagnosis. Recent source
