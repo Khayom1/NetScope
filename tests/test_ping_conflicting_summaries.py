@@ -69,3 +69,32 @@ class ConflictingPingSummariesTests(unittest.TestCase):
                 self.assertEqual(report["output"], native)
                 self.assertEqual(report["returncode"], 1)
                 self.assertFalse(report["ok"])
+
+    def test_cli_uses_native_loss_lines_not_quoted_diagnostic_examples(self):
+        cases = (
+            ('warning: "100% packet loss"', {}),
+            ('error: Packets: Sent = 4, Received = 0, Lost = 4 (100% loss)', {}),
+            ('error: 3 packets transmitted, 0 received, 100% packet loss\n'
+             '3 packets transmitted, 2 received, +1 errors, 33.3% packet loss, time 20ms',
+             {"packet_loss_percent": 33.3}),
+            ('4 packets transmitted, 4 packets received, +1 duplicates, 0.0% packet loss',
+             {"packet_loss_percent": 0.0}),
+            ('    Packets: Sent = 4, Received = 3, Lost = 1 (25% loss),',
+             {"packet_loss_percent": 25.0}),
+        )
+        for native, expected in cases:
+            with (
+                self.subTest(native=native),
+                patch("sys.argv", ["netscope", "ping", "fixture.test", "--json"]),
+                patch("netscope.cli.platform.system", return_value="Linux"),
+                patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                    stdout=native, stderr="", returncode=1)) as run,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                main()
+                run.assert_called_once()
+                report = json.loads(out.getvalue())
+                self.assertEqual(report["statistics"], expected)
+                self.assertEqual(report["output"], native.strip())
+                self.assertEqual(report["returncode"], 1)
+                self.assertFalse(report["ok"])
