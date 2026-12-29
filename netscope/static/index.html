@@ -72,11 +72,13 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}.primary:disabled{opacity:.
  .wrap{max-width:none;padding:0}
  .top,.hero{margin-bottom:12px}
  .hero h1{font-size:26px;letter-spacing:0}
- .top-tools,.host-label,.hostrow,.host-error,.language-fallback,.result-draft,.clear-result,.download-report,.select-report,.download-note,.download-status,#statusOnly{display:none!important}
+ .top-tools,.host-label,.hostrow,.host-error,.language-fallback,.result-draft,.clear-result,.download-report,.select-report,#rawSelectionNote,.download-status,#statusOnly{display:none!important}
  #result[aria-busy="false"]~.grid{display:none}
  .resultbox{border:0;padding:0}
  .tag{border:1px solid currentColor}
  .check,.finding{break-inside:avoid}
+ /* Keep the technical JSON privacy notice when the user prints an open report. */
+ #details[open]:not([hidden]) #downloadNote{display:block;color:var(--text);break-after:avoid}
  #details>summary{min-block-size:0;padding-block:4px}
  .raw{font-size:10pt}
 }

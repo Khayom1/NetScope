@@ -45,6 +45,22 @@ class StaticWebAccessibilityTests(unittest.TestCase):
         self.nodes = markup.nodes
         self.ids = {node["attrs"]["id"]: node for node in self.nodes if "id" in node["attrs"]}
 
+    def test_print_keeps_open_technical_report_privacy_warning(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        html = page.read_text(encoding="utf-8")
+        rules = html.split("@media print{", 1)[1].split("</style>", 1)[0]
+        hidden = next(line.split("{", 1)[0].strip().split(",")
+                      for line in rules.splitlines() if "display:none!important" in line)
+        self.assertIn("#rawSelectionNote", hidden)
+        self.assertIn(".download-report", hidden)
+        self.assertIn("#statusOnly", hidden)
+        self.assertNotIn("#downloadNote", hidden)
+        self.assertNotIn(".download-note", hidden)
+        self.assertIn("#details[open]:not([hidden]) #downloadNote{display:block", rules)
+        self.assertIn("network addresses", "".join(self.ids["downloadNote"]["text"]))
+        self.assertEqual(self.ids["downloadReport"]["attrs"]["aria-describedby"], "downloadNote")
+        self.assertIn("hidden", self.ids["details"]["attrs"])
+
     def test_static_ids_and_accessible_relationships_resolve_once(self):
         ids = Counter(node["attrs"]["id"] for node in self.nodes if "id" in node["attrs"])
         self.assertTrue(ids)
