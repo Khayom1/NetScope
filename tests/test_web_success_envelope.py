@@ -7,7 +7,7 @@ from pathlib import Path
 
 class WebSuccessEnvelopeTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node needed for isolated UI test")
-    def test_requires_literal_success_and_report_object(self):
+    def test_requires_literal_success_and_well_formed_findings(self):
         page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
         script = r'''
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
@@ -37,7 +37,14 @@ async function run(body,ok=true){
 (async()=>{
  for(const body of [null,{}, {ok:"true",result:{}}, {ok:1,result:{}},
   {ok:true,result:null}, {ok:true,result:[]}, {ok:true,result:"report"},
-  {ok:true,result:7}, {ok:true}]){
+  {ok:true,result:7}, {ok:true},
+  {ok:true,result:{status:"healthy",checks:{}}},
+  {ok:true,result:{status:"healthy",findings:null}},
+  {ok:true,result:{status:"healthy",findings:{}}},
+  {ok:true,result:{status:"healthy",findings:[null]}},
+  {ok:true,result:{status:"healthy",findings:[{title:"valid",why:"valid",action:"valid"},{}]}},
+  {ok:true,result:{status:"healthy",findings:[{title:"valid",why:12,action:"valid"}]}},
+  {ok:true,result:{status:"healthy",findings:[{title:"valid",why:"valid",action:["bad"]}]}}]){
   const result=await run(body);
   assert.equal(result.renders,0);assert.equal(result.shares,0);
   assert.equal(result.ctx.completed.kind,"error");
@@ -48,6 +55,10 @@ async function run(body,ok=true){
  const result=await run({ok:true,result:report});
  assert.equal(result.renders,1);assert.equal(result.shares,1);
  assert.equal(result.ctx.completed.data,report);
+ const withFindings={...report,findings:[{title:"Local finding",why:"Reason",action:"Try this"}]};
+ const okay=await run({ok:true,result:withFindings});
+ assert.equal(okay.renders,1);assert.equal(okay.shares,1);
+ assert.equal(okay.ctx.completed.data,withFindings);
  const failed=await run({ok:true,result:report},false);
  assert.equal(failed.renders,0);assert.equal(failed.shares,0);
 })().catch(e=>{console.error(e);process.exitCode=1});

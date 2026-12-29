@@ -1476,7 +1476,12 @@ async function diagnose(){
   const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang:requestLanguage})});
   reason="invalidReply";
   const body=await response.json();
-  if(!response.ok||body?.ok!==true||!body.result||typeof body.result!=="object"||Array.isArray(body.result)){
+  // Do not present a missing/malformed findings collection as an empty
+  // successful report or stringify invalid prose into the visible result.
+  if(!response.ok||body?.ok!==true||!body.result||typeof body.result!=="object"||Array.isArray(body.result)||
+     !Array.isArray(body.result.findings)||!body.result.findings.every(f=>
+      f&&typeof f==="object"&&!Array.isArray(f)&&
+      ["title","why","action"].every(key=>typeof f[key]==="string"))){
    if(response.status===429&&body?.error===serviceRateLimitMessage)reason="rateLimited";
    else if(typeof body?.error==="string"&&body.error.trim())detail=body.error;
   }else{
