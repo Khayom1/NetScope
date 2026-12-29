@@ -911,3 +911,39 @@ class SmartDiagnosisTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SuccessfulPingWithoutMeasurementsTests(unittest.TestCase):
+    def test_native_zero_exit_without_parsed_summary_is_reported_separately(self):
+        expected = {
+            "en": "Ping measurements unavailable",
+            "ru": "Измерения ping недоступны",
+            "tg": "Ченакҳои ping дастрас нестанд",
+        }
+        for lang, title in expected.items():
+            for sample in ("", "synthetic untranslated native summary"):
+                with (
+                    self.subTest(lang=lang, sample=sample),
+                    patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.urlopen") as urlopen,
+                    patch("netscope.cli.platform.system", return_value="Linux"),
+                    patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                        stdout=sample, stderr="", returncode=0)) as ping,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    urlopen.return_value.__enter__.return_value.status = 200
+                    cli.main()
+                    ping.assert_called_once()
+                    urlopen.assert_called_once()
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertEqual(result["checks"]["ping"], {
+                        "host": "fixture.test", "ok": True, "returncode": 0,
+                        "statistics": {}, "output": sample,
+                    })
+                    self.assertEqual(len(result["findings"]), 2)
+                    self.assertEqual(result["findings"][-1]["title"], title)
+                    if sample:
+                        self.assertNotIn(sample, result["findings"][-1]["why"])
