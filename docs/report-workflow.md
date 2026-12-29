@@ -123,6 +123,24 @@ recorded status code. Do not infer the cause of a blank native error or
 use either message as evidence of the destination's permanent state.
 No automatic retry or extra request is added.
 
+### Read a certificate verification failure
+
+When DNS and the separate direct TCP check succeed but the HTTPS HEAD
+request fails with a typed certificate verification error, newer Smart
+diagnosis revisions explain the failure separately in English, Russian
+and Tajik. Older revisions may retain only generic HTTPS failure guidance.
+The recorded HTTPS object remains `checked: true`, `ok: false`, with
+`error` and no `status_code`; this is not a received HTTP error response.
+The raw description can contain private details; a phrase in that string
+alone does not establish the typed certificate error on older reports.
+
+The failure does not identify which certificate or trust problem occurred.
+Check that the device date and time are correct, inspect the service's
+certificate through normal verified access or contact its administrator.
+Keep certificate verification enabled. NetScope makes the same single
+HEAD request with normal certificate verification; it does not downgrade
+to unverified HTTPS or retry to obtain a response.
+
 If the browser cannot contact the local NetScope service, check that the
 server is still running and the browser is on the same device. If local
 response parsing fails, reload the page. Neither local-service message

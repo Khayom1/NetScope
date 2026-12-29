@@ -1250,8 +1250,13 @@ function showCompleted(t){
   const values=$("checks").querySelectorAll(".check dd");
   checkLabels.forEach(([key],i)=>{
    const value=data.checks?.[key]||{},recorded=key==="tcp_443"?value.open:value.ok;
-   values[i].textContent=key==="ping"?pingStatus(value,t):recorded===true?t.passed:
+   const outcome=key==="ping"?pingStatus(value,t):recorded===true?t.passed:
     recorded===false?t.failed:t.checkUnavailable;
+   // An HTTPS check can receive an HTTP error response and still establish
+   // reachability. Display its recorded numeric code separately from the outcome.
+   const code=value.status_code;
+   const httpCode=key==="https"&&Number.isInteger(code)&&code>=100&&code<=599?" · HTTP "+code:"";
+   values[i].textContent=outcome+httpCode;
   });
   $("findings").querySelectorAll(".finding b").forEach(label=>{label.textContent=t.try});
   $("findings").querySelectorAll(".findings-empty").forEach(note=>{note.textContent=t.noFindings});

@@ -61,6 +61,25 @@ for(const lang of Object.keys(ctx.packs)){
  ctx.showCompleted(t);
  assert.deepEqual(cells.slice(0,3).map(cell=>cell.textContent),[t.passed,t.failed,t.failed]);
  assert.equal(cells[3].textContent,"Ping fixture");
+ // A recorded HTTP response is meaningful even when the underlying
+ // reachability outcome is unavailable or false; never infer a status.
+ for(const [ok,expected] of [[true,t.passed],[false,t.failed],[undefined,t.checkUnavailable]]){
+  for(const code of [100,200,301,401,429,503,599]){
+   const data={status:"limited",checks:{https:{ok,status_code:code},dns:{ok:true,status_code:503}}};
+   const unchanged=JSON.stringify(data);
+   ctx.completed={kind:"result",data};
+   ctx.showCompleted(t);
+   assert.equal(cells[2].textContent,expected+" · HTTP "+code,lang);
+   assert.equal(cells[0].textContent,t.passed,lang);
+   assert.equal(JSON.stringify(data),unchanged,lang);
+  }
+ }
+ for(const malformed of [undefined,null,99,600,200.5,"401",true,{},[],NaN,Infinity,"private-marker"]){
+  ctx.completed={kind:"result",data:{status:"limited",checks:{https:{ok:true,status_code:malformed}}}};
+  ctx.showCompleted(t);
+  assert.equal(cells[2].textContent,t.passed,lang);
+ }
+
  for(const status of ["healthy","limited","problem"]){
   ctx.completed={kind:"result",data:{status,checks:{}}};
   ctx.showCompleted(t);
