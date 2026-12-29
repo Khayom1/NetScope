@@ -1476,7 +1476,7 @@ async function diagnose(){
   const response=await fetch("/api/run",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"diagnose",host,lang:requestLanguage})});
   reason="invalidReply";
   const body=await response.json();
-  if(!response.ok||!body?.ok){
+  if(!response.ok||body?.ok!==true||!body.result||typeof body.result!=="object"||Array.isArray(body.result)){
    if(response.status===429&&body?.error===serviceRateLimitMessage)reason="rateLimited";
    else if(typeof body?.error==="string"&&body.error.trim())detail=body.error;
   }else{

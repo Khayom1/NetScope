@@ -113,7 +113,7 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 def parse_ping_output(output: str) -> dict[str, Any]:
     """Parse common Linux, macOS and Windows ping summary formats."""
     loss = re.search(
-        r"(?<![\d.+-])([\d.]+)%\s*(?:packet\s+loss|loss)\b", output, re.IGNORECASE
+        r"(?<![\w.,+-])([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%\s*(?:packet\s+loss|loss)\b", output, re.IGNORECASE
     )
     rtt = re.search(
         r"(?:rtt|round-trip)\s+min/avg/max(?:/(?:mdev|stddev))?\s*=\s*"

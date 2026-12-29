@@ -179,6 +179,16 @@ measurement. Timing and loss fields are omitted when unrecognized, not
 converted to another unit. The native return code, raw decoded output,
 check count, and DNS/TCP/HTTPS headline rules are unchanged.
 
+Recent parsers also require a whole native decimal packet-loss token.
+For example, `25.5% packet loss` and `(25% loss)` retain their recorded
+values. A malformed exponent such as `1e2% packet loss` is not 2%,
+and a localized comma decimal such as `12,5% packet loss` is not 5%.
+These unsupported forms leave the loss field absent rather than
+extracting a numeric suffix. A separately valid RTT group can still
+be recorded. On older revisions, check the raw summary before relying
+on a parsed percentage. A localized Web display is not a promise
+that every native terminal language is parsed.
+
 If native ping output cannot be decoded at all, current source reports
 that local error, without a packet-loss or round-trip measurement. The
 DNS, TCP and HTTPS observations are still available; no retry is issued
