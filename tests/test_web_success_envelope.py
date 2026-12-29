@@ -56,7 +56,7 @@ async function run(body,ok=true,status=ok?200:400){
   assert.equal(result.ctx.reportLanguage,"");
  }
  const report={status:"healthy",checks:{},findings:[]};
- const result=await run({ok:true,result:report});
+ const result=await run({ok:true,action:"diagnose",result:report});
  assert.equal(result.renders,1);assert.equal(result.shares,1);
  assert.equal(result.ctx.completed.data,report);
  // Older/missing measurement data is still unavailable, not a failed request.
@@ -73,6 +73,12 @@ async function run(body,ok=true,status=ok?200:400){
  assert.equal(okay.ctx.completed.data,withFindings);
  for(const [body,goodHttp,status] of [
   [{ok:true,result:null,error:"synthetic malformed detail"},true,200],
+  [{ok:true,result:report,error:"synthetic contradictory detail"},true,200],
+  [{ok:true,result:report,error:{message:"synthetic detail"}},true,200],
+  [{ok:true,result:report,error:""},true,200],
+  [{ok:true,result:report,action:"ping"},true,200],
+  [{ok:true,result:report,action:17},true,200],
+  [{ok:true,result:report,action:""},true,200],
   [{ok:false,error:"synthetic contradictory detail"},true,200],
   [{ok:true,result:report,error:"synthetic contradictory detail"},false,500],
   [{error:"synthetic missing marker"},false,400],

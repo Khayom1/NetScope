@@ -665,6 +665,37 @@ class SmartDiagnosisTests(unittest.TestCase):
                     self.assertIn("100%", result["findings"][1]["why"])
                     self.assertIn("HTTPS", result["findings"][1]["action"])
 
+    def test_cli_retains_reply_measurements_from_failed_ping_command(self):
+        cases = (
+            ("rtt min/avg/max/mdev = 100/175/250/75 ms",
+             {"min_ms": 100.0, "avg_ms": 175.0, "max_ms": 250.0}, True),
+            ("0% packet loss", {"packet_loss_percent": 0.0}, False),
+            ("0% packet loss\nrtt min/avg/max/mdev = 4/5/6/1 ms",
+             {"packet_loss_percent": 0.0, "min_ms": 4.0, "avg_ms": 5.0,
+              "max_ms": 6.0}, False),
+        )
+        expected = {
+            "en": ("Ping reported measurements despite an error", "Ping latency is high"),
+            "ru": ("Ping сообщил измерения, несмотря на ошибку", "Высокая задержка Ping"),
+            "tg": ("Ping бо вуҷуди хато ченакҳоро хабар дод", "Таъхири Ping баланд аст"),
+        }
+        for lang, (title, latency_title) in expected.items():
+            for sample, stats, high in cases:
+                with self.subTest(lang=lang, sample=sample):
+                    result = self._cli_with_ping_summary(lang, 2, sample)
+                    self.assertEqual(result["status"], "healthy")
+                    ping = result["checks"]["ping"]
+                    self.assertFalse(ping["ok"])
+                    self.assertEqual(ping["returncode"], 2)
+                    self.assertEqual(ping["statistics"], stats)
+                    self.assertEqual(ping["output"], sample)
+                    findings = result["findings"][1:]
+                    self.assertEqual([item["title"] for item in findings],
+                                     [title] + ([latency_title] if high else []))
+                    self.assertIn("HTTPS", findings[0]["action"])
+                    if high:
+                        self.assertIn("175.0", findings[1]["why"])
+
     def test_cli_separates_inconclusive_ping_from_measured_packet_loss(self):
         sample = "ping: fixture command error (no summary)"
         expected = {

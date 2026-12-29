@@ -199,6 +199,33 @@ even if that summary includes a zero-valued or nonzero timing group.
 The decoded native output is retained for inspection. Older revisions
 may still show both; do not interpret those timings as measured latency.
 
+### Separate a native command error from its recorded measurements
+
+The native exit code and the parsed summary describe different things.
+`checks.ping.ok` records whether the native utility returned zero, not
+whether every packet was received. A nonzero `checks.ping.returncode` does
+not itself establish that no replies arrived.
+
+These synthetic examples all use a nonzero exit code:
+
+| Native summary | What remains recorded |
+| --- | --- |
+| `100% packet loss` | Reported total loss; no reply timing. |
+| `25% packet loss` | Reported partial loss; some replies arrived. |
+| `0% packet loss` | Reported zero loss, but the native command still failed. |
+| `rtt min/avg/max/mdev = 100/175/250/75 ms` | Recorded reply timings; loss percentage unavailable. |
+| No recognized summary | No recorded loss or timing; inconclusive command failure. |
+
+Revisions that preserve measured summaries despite command failure show
+a separate finding for zero loss or valid RTT on a nonzero exit when
+partial loss has not been established. If the recorded average exceeds
+150 ms, the latency finding is also available. This is not a successful
+command claim, and missing loss must not be read as 0%. Older revisions
+can describe these cases inaccurately as no replies; compare the raw
+summary and source revision. The DNS/TCP/HTTPS diagnosis headline is
+unchanged. Use the original recorded results, and do not retry solely
+because this table contains an example.
+
 The Web ping card is a compact human presentation, not a replacement for
 `checks.ping.statistics.packet_loss_percent`. Recent revisions display
 a nonzero partial loss below 0.01% as less than 0.01%, and a partial loss
