@@ -547,6 +547,36 @@ class SmartDiagnosisTests(unittest.TestCase):
                     if is_timeout:
                         self.assertIn(retry, finding["action"])
 
+    def test_cli_explains_blank_native_https_failures_without_guessing(self):
+        cases = (
+            (TimeoutError(), "HTTPS request timed out", True),
+            (URLError(TimeoutError()), "HTTPS request timed out", True),
+            (OSError(" \t"), "HTTPS request failed without an error description", False),
+            (URLError(""), "HTTPS request failed without an error description", False),
+            (URLError(None), "HTTPS request failed without an error description", False),
+            (OSError("native fixture detail"), "native fixture detail", False),
+        )
+        for failure, expected, timed_out in cases:
+            with (
+                self.subTest(failure=failure),
+                patch("sys.argv", ["netscope", "diagnose", "fixture.test", "--lang", "en", "--json"]),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)) as dns,
+                patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                patch("netscope.smart.urlopen", side_effect=failure) as fetch,
+                redirect_stdout(io.StringIO()) as out,
+            ):
+                cli.main()
+                result = json.loads(out.getvalue())
+                self.assertEqual(result["status"], "limited")
+                self.assertEqual(result["checks"]["https"], {
+                    "checked": True, "ok": False, "error": expected,
+                })
+                self.assertIn("timed out" if timed_out else "HTTPS failed",
+                              result["findings"][0]["title"])
+                for attempt in (dns, tcp, ping, fetch):
+                    attempt.assert_called_once()
+
     def test_cli_explains_https_response_despite_failed_direct_tcp_check(self):
         host = "fixture.test"
         expected = {
