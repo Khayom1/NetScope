@@ -82,6 +82,19 @@ missing fields. Check the actual report and source revision when in doubt.
   is a received response reporting a gateway timeout, not NetScope's own
   wait for a response timing out.
 
+Read `checks.https.error` when the existing HEAD attempt fails without
+an HTTP response. Newer source revisions use
+`HTTPS request timed out` for a typed timeout with no native description,
+and `HTTPS request failed without an error description` for another
+failure with an empty description. These are English fallback messages
+in the raw report, not new HTTP status codes. Earlier versions may
+record an empty string. A nonempty native description is retained up to
+240 characters; it is not automatically redacted. These failures have
+`ok: false` and no `status_code`; a received HTTP 504 instead has a
+recorded status code. Do not infer the cause of a blank native error or
+use either message as evidence of the destination's permanent state.
+No automatic retry or extra request is added.
+
 If the browser cannot contact the local NetScope service, check that the
 server is still running and the browser is on the same device. If local
 response parsing fails, reload the page. Neither local-service message
