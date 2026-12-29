@@ -317,3 +317,39 @@ class ReportFailureDocsTests(unittest.TestCase):
                 self.assertEqual(result["returncode"], 0)
                 self.assertEqual(result["statistics"], {})
                 self.assertEqual(result["output"], sample)
+
+    def test_interrupted_ping_guidance_retains_recorded_measurements(self):
+        from types import SimpleNamespace
+        from netscope.cli import ping_host
+
+        guide = (ROOT / "docs/report-workflow.md").read_text(encoding="utf-8")
+        section = guide.split("A negative native return code indicates signal termination on POSIX.")[1]
+        section = section.split("Check the actual `checks.ping.ok` field")[0]
+        for phrase in (
+            "Local ping command was interrupted",
+            "`ok: false` produce **Command interrupted** without measurements",
+            "Measurements recorded; command interrupted",
+            "partial or total loss keeps its percentage",
+            "contradictory or malformed code still cannot confirm interruption",
+            "no extra probe is launched",
+            "may cover only part of the check",
+        ):
+            self.assertIn(phrase, " ".join(section.split()))
+        for output, stats in (
+            ("", {}),
+            ("0% packet loss", {"packet_loss_percent": 0.0}),
+            ("25% packet loss", {"packet_loss_percent": 25.0}),
+            ("100% packet loss", {"packet_loss_percent": 100.0}),
+        ):
+            with (
+                self.subTest(output=output),
+                patch("netscope.cli.platform.system", return_value="Linux"),
+                patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                    stdout=output, stderr="", returncode=-15)) as native,
+            ):
+                result = ping_host("fixture.invalid")
+                native.assert_called_once()
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["returncode"], -15)
+                self.assertEqual(result["statistics"], stats)
+                self.assertEqual(result["output"], output)
