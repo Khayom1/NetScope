@@ -372,7 +372,16 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
         completed = subprocess.run(command, capture_output=True, text=True,
                                    timeout=max_hops * timeout + 5)
         output = completed.stdout.strip() or completed.stderr.strip()
-        return {"host": host, "ok": completed.returncode == 0, "output": output}
+        # A native return code describes command completion, not whether
+        # the destination was reached. Keep it as recorded, including a
+        # negative signal code, without deriving or inventing hop data.
+        result = {"host": host, "ok": completed.returncode == 0,
+                  "returncode": completed.returncode, "output": output}
+        if not output and completed.returncode != 0:
+            result["error"] = ("route trace command was interrupted without output"
+                               if completed.returncode < 0 else
+                               "route trace command failed without output")
+        return result
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "traceroute timed out"}
     except UnicodeError:

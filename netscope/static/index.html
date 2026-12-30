@@ -950,7 +950,13 @@ const interfaceLanguageTag=code=>code==="zh"?"zh-Hans":code==="az"?"az-Latn":cod
 let lang="tg",reportLanguage="";
 let theme="dark";
 const themeChoices=["dark","light","system"];
-const systemLight=matchMedia("(prefers-color-scheme: light)");
+// Appearance is a preference, never a prerequisite for diagnosing.
+// Restricted or older WebViews may not expose a useful media query.
+function readSystemLight(){
+ try{return typeof matchMedia==="function"?matchMedia("(prefers-color-scheme: light)"):null}
+ catch{return null}
+}
+const systemLight=readSystemLight();
 try{
  const saved=localStorage.getItem("netscope-language");
  if(interfaceLocale(saved))lang=saved;
@@ -1134,7 +1140,7 @@ function showChecking(t){
 }
 function applyTheme(){
  const root=document.documentElement;
- root.dataset.theme=theme==="system"?(systemLight.matches?"light":"dark"):theme;
+ root.dataset.theme=theme==="system"?(systemLight?.matches===true?"light":"dark"):theme;
  $("theme").value=theme;
  document.querySelector('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue("--bg").trim();
 }
@@ -1611,8 +1617,17 @@ $("theme").addEventListener("change",e=>{
  applyTheme();
 });
 const followSystemTheme=()=>{if(theme==="system")applyTheme()};
-if(systemLight.addEventListener)systemLight.addEventListener("change",followSystemTheme);
-else systemLight.addListener(followSystemTheme);
+function watchSystemTheme(){
+ // If a platform cannot subscribe, explicit themes and the current
+ // preference remain usable; do not let a listener error stop startup.
+ try{
+  if(typeof systemLight?.addEventListener==="function"){
+   systemLight.addEventListener("change",followSystemTheme);return;
+  }
+ }catch{}
+ try{if(typeof systemLight?.addListener==="function")systemLight.addListener(followSystemTheme)}catch{}
+}
+watchSystemTheme();
 $("diagnose").addEventListener("click",diagnose);
 $("diagnose").addEventListener("keydown",e=>{
  // Native button Enter can generate a click on keydown. Match the target

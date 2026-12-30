@@ -669,6 +669,27 @@ second attempt or fabricated route measurement. They do not include the
 local executable path or raw operating-system error. Older revisions can
 include native exception details: inspect old full reports before sharing.
 
+### Interpret the native route command outcome
+
+Newer revisions retain the native `returncode` in a completed standalone
+`trace --json` result. It describes the utility's outcome, not proof
+that the destination was reached. Older reports may omit the code; do not
+invent it from the output or the `ok` flag.
+
+| Synthetic recorded result | Interpretation |
+| --- | --- |
+| `ok: true`, `returncode: 0`, empty output | The native utility completed successfully but supplied no route text. |
+| `ok: false`, `returncode: 1`, empty output | The utility failed without output; newer revisions supply the fixed error `route trace command failed without output`. |
+| `ok: false`, `returncode: -15`, empty output | A negative native return code indicates interruption by a signal on POSIX systems; newer revisions supply `route trace command was interrupted without output`. |
+| `ok: false`, nonzero code, nonempty output | Keep the recorded partial output for inspection; the code alone does not establish the destination's reachability. |
+
+A launch failure, timeout or decoding failure without a completed
+usable response has no recorded return code in this result. Absence
+means unavailable, not zero. Preserve the original output and do not
+derive hop counts or latency from the exit code. These are synthetic
+examples, not a live route test; no follow-up probe is needed just to
+interpret an existing report.
+
 A slow ping or timeout can increase total diagnosis time. None of these
 fields measures a whole page's download time.
 
