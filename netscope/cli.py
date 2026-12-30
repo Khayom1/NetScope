@@ -127,8 +127,16 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 
 def parse_ping_output(output: str) -> dict[str, Any]:
     """Parse common Linux, macOS and Windows ping summary formats."""
+    # Recognize a native summary line (or its standalone loss fragment),
+    # rather than a percentage quoted in unrelated diagnostic prose.
     loss = re.finditer(
-        r"(?<![\w.,+-])([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b", output, re.IGNORECASE
+        r"^[ \t]*(?:(?:[0-9]+[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
+        r"[0-9]+[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
+        r"(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?),[ \t]*)*|"
+        r"Packets:[ \t]*Sent[ \t]*=[ \t]*[0-9]+,[ \t]*Received[ \t]*=[ \t]*[0-9]+,[ \t]*"
+        r"Lost[ \t]*=[ \t]*[0-9]+[ \t]*\(|\()?"
+        r"([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b",
+        output, re.IGNORECASE | re.MULTILINE,
     )
     # Native timing summaries begin a line; do not interpret quoted error prose.
     rtt = re.finditer(

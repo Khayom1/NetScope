@@ -1586,10 +1586,12 @@ $("clearResult").addEventListener("click",dismissResult);
 $("downloadReport").addEventListener("click",downloadReport);
 $("selectReportText").addEventListener("click",selectReportText);
 $("raw").addEventListener("keydown",e=>{
- if(e.currentTarget===document.activeElement&&!e.isComposing&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&
+ if(e.currentTarget===document.activeElement&&!e.defaultPrevented&&!e.isComposing&&e.keyCode!==229&&
+   (e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&
    (e.key?.toLowerCase()==="a"||e.code==="KeyA")&&fullReportSelectionAvailable()){
-  // Only the focused full-report region has this bounded select-all shortcut.
-  e.preventDefault();selectReportText();
+  // Suppress native page-wide selection on a held shortcut, but announce
+  // and perform report selection only once per deliberate key press.
+  e.preventDefault();if(!e.repeat)selectReportText();
  }
 });
 $("details").addEventListener("toggle",()=>{if(!$("details").open)clearRawReportSelection()});
