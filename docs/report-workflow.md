@@ -481,6 +481,17 @@ parsed. Older revisions may extract timings from the quoted text;
 the original decoded output and command return code remain available.
 A quoted timing example does not establish remote latency.
 
+A complete native timing line also needs a recognized ending in newer
+revisions. The synthetic example
+`rtt min/avg/max/mdev = 1/2/3/0.5 ms, pipe 2, ipg/ewma 4.500/1.250 ms`
+retains just minimum 1, average 2 and maximum 3 ms; the optional
+iputils metadata is not an additional measured field in the report.
+The suffix order follows the [iputils 20240117 implementation](https://github.com/iputils/iputils/blob/20240117/ping/ping_common.c).
+By contrast, `round-trip min/avg/max = 1/2/3 ms estimated` and
+`Minimum = 1ms, Maximum = 3ms, Average = 2ms predicted`
+are not complete native timing measurements. Older revisions may
+accept such prefixes; check the original decoded output and parser version.
+
 Do not infer a minimum, average or maximum from an incomplete group.
 A separately valid loss percentage can still be reported. This does not
 change what ping sends, its native return code, or the original decoded

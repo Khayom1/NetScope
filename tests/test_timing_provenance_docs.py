@@ -106,3 +106,31 @@ class TimingProvenanceDocsTests(unittest.TestCase):
                 self.assertEqual(result["returncode"], 1)
                 self.assertFalse(result["ok"])
                 self.assertEqual(result["statistics"], expected)
+
+    def test_timing_endings_distinguish_native_metadata_from_predictions(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs/report-workflow.md").read_text(encoding="utf-8")
+        native = "rtt min/avg/max/mdev = 1/2/3/0.5 ms, pipe 2, ipg/ewma 4.500/1.250 ms"
+        estimated = "round-trip min/avg/max = 1/2/3 ms estimated"
+        predicted = "Minimum = 1ms, Maximum = 3ms, Average = 2ms predicted"
+        for text in (native, estimated, predicted, "not an additional measured field"):
+            self.assertIn(text, doc)
+        strict_ending = "ipg/ewma metadata" in inspect.getsource(parse_ping_output)
+        timing = {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0}
+        for system, output, expected in (
+            ("Linux", native, timing),
+            ("Linux", estimated, {} if strict_ending else timing),
+            ("Windows", predicted, {} if strict_ending else timing),
+        ):
+            with self.subTest(system=system, output=output):
+                with (
+                    patch("netscope.cli.platform.system", return_value=system),
+                    patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                        stdout=output, stderr="", returncode=1,
+                    )) as invocation,
+                ):
+                    result = ping_host("fixture.invalid")
+                    invocation.assert_called_once()
+                    self.assertEqual(result["output"], output)
+                    self.assertEqual(result["returncode"], 1)
+                    self.assertFalse(result["ok"])
+                    self.assertEqual(result["statistics"], expected)
