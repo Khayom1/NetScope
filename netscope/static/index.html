@@ -1412,6 +1412,14 @@ async function copyStatusOnly(){
  if(completed!==snapshot||statusOnlyRevision!==revision||!$("statusOnly").open)return;
  statusOnlyFeedback=feedback;updateStatusOnlyFeedback();
 }
+// A download request and temporary DOM/URL cleanup have separate outcomes.
+// Cleanup is best effort: it must not suppress feedback or repeat a request.
+function finishDownload(link,url){
+ try{if(link)link.remove()}catch{}
+ if(!url)return;
+ const revoke=()=>{try{URL.revokeObjectURL(url)}catch{}};
+ try{setTimeout(revoke,1000)}catch{revoke()}
+}
 function downloadStatusOnly(){
  const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
@@ -1428,8 +1436,7 @@ function downloadStatusOnly(){
  }catch{
   statusOnlyFeedback=isText?"statusOnlyTextDownloadUnavailable":"downloadUnavailable";
  }finally{
-  if(link)link.remove();
-  if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);
+  finishDownload(link,url);
   updateStatusOnlyFeedback();
  }
 }
@@ -1513,8 +1520,7 @@ function downloadReport(){
  }catch{
   downloadFeedback="downloadUnavailable";
  }finally{
-  if(link)link.remove();
-  if(url)setTimeout(()=>URL.revokeObjectURL(url),1000);
+  finishDownload(link,url);
   updateDownloadFeedback();
  }
 }
