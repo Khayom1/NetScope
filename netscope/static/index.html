@@ -1427,9 +1427,13 @@ function rawOwnsSelection(selection){
  return !!selection?.rangeCount&&!selection.isCollapsed&&raw.contains(selection.anchorNode)&&raw.contains(selection.focusNode);
 }
 function clearRawReportSelection(){
- const selection=window.getSelection?.();
- // Do not disturb a selection elsewhere on the page.
- if(rawOwnsSelection(selection))selection.removeAllRanges();
+ // Selection cleanup is best effort. A platform that refuses range access
+ // must not prevent a report from being cleared or lock a new diagnosis.
+ try{
+  const selection=window.getSelection?.();
+  // Do not disturb a selection elsewhere on the page.
+  if(rawOwnsSelection(selection))selection.removeAllRanges();
+ }catch{}
  // Both selection outcomes describe the now-closed disclosure. Download
  // feedback is independent and remains available.
  if(["reportTextSelected","reportTextSelectionUnavailable"].includes(downloadFeedback)){

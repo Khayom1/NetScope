@@ -131,7 +131,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     # rather than a percentage quoted in unrelated diagnostic prose.
     loss = re.finditer(
         r"^[ \t]*(?:(?:(?P<unix_sent>[0-9]+)[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
-        r"[0-9]+[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
+        r"(?P<unix_received>[0-9]+)[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
         # iputils can report a separate "+N corrupted" counter before errors.
         # Preserve the native loss percentage, without treating it as another
         # measurement or adding a new public field.
@@ -220,7 +220,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
             candidate = measurements((match.group("percent"),), ("packet_loss_percent",))
             # A complete Windows summary includes its packet counters. Do not
             # publish a loss percentage when those recorded counters disagree.
-            # Retain standalone fragments and nonzero Unix summaries as before.
+            # Retain standalone fragments without an implied counter.
             if match.group("sent") is not None:
                 try:
                     sent, received, lost = (int(match.group(name))
@@ -238,6 +238,28 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                 expected = 100 * (lost / sent)
                 if (percentage is None or abs(percentage - expected) >= 1
                         or lost == 0 and percentage != 0
+                        or received == 0 and percentage != 100
+                        or received > 0 and percentage == 100):
+                    yield {}
+                    continue
+            elif match.group("unix_sent") is not None:
+                # Native iputils 20240117 finish() uses sent and received
+                # for loss, independent of duplicate/corrupted/error counts.
+                # Allow whole-percent rounding or truncation in compatible
+                # utilities. Never substitute the calculated percentage.
+                try:
+                    sent = int(match.group("unix_sent"))
+                    received = int(match.group("unix_received"))
+                except ValueError:
+                    yield {}
+                    continue
+                if received > sent:
+                    yield {}
+                    continue
+                percentage = candidate.get("packet_loss_percent")
+                expected = 100 * ((sent - received) / sent)
+                if (percentage is None or abs(percentage - expected) >= 1
+                        or received == sent and percentage != 0
                         or received == 0 and percentage != 100
                         or received > 0 and percentage == 100):
                     yield {}
