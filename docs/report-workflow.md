@@ -139,6 +139,18 @@ recorded status code. Do not infer the cause of a blank native error or
 use either message as evidence of the destination's permanent state.
 No automatic retry or extra request is added.
 
+A local HTTPS text-encoding failure is different from a timeout,
+certificate failure or HTTP response. Newer revisions record
+`HTTPS request could not process local text encoding`, `checked: true`,
+`ok: false` and no `status_code`, whether the codec exception is direct
+or wrapped by the local URL library. They also provide an explanation
+in English, Russian or Tajik. The original DNS and TCP observations
+remain independent; an encoding error cannot establish remote service
+failure or certificate problems. Older revisions may raise a local
+exception or retain a wrapped native error description instead.
+Check the hostname and local text encoding; keep certificate
+verification enabled. No automatic retry or extra probe is added.
+
 ### Distinguish an HTTP response from a local timeout
 
 An HTTPS HEAD request can receive HTTP 408 (the server reported that it
