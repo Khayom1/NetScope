@@ -142,7 +142,12 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     # Native timing summaries begin a line; do not interpret quoted error prose.
     rtt = re.finditer(
         r"^[ \t]*(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev))?[ \t]*=[ \t]*"
-        r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))[ \t]*ms\b",
+        r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))[ \t]*ms"
+        # iputils may append pipe and ipg/ewma metadata in this order.
+        # Neither contributes to the public reply timing fields.
+        r"(?:,[ \t]*pipe[ \t]+[0-9]+)?"
+        r"(?:,[ \t]*ipg/ewma[ \t]+[0-9]+\.[0-9]+/[0-9]+\.[0-9]+[ \t]*ms)?"
+        r"[ \t]*\r?$",
         output,
         re.IGNORECASE | re.MULTILINE,
     )
@@ -151,7 +156,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         # never combine independent lines or text into a synthetic timing.
         r"^[ \t]*Minimum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
         r"Maximum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
-        r"Average[ \t]*=[ \t]*([\d.]+)[ \t]*ms\b",
+        r"Average[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*\r?$",
         output,
         re.IGNORECASE | re.MULTILINE,
     )

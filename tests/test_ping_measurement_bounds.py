@@ -139,6 +139,23 @@ class PingMeasurementBoundsTests(unittest.TestCase):
             self.assertEqual(parse_ping_output(summary),
                              {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
 
+    def test_timing_summary_requires_complete_native_ending(self):
+        # Synthetic values; suffix order follows the upstream iputils finish()
+        # format (20240117, ping/ping_common.c), no live ping.
+        base = "rtt min/avg/max/mdev = 1/2/3/0.5 ms"
+        for suffix in ("", ", pipe 2", ", ipg/ewma 4.500/1.250 ms",
+                       ", pipe 2, ipg/ewma 4.500/1.250 ms", " \r\n"):
+            self.assertEqual(parse_ping_output(base + suffix),
+                             {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0})
+        for suffix in (" estimated", " (example)", ", pipe", ", pipe 2 expected",
+                       ", ipg/ewma 4.500/ ms", ", pipe 2, ipg/ewma 4.500/1.250 ms expected"):
+            self.assertEqual(parse_ping_output("25% packet loss\n" + base + suffix),
+                             {"packet_loss_percent": 25.0})
+        windows = "Minimum = 1ms, Maximum = 3ms, Average = 2ms"
+        self.assertEqual(parse_ping_output(windows + " \r\n"),
+                         {"min_ms": 1.0, "max_ms": 3.0, "avg_ms": 2.0})
+        self.assertEqual(parse_ping_output(windows + " predicted"), {})
+
     def test_loss_phrase_requires_one_line(self):
         for summary in ("25%\npacket loss", "25% packet\nloss", "25%\nloss"):
             self.assertEqual(parse_ping_output(summary), {})
