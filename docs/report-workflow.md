@@ -167,6 +167,34 @@ separate checks and the service or proxy normally; keep certificate
 verification enabled. The revised error handling does not issue an
 automatic retry, change the HEAD request, or fetch an alternative target.
 
+### Read a usable final HTTP status
+
+Newer source revisions use a final integer status from 200 through 599
+as evidence of a received HTTP response, including a 4xx or 5xx result.
+This is reachability, not successful page loading or authentication.
+The same final-status rule applies whether the local adapter returns a
+response object or raises an HTTP error. Earlier adapters could mark a
+directly returned 5xx response as failed even though a status was received.
+Keep the recorded result of older reports; do not recalculate it.
+
+An informational 1xx status alone is not a usable final response to this
+HEAD check. A non-integer, missing or out-of-range status returned by the
+adapter is not a usable final response either. Newer revisions record
+`HTTPS exchange did not produce a usable HTTP response`, `ok: false`
+and no `status_code`, without adding an HTTP attempt. Earlier revisions
+may retain the numeric status, mark an HTTP error with such a code as
+reachable, or fail with a local exception. The independent DNS, TCP and
+ping observations still apply; the protocol failure is not evidence of
+a remote outage or certificate error.
+
+Newer Web cards keep an affirmative HTTPS check with a recorded
+nonfinal or malformed status neutral, without changing raw JSON.
+A recorded numeric informational status can remain visible beside the
+neutral label; malformed non-HTTP values remain in raw evidence only.
+An omitted or null status in a legacy report does not invalidate an
+otherwise recorded check outcome. The overall recorded diagnosis is
+not recomputed from the card.
+
 ### Distinguish an HTTP response from a local timeout
 
 An HTTPS HEAD request can receive HTTP 408 (the server reported that it
