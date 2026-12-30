@@ -504,6 +504,16 @@ By contrast, `round-trip min/avg/max = 1/2/3 ms estimated` and
 are not complete native timing measurements. Older revisions may
 accept such prefixes; check the original decoded output and parser version.
 
+A newer numeric-token check also rejects a truncated decimal such as
+`rtt min/avg/max/mdev = 1./2/3/0.5 ms`, even though a generic floating-point
+conversion might accept it. The English summary parser accepts ASCII
+decimal digits, not localized digit characters; a leading-dot fraction
+such as `.5` remains usable. An invalid recognized timing group leaves
+timings unavailable even alongside an otherwise valid timing group.
+Older conversions may accept the malformed digits or truncated decimal.
+A separately valid loss percentage, the decoded output and the native
+return code remain independent evidence.
+
 Do not infer a minimum, average or maximum from an incomplete group.
 A separately valid loss percentage can still be reported. This does not
 change what ping sends, its native return code, or the original decoded
