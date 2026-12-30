@@ -1574,6 +1574,10 @@ async function diagnose(){
   // Transport and parsing failures use local guidance, not browser exception text.
  }finally{
   if(!succeeded){
+   // Rendering may fail after touching the report DOM. Roll back any
+   // partial report and export state before publishing the error result.
+   completed=null;
+   clearResultContents();
    // A failed request has no successful diagnostic prose to label.
    reportLanguage="";updateLanguageNotes();
    const messageNode=node("p","");
