@@ -851,6 +851,17 @@ encoding exception without producing a structured report. The newer fixed
 message replaces native codec exception prose, not a recorded measurement.
 No automatic retry or alternative target is introduced.
 
+In the combined `diagnose` report, a newer revision also distinguishes
+local DNS hostname-encoding failure in its English, Russian or Tajik
+findings. The English title is **DNS: local hostname encoding failed**.
+The raw DNS error and its elapsed time remain the recorded local
+observations; the new finding does not add a reason field to the JSON.
+Older revisions with raw codec handling may show a generic DNS finding
+instead. The failed local lookup does not establish that DNS records are
+missing or that the network is unavailable. Review TCP and HTTPS
+independently: an HTTPS response can still be received on a different
+path. No additional request, retry or target substitution is made.
+
 ### Read a standalone IPv6 result
 
 The existing `ipv6` command first looks up IPv6 addresses, then attempts
