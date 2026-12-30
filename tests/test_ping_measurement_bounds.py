@@ -170,11 +170,16 @@ class PingMeasurementBoundsTests(unittest.TestCase):
             "Packets: Sent = 4, Received = 4, Lost = 0 (25% loss),",
             "Packets: Sent = 4, Received = 0, Lost = 4 (75% loss),",
             "Packets: Sent = 4, Received = 1, Lost = 3 (100% loss),",
+            "Packets: Sent = 4, Received = 1, Lost = 3 (25% loss),",
+            "Packets: Sent = 4, Received = 3, Lost = 1 (0% loss),",
+            "Packets: Sent = 4, Received = 3, Lost = 1 (24% loss),",
         ):
             with self.subTest(summary=summary):
                 self.assertEqual(parse_ping_output(summary), {})
         for summary, expected in (
             ("Packets: Sent = 3, Received = 2, Lost = 1 (33% loss),", 33.0),
+            ("Packets: Sent = 3, Received = 1, Lost = 2 (66% loss),", 66.0),
+            ("Packets: Sent = 3, Received = 1, Lost = 2 (67% loss),", 67.0),
             ("Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),", 0.0),
             ("Packets: Sent = 4, Received = 0, Lost = 4 (100% loss),", 100.0),
         ):
