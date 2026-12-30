@@ -56,3 +56,37 @@ class TraceOutcomeDocsTests(unittest.TestCase):
             self.assertFalse(report["ok"])
             self.assertNotIn("returncode", report)
             self.assertNotIn("output", report)
+
+    def test_lookup_failure_guidance_distinguishes_absence_from_local_exception(self):
+        doc = (Path(__file__).resolve().parents[1] /
+               "docs/report-workflow.md").read_text("utf-8")
+        for phrase in (
+            "route trace command lookup failed; check local installation and PATH",
+            "lookup is not\nproof that the utility is absent",
+            "Older revisions may surface a local\nexception",
+            "Do not elevate privileges or change PATH indiscriminately",
+            "no native\nroute command was started",
+            "no recorded return code or hop\noutput",
+            "cannot establish any remote reachability outcome",
+        ):
+            self.assertIn(phrase, doc)
+        diagnostic = "route trace command lookup failed; check local installation and PATH"
+        newer = diagnostic in inspect.getsource(traceroute_host)
+        for system in ("Linux", "Windows"):
+            for failure in (OSError("private fixture"), UnicodeEncodeError(
+                    "fixture", "private fixture", 0, 1, "synthetic")):
+                with (
+                    self.subTest(system=system, failure=type(failure).__name__),
+                    patch("netscope.cli.platform.system", return_value=system),
+                    patch("netscope.cli.shutil.which", side_effect=failure) as which,
+                    patch("netscope.cli.subprocess.run") as native,
+                ):
+                    if newer:
+                        self.assertEqual(traceroute_host("fixture.invalid"), {
+                            "host": "fixture.invalid", "ok": False, "error": diagnostic,
+                        })
+                    else:
+                        with self.assertRaises(type(failure)):
+                            traceroute_host("fixture.invalid")
+                    which.assert_called_once_with("tracert" if system == "Windows" else "traceroute")
+                    native.assert_not_called()
