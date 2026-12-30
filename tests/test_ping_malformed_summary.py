@@ -19,6 +19,18 @@ class MalformedPingSummaryTests(unittest.TestCase):
              "round-trip min/avg/max/stddev = ./2.0/3.0/0.5 ms",
              {"packet_loss_percent": 33.3}),
             ("Linux", "9" * 400 + "% packet loss", {}),
+            ("Linux", "25% packet loss\nrtt min/avg/max/mdev = 1./2/3/0.5 ms",
+             {"packet_loss_percent": 25.0}),
+            ("Darwin", "25% packet loss\nround-trip min/avg/max/stddev = 1/2/3/0. ms",
+             {"packet_loss_percent": 25.0}),
+            ("Windows", "25% packet loss\nMinimum = 1ms, Maximum = 3ms, Average = 2.ms",
+             {"packet_loss_percent": 25.0}),
+            ("Linux", "25% packet loss\nrtt min/avg/max/mdev = ١/٢/٣/٠ ms",
+             {"packet_loss_percent": 25.0}),
+            ("Linux", "rtt min/avg/max/mdev = 1/2/3/0 ms\n"
+             "rtt min/avg/max/mdev = 1./2/3/0 ms", {}),
+            ("Darwin", "round-trip min/avg/max = .5/1/2.5 ms",
+             {"min_ms": 0.5, "avg_ms": 1.0, "max_ms": 2.5}),
             ("Windows", "Packets: Sent = 3, Received = 2, Lost = 1 (33% loss),\n"
              "Minimum = 1ms, Maximum = 3..0ms, Average = 2ms",
              {"packet_loss_percent": 33.0}),

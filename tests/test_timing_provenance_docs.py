@@ -157,3 +157,33 @@ class TimingProvenanceDocsTests(unittest.TestCase):
         self.assertEqual(result["returncode"], 1)
         self.assertFalse(result["ok"])
         self.assertEqual(result["statistics"], expected)
+
+    def test_numeric_token_examples_distinguish_partial_decimals_from_valid_fractions(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs/report-workflow.md").read_text(encoding="utf-8")
+        incomplete = "rtt min/avg/max/mdev = 1./2/3/0.5 ms"
+        for text in (incomplete, "ASCII", "leading-dot fraction", "timings unavailable",
+                     "decoded output and the native"):
+            self.assertIn(text, doc)
+        strict = "truncated decimal tokens" in inspect.getsource(parse_ping_output)
+        loss = {"packet_loss_percent": 25.0}
+        valid = {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0}
+        for system, summary, expected in (
+            ("Linux", incomplete, {} if strict else valid),
+            ("Linux", "rtt min/avg/max/mdev = ١/٢/٣/٠ ms", {} if strict else valid),
+            ("Windows", "Minimum = 1ms, Maximum = 3ms, Average = 2.ms", {} if strict else valid),
+            ("Darwin", "round-trip min/avg/max = .5/1/2.5 ms", {"min_ms": .5, "avg_ms": 1., "max_ms": 2.5}),
+        ):
+            with self.subTest(system=system, summary=summary):
+                output = "25% packet loss\n" + summary
+                with (
+                    patch("netscope.cli.platform.system", return_value=system),
+                    patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                        stdout=output, stderr="", returncode=1,
+                    )) as invocation,
+                ):
+                    result = ping_host("fixture.invalid")
+                invocation.assert_called_once()
+                self.assertEqual(result["statistics"], {**loss, **expected})
+                self.assertEqual(result["output"], output)
+                self.assertEqual(result["returncode"], 1)
+                self.assertFalse(result["ok"])

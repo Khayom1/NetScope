@@ -166,6 +166,14 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     def measurements(groups, keys):
         if groups is None:
             return {}
+        # float() accepts truncated decimal tokens (such as "1.") and
+        # Unicode decimal digits. Native English summaries use ASCII integers
+        # or decimal values with fractional digits. Keep malformed groups
+        # invalid so they cannot verify a reply timing.
+        if any(value is not None and re.fullmatch(
+                r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)", value) is None
+                for value in groups):
+            return {}
         try:
             values = [float(value) for value in groups if value is not None]
         except ValueError:
