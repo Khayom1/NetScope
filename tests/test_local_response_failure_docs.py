@@ -62,7 +62,8 @@ async function run(decodeFailure){
  $("raw").textContent="previous report";$("details").hidden=false;
  vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
  await ctx.diagnose();
- assert.equal(requests,1);assert.equal(clears,1);assert.equal(exports,0);
+ // Clear the previous report before fetching, then roll back any partial render on failure.
+ assert.equal(requests,1);assert.equal(clears,2);assert.equal(exports,0);
  assert.equal(ctx.completed.kind,"error");
  assert.equal(ctx.completed.reason,decodeFailure?"invalidReply":"localUnavailable");
  assert.equal(ctx.reportLanguage,"");

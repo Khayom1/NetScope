@@ -126,7 +126,7 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
 
 
 def parse_ping_output(output: str) -> dict[str, Any]:
-    """Parse common Linux, macOS and Windows ping summary formats."""
+    """Parse common English ping summaries, including compatible BSD text."""
     # Recognize a native summary line (or its standalone loss fragment),
     # rather than a percentage quoted in unrelated diagnostic prose.
     loss = re.finditer(
@@ -144,7 +144,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     )
     # Native timing summaries begin a line; do not interpret quoted error prose.
     rtt = re.finditer(
-        r"^[ \t]*(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev))?[ \t]*=[ \t]*"
+        r"^[ \t]*(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev|std-dev))?[ \t]*=[ \t]*"
         r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))[ \t]*ms"
         # iputils may append pipe and ipg/ewma metadata in this order.
         # Neither contributes to the public reply timing fields.
@@ -198,12 +198,14 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     # iputils 20240117 ping_common.c finish() emits packet counters but
     # no loss percentage or elapsed-time field when ntransmitted is zero.
     # Recognize that full native line too, not diagnostic prose or a bare
-    # received-counter fragment. No transmission can verify a reply timing.
+    # received-counter fragment. OpenBSD summary() also leaves a trailing
+    # comma when no loss fraction is printed. No transmission can verify
+    # a reply timing.
     zero_transmissions = re.search(
         r"^[ \t]*0+[ \t]+packets?[ \t]+transmitted,[ \t]*"
         r"[0-9]+[ \t]+(?:packets?[ \t]+)?received"
         r"(?:,[ \t]*(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?)|"
-        r"\+[0-9]+[ \t]+corrupted))*[ \t]*\r?$",
+        r"\+[0-9]+[ \t]+corrupted))*[ \t]*,?[ \t]*\r?$",
         output, re.IGNORECASE | re.MULTILINE,
     ) is not None
 

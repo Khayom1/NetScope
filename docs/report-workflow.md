@@ -522,6 +522,28 @@ in an error or a bare received count does not establish that a native
 zero-transmission summary was recorded. Raw output and the native return
 code are retained unchanged; no additional network check is made.
 
+### Read compatible BSD summary text without assuming platform support
+
+Newer parser revisions recognize the hyphenated spread label in
+`round-trip min/avg/max/std-dev = 1/2/3/0.5 ms`, as emitted by the
+[OpenBSD ping summary implementation](https://github.com/openbsd/src/blob/master/sbin/ping/ping.c)
+(revision 1.251, December 2025). The report retains minimum, average
+and maximum; the fourth number must be valid but is not a new public
+measurement. Older parsers may omit those three timing fields even
+when the raw line contains them.
+
+That implementation can also print a trailing comma after
+`0 packets transmitted, 0 packets received,` without a percentage.
+Newer parsers recognize this as zero transmissions, not a measured
+zero loss or zero latency, and withhold contradictory timing fragments.
+Check the complete native text and exit code if an older report shows
+timing in that case.
+
+These are synthetic examples of compatible recorded text. They do not
+establish runtime support on OpenBSD or change ping flags, packet
+collection, permissions, or the supported platform matrix. Do not run
+another probe just to interpret this already recorded report.
+
 ### Read only a coherent native timing group
 
 The parser recognizes these existing English-language timing summaries
