@@ -151,6 +151,22 @@ exception or retain a wrapped native error description instead.
 Check the hostname and local text encoding; keep certificate
 verification enabled. No automatic retry or extra probe is added.
 
+An HTTP transport failure during the HTTPS exchange is also distinct
+from receiving an HTTP error status. Examples include an unusable status
+line, an incomplete response or a disconnection before the HTTP response.
+Newer revisions record `HTTPS exchange did not produce a usable HTTP
+response`, `checked: true`, `ok: false` and no `status_code` for these
+failures, including exceptions wrapped by the local URL library. The
+explanation is available in English, Russian and Tajik. Older revisions
+may retain a generic native error description or raise a local exception.
+
+The original DNS, TCP and ping observations remain independent. An
+unusable response does not establish that the remote service is offline,
+that the certificate is invalid, or that a proxy is at fault. Review the
+separate checks and the service or proxy normally; keep certificate
+verification enabled. The revised error handling does not issue an
+automatic retry, change the HEAD request, or fetch an alternative target.
+
 ### Distinguish an HTTP response from a local timeout
 
 An HTTPS HEAD request can receive HTTP 408 (the server reported that it
