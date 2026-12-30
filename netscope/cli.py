@@ -308,9 +308,16 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
         completed = subprocess.run(command, capture_output=True, text=True,
                                     timeout=count * timeout + 5)
         output = completed.stdout.strip() or completed.stderr.strip()
-        return {"host": host, "ok": completed.returncode == 0,
-                "returncode": completed.returncode,
-                "statistics": parse_ping_output(output), "output": output}
+        result = {"host": host, "ok": completed.returncode == 0,
+                  "returncode": completed.returncode,
+                  "statistics": parse_ping_output(output), "output": output}
+        # No native text is available to explain this command failure.
+        # Do not replace missing statistics with measured packet loss or RTT.
+        if not output and completed.returncode != 0:
+            result["error"] = ("ping command was interrupted without output"
+                               if completed.returncode < 0 else
+                               "ping command failed without output")
+        return result
     except FileNotFoundError:
         return {"host": host, "ok": False, "error": "ping command not found"}
     except PermissionError:

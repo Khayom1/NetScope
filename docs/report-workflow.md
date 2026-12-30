@@ -373,6 +373,27 @@ interface language. Empty `statistics: {}` is not 0% loss. The raw
 may show no separate finding or the generic unavailable card. Neither
 new label triggers a second ping or changes the DNS/TCP/HTTPS headline.
 
+### Interpret a blank standalone ping result
+
+If both standard output and standard error are empty or whitespace-only,
+a completed native ping provides no recorded packet loss or reply timing.
+Use the exit code as command evidence, not as a measurement. These are
+synthetic examples, not a live ping test:
+
+| Native return code | Recorded outcome |
+| --- | --- |
+| 0 | `ok: true`, empty output and statistics; measurements unavailable. |
+| 1 | `ok: false`, empty output and statistics; newer revisions add `ping command failed without output`. |
+| -15 | `ok: false`, empty output and statistics; newer revisions add `ping command was interrupted without output` (POSIX signal outcome). |
+
+Older reports can omit those fixed error descriptions. Review the original
+exit code and statistics rather than treating absent text as packet loss.
+A timeout before a native result is returned is different: the timeout
+error has no completed return code or recorded statistics. This does not
+establish whether the destination was reachable. Neither a blank result nor
+a timeout requires an automatic retry, and these descriptions do not change
+the existing diagnostic headline.
+
 A negative native return code indicates signal termination on POSIX.
 In revisions that distinguish interruption from an ordinary command
 error, smart diagnosis shows **Local ping command was interrupted** and
