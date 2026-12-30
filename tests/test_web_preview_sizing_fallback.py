@@ -60,3 +60,35 @@ assert.ok(html.includes('applyTheme();\napplyLanguage();\n$("diagnose").disabled
         result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
                                 capture_output=True, text=True, timeout=10, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node needed for isolated UI test")
+    def test_unavailable_layout_measurements_leave_fixed_preview_and_native_height(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        script = r'''
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const html=fs.readFileSync(process.argv[1],"utf8");
+const start=html.indexOf("function fitStatusOnlyPreview("),
+ end=html.indexOf("function updateStatusOnlyPresentation(",start);
+const share={hidden:false,open:true};
+for(const failure of ["rects","offset","client","scroll","NaN","Infinity","zero","negativeBorders","style"]){
+ let entries=0,requests=0;
+ const preview={value:"fixed summary",style:{height:"164px"},getClientRects(){
+  entries++;if(failure==="rects")throw Error("restricted");return [{}];
+ }};
+ Object.defineProperties(preview,{
+  offsetHeight:{get(){if(failure==="offset")throw Error("restricted");return 104}},
+  clientHeight:{get(){if(failure==="client")throw Error("restricted");return failure==="negativeBorders"?105:100}},
+  scrollHeight:{get(){if(failure==="scroll")throw Error("restricted");return failure==="NaN"?NaN:failure==="Infinity"?Infinity:failure==="zero"?-4:160}}
+ });
+ if(failure==="style")Object.defineProperty(preview.style,"height",{set(){throw Error("restricted")}});
+ const ctx={nativeStatusPreviewSizing:false,$:id=>id==="statusOnly"?share:preview,
+  fetch(){requests++;throw Error("No network")}};
+ vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+ assert.doesNotThrow(()=>ctx.fitStatusOnlyPreview(),failure);
+ if(failure!=="style")assert.equal(preview.style.height,"",failure);
+ assert.equal(preview.value,"fixed summary");assert.equal(entries,1);assert.equal(requests,0);
+}
+'''
+        result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
+                                capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
