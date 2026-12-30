@@ -630,7 +630,28 @@ A valid loss percentage can remain recorded when two timing groups
 disagree, such as `round-trip min/avg/max = 1/2/3 ms` and
 `round-trip min/avg/max = 4/5/6 ms`. Conversely, an independently
 consistent timing group can remain when loss is ambiguous; this is not
-proof of a particular loss rate. Identical reported min/avg/max values
+proof of a particular loss rate.
+
+Revisions that retain zero-reply context also withhold RTT when a native
+summary records zero received packets, or an otherwise valid total-loss
+summary conflicts with another loss percentage. For example, these
+synthetic lines leave both loss and reply timing unavailable:
+
+```text
+4 packets transmitted, 0 received, 100% packet loss
+25% packet loss
+rtt min/avg/max/mdev = 1/2/3/0.1 ms
+```
+
+A malformed percentage alongside explicitly zero received packets does
+not verify a reply either. Older parsers may retain an RTT group after
+the conflicting percentage is discarded. A quoted or predicted loss
+line is not a recorded zero-reply summary. Positive-reply context with
+conflicting partial percentages is still evaluated independently.
+Inspect the original decoded text; never replace unavailable RTT with
+zero or infer a new reachability result from it.
+
+Identical reported min/avg/max values
 in repeated groups are not averaged or counted again. No new probe is
 run. Inspect the original decoded output and native return code; older
 revisions may select the first matching summary. Do not derive an
