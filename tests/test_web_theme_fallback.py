@@ -47,6 +47,37 @@ for(const kind of ["absent","throws","null","no-listeners","modern","legacy","mo
  assert.equal(legacy,["legacy","modern-throws","both-throw"].includes(kind)?1:0);
  assert.equal(requests,0);
 }
+
+// A failure in optional browser-chrome metadata must not block the
+// authored page theme, initialization, or switching themes.
+const themeSource=html.slice(applyStart,applyEnd);
+assert.match(html,/:root\{color-scheme:dark;--bg:#09111f/);
+assert.match(html,/:root\[data-theme="light"\]\{\s*color-scheme:light;--bg:#f7fbfe/);
+for(const kind of ["absent","computed-throws","property-throws","blank","missing-meta","query-throws","meta-write-throws","computed"]){
+ const themeNode={value:""},root={dataset:{}},meta={content:""};
+ if(kind==="meta-write-throws")Object.defineProperty(meta,"content",{set(){throw Error("restricted")}});
+ const context={theme:"system",systemLight:{matches:true},$:()=>themeNode,document:{documentElement:root,querySelector(){
+  if(kind==="query-throws")throw Error("restricted");
+  return kind==="missing-meta"?null:meta;
+ }}};
+ if(kind!=="absent")context.getComputedStyle=()=>{
+  if(kind==="computed-throws")throw Error("restricted");
+  return {getPropertyValue(){
+   if(kind==="property-throws")throw Error("restricted");
+   return kind==="blank"?"  ":root.dataset.theme==="light"?" #fff ":" #000 ";
+  }};
+ };
+ vm.createContext(context);vm.runInContext(themeSource,context);
+ for(const choice of ["system","dark","light"]){
+  context.theme=choice;
+  assert.doesNotThrow(()=>context.applyTheme(),kind);
+  const actual=choice==="system"?"light":choice;
+  assert.equal(root.dataset.theme,actual,kind);assert.equal(themeNode.value,choice,kind);
+  if(["absent","computed-throws","property-throws","blank"].includes(kind)){
+   assert.equal(meta.content,actual==="light"?"#f7fbfe":"#09111f",kind);
+  }else if(kind==="computed")assert.equal(meta.content,actual==="light"?"#fff":"#000");
+ }
+}
 assert.ok(html.includes('applyTheme();\napplyLanguage();\n$("diagnose").disabled=false;'));
 '''
         result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
