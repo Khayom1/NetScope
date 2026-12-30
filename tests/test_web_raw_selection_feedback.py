@@ -71,3 +71,47 @@ ctx.document.activeElement=raw;available=false;press({},false,0);
         result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
                                 capture_output=True, text=True, timeout=10, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node needed for isolated UI test")
+    def test_selectionchange_withdraws_stale_success_when_range_cannot_be_verified(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        script = r'''
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const html=fs.readFileSync(process.argv[1],"utf8");
+const slice=(start,end)=>html.slice(html.indexOf(start),html.indexOf(end,html.indexOf(start)));
+const inside={},outside={},raw={textContent:'{"status":"limited"}',contains:n=>n===inside};
+let handler,updates=0,accesses=0,removals=0;
+const selection={rangeCount:1,isCollapsed:false,anchorNode:inside,focusNode:inside,
+ toString:()=>raw.textContent,removeAllRanges(){removals++}};
+const ctx={$:()=>raw,window:{getSelection(){accesses++;return selection}},
+ document:{addEventListener(type,fn){assert.equal(type,"selectionchange");handler=fn}},
+ downloadFeedback:"reportTextSelected",updateDownloadFeedback(){updates++}};
+vm.createContext(ctx);
+vm.runInContext(slice("function rawOwnsSelection(","function clearRawReportSelection(")+
+ slice('document.addEventListener("selectionchange"','if(!nativeStatusPreviewSizing)'),ctx);
+assert.equal(typeof handler,"function");
+handler();
+assert.equal(ctx.downloadFeedback,"reportTextSelected");assert.equal(updates,0);
+for(const failure of ["absent","getSelection","contains","string","partial","outside","collapsed"]){
+ ctx.downloadFeedback="reportTextSelected";
+ ctx.window.getSelection=()=>{accesses++;if(failure==="getSelection")throw Error("restricted");return failure==="absent"?null:selection};
+ raw.contains=n=>{if(failure==="contains")throw Error("restricted");return n===inside};
+ selection.toString=()=>{if(failure==="string")throw Error("restricted");return failure==="partial"?"partial":raw.textContent};
+ selection.anchorNode=failure==="outside"?outside:inside;
+ selection.isCollapsed=failure==="collapsed";
+ const old=updates;
+ assert.doesNotThrow(handler,failure);
+ assert.equal(ctx.downloadFeedback,"",failure);assert.equal(updates,old+1,failure);
+ assert.equal(removals,0);
+}
+for(const feedback of ["downloadRequested","downloadUnavailable","reportTextSelectionUnavailable",""]){
+ ctx.downloadFeedback=feedback;const old=updates,seen=accesses;
+ handler();
+ assert.equal(ctx.downloadFeedback,feedback);
+ assert.equal(updates,old);assert.equal(accesses,seen);
+}
+assert.equal(raw.textContent,'{"status":"limited"}');
+'''
+        result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
+                                capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
