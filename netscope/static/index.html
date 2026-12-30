@@ -1147,7 +1147,17 @@ function applyTheme(){
  const root=document.documentElement;
  root.dataset.theme=theme==="system"?(systemLight?.matches===true?"light":"dark"):theme;
  $("theme").value=theme;
- document.querySelector('meta[name="theme-color"]').content=getComputedStyle(root).getPropertyValue("--bg").trim();
+ // Browser chrome color is optional. A restricted CSSOM or missing
+ // metadata element must not prevent initialization or a theme change.
+ let color=root.dataset.theme==="light"?"#f7fbfe":"#09111f";
+ try{
+  const measured=getComputedStyle(root).getPropertyValue("--bg").trim();
+  if(measured)color=measured;
+ }catch{}
+ try{
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content=color;
+ }catch{}
 }
 function updateDraftNotice(t=words[lang]){
  const notice=$("resultDraft"),submitted=$("resultTargetHost").textContent;
