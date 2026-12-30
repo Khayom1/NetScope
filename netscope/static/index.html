@@ -957,13 +957,19 @@ function readSystemLight(){
  catch{return null}
 }
 const systemLight=readSystemLight();
+// Read preferences independently: failure to read one key must not
+// discard a usable value from the other key.
 try{
  const saved=localStorage.getItem("netscope-language");
  if(interfaceLocale(saved))lang=saved;
+}catch{
+ // Use the default language when this preference cannot be read.
+}
+try{
  const savedTheme=localStorage.getItem("netscope-theme");
  if(themeChoices.includes(savedTheme))theme=savedTheme;
 }catch{
- // The page also works when the browser disables storage.
+ // Use the default theme when this preference cannot be read.
 }
 const checkLabels=[["dns","DNS"],["tcp_443","TCP 443"],["https","HTTPS"],["ping","PING"]];
 let completed=null,resultCleared=false;
