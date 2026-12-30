@@ -7,7 +7,7 @@ from pathlib import Path
 
 class WebButtonRepeatTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("node"), "Node is needed for isolated keyboard-listener test")
-    def test_native_button_repeat_cancels_default_activation_only(self):
+    def test_native_button_rejects_unintended_enter_activation_only(self):
         page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
         script = r'''
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
@@ -19,16 +19,23 @@ const listeners={};let calls=0;
 const ctx={$:name=>({addEventListener(type,fn){assert.equal(name,"diagnose");listeners[type]=fn}}),
  diagnose(){calls++}};
 vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
-for(const event of [
- {key:"Enter",repeat:true},
- {key:"Enter",repeat:false},
- {key:" ",repeat:true},
- {key:"Tab",repeat:true}
+for(const [event,expectedCancel] of [
+ [{key:"Enter",repeat:true},true],
+ [{key:"Enter",repeat:false},false],
+ [{key:"Enter",isComposing:true},true],
+ [{key:"Enter",keyCode:229},true],
+ [{key:"Enter",ctrlKey:true},true],
+ [{key:"Enter",metaKey:true},true],
+ [{key:"Enter",altKey:true},true],
+ [{key:"Enter",shiftKey:true},true],
+ [{key:"Enter",repeat:true,defaultPrevented:true},false],
+ [{key:" ",repeat:true},false],
+ [{key:"Tab",repeat:true},false]
 ]){
  let cancelled=false;
  listeners.keydown?.({...event,preventDefault(){cancelled=true}});
- assert.equal(cancelled,event.key==="Enter"&&event.repeat);
- if(event.key==="Enter"&&!cancelled)listeners.click();
+ assert.equal(cancelled,expectedCancel,JSON.stringify(event));
+ if(event.key==="Enter"&&!cancelled&&!event.defaultPrevented)listeners.click();
 }
 assert.equal(calls,1);
 listeners.click(); // click/touch is still intentional

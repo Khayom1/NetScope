@@ -133,9 +133,10 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         r"^[ \t]*(?:(?:[0-9]+[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
         r"[0-9]+[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
         r"(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?),[ \t]*)*|"
-        r"Packets:[ \t]*Sent[ \t]*=[ \t]*[0-9]+,[ \t]*Received[ \t]*=[ \t]*[0-9]+,[ \t]*"
-        r"Lost[ \t]*=[ \t]*[0-9]+[ \t]*\(|\()?"
-        r"([0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b",
+        r"(?P<paren>Packets:[ \t]*Sent[ \t]*=[ \t]*[0-9]+,[ \t]*Received[ \t]*=[ \t]*[0-9]+,[ \t]*"
+        r"Lost[ \t]*=[ \t]*[0-9]+[ \t]*\(|\())?"
+        r"(?P<percent>[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b"
+        r"(?(paren)\)[ \t]*,?|(?:,[ \t]*time[ \t]+[0-9]+[ \t]*ms)?)[ \t]*\r?$",
         output, re.IGNORECASE | re.MULTILINE,
     )
     # Native timing summaries begin a line; do not interpret quoted error prose.
@@ -175,7 +176,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         return recorded or {}
 
     result = consistent(
-        measurements(match.groups(), ("packet_loss_percent",)) for match in loss
+        measurements((match.group("percent"),), ("packet_loss_percent",)) for match in loss
     )
     if result.get("packet_loss_percent", 0) > 100:
         result.clear()

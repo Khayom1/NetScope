@@ -74,3 +74,35 @@ class TimingProvenanceDocsTests(unittest.TestCase):
                     else:
                         self.assertEqual(result["statistics"], expected)
                     self.assertFalse(result["ok"])
+
+    def test_loss_ending_examples_keep_raw_provenance(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs/report-workflow.md").read_text(encoding="utf-8")
+        linux = "3 packets transmitted, 2 received, 33.3% packet loss, time 2000ms"
+        windows = "(25% loss),"
+        prediction = "100% packet loss expected"
+        truncated = "Packets: Sent = 4, Received = 0, Lost = 4 (100% loss"
+        for text in (linux, windows, prediction, truncated, "time suffix is not reply RTT"):
+            self.assertIn(text, doc)
+        parser_source = inspect.getsource(parse_ping_output)
+        strict_ending = "(?P<percent>" in parser_source
+        anchored = "Recognize a native summary line" in parser_source
+        for system, output, expected in (
+            ("Linux", linux, {"packet_loss_percent": 33.3}),
+            ("Windows", windows, {"packet_loss_percent": 25.0}),
+            ("Linux", prediction, {} if strict_ending else {"packet_loss_percent": 100.0}),
+            ("Windows", truncated, {} if strict_ending else {"packet_loss_percent": 100.0}),
+            ("Linux", prediction + "\n" + linux, {"packet_loss_percent": 33.3} if strict_ending else ({} if anchored else {"packet_loss_percent": 100.0})),
+        ):
+            with self.subTest(system=system, output=output):
+                with (
+                    patch("netscope.cli.platform.system", return_value=system),
+                    patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                        stdout=output, stderr="", returncode=1,
+                    )) as native,
+                ):
+                    result = ping_host("fixture.invalid")
+                native.assert_called_once()
+                self.assertEqual(result["output"], output)
+                self.assertEqual(result["returncode"], 1)
+                self.assertFalse(result["ok"])
+                self.assertEqual(result["statistics"], expected)
