@@ -690,6 +690,29 @@ HTTPS checks and their headline remain available. The command does not
 retry or expose the local executable path in this diagnostic. Check the
 local utility separately rather than infer that the remote host is down.
 
+### Distinguish native argument encoding from output decoding
+
+A local argument encoding error can occur when preparing the command,
+before any usable native response is available. Revisions with the
+specific encoding diagnostic distinguish these outcomes:
+
+| Recorded error | Meaning |
+| --- | --- |
+| `ping command arguments could not be encoded` | The local arguments could not be encoded for ping. |
+| `route trace command arguments could not be encoded` | The local arguments could not be encoded for trace. |
+| `ping command output could not be decoded` | The native ping output could not be interpreted. |
+| `route trace command output could not be decoded` | The native trace output could not be interpreted. |
+
+Older revisions can report an encoding error as an output decoding
+error, or raise an exception in revisions without codec-error handling.
+Neither establishes packet loss, round-trip time, or destination
+reachability. Do not substitute zero for unavailable measurements.
+Check the intended hostname and local encoding, and use independently
+recorded DNS, TCP, and HTTPS observations. The smart diagnosis explains
+the ping encoding error in English, Russian, or Tajik on supporting
+revisions; the original diagnostic remains in the raw report. There is
+no automatic retry or alternative target.
+
 For ping and traceroute, current source prefers nonblank decoded standard
 output and falls back to decoded standard error when standard output is
 empty or contains only whitespace. Older revisions may omit the fallback
