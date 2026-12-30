@@ -195,7 +195,17 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         # context (such as zero transmissions) even after a contradiction.
         return {} if ambiguous else recorded or {}
 
-    zero_transmissions = False
+    # iputils 20240117 ping_common.c finish() emits packet counters but
+    # no loss percentage or elapsed-time field when ntransmitted is zero.
+    # Recognize that full native line too, not diagnostic prose or a bare
+    # received-counter fragment. No transmission can verify a reply timing.
+    zero_transmissions = re.search(
+        r"^[ \t]*0+[ \t]+packets?[ \t]+transmitted,[ \t]*"
+        r"[0-9]+[ \t]+(?:packets?[ \t]+)?received"
+        r"(?:,[ \t]*(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?)|"
+        r"\+[0-9]+[ \t]+corrupted))*[ \t]*\r?$",
+        output, re.IGNORECASE | re.MULTILINE,
+    ) is not None
 
     def loss_groups():
         nonlocal zero_transmissions
@@ -235,7 +245,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
             yield candidate
 
     result = consistent(loss_groups())
-    if result.get("packet_loss_percent", 0) > 100:
+    if zero_transmissions or result.get("packet_loss_percent", 0) > 100:
         result.clear()
 
     def timing_groups():
