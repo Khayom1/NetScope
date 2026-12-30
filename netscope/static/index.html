@@ -1127,7 +1127,12 @@ const statusOnlyTextPacks={
   ]
 };
 let statusOnlyPresentation="",statusOnlyRevision=0;
-const nativeStatusPreviewSizing=typeof CSS!=="undefined"&&typeof CSS.supports==="function"&&CSS.supports("field-sizing","content");
+// Intrinsic preview sizing and resize observation are optional enhancements.
+function supportsNativeStatusPreviewSizing(){
+ try{return typeof CSS!=="undefined"&&typeof CSS?.supports==="function"&&CSS.supports("field-sizing","content")===true}
+ catch{return false}
+}
+const nativeStatusPreviewSizing=supportsNativeStatusPreviewSizing();
 function setActionLabel(t,pending=false){
  $("diagnoseLabel").textContent=pending?t.checking:t.button;
  $("diagnoseGlyph").textContent=pending?"":" ↗";
@@ -1661,9 +1666,14 @@ if(!nativeStatusPreviewSizing){
  window.addEventListener("resize",fitStatusOnlyPreview);
  // Observe the visible label, which changes size with text preferences and
  // available width, not the textarea whose own height this function updates.
- if(typeof ResizeObserver==="function"){
-  const statusPreviewObserver=new ResizeObserver(fitStatusOnlyPreview);
-  statusPreviewObserver.observe($("statusOnlyLabel"));
+ try{
+  if(typeof ResizeObserver==="function"){
+   const statusPreviewObserver=new ResizeObserver(fitStatusOnlyPreview);
+   statusPreviewObserver.observe($("statusOnlyLabel"));
+  }
+ }catch{
+  // Toggle, window resize, and explicit presentation changes still fit the
+  // preview. An optional observer must not prevent the Diagnose action.
  }
 }
 $("statusOnly").addEventListener("toggle",statusOnlyDisclosureChanged);
