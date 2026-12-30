@@ -1239,7 +1239,11 @@ function pingStatus(value,t){
    // Keep tiny nonzero losses and partial losses near 100% distinct from the endpoints.
    const bound=loss<0.01?"<":loss>99.99?">":"";
    const shown=loss<0.01?0.01:loss>99.99?99.99:loss;
-   const percent=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2}).format(shown/100);
+   // Some restricted WebViews omit internationalization support. The
+   // localized label and measured percentage remain usable with ASCII digits.
+   let percent;
+   try{percent=new Intl.NumberFormat([lang,"en"],{style:"percent",maximumFractionDigits:2}).format(shown/100)}
+   catch{percent=String(Math.round(shown*100)/100)+"%"}
    // Keep the Tajik decimal comma even in browsers without Tajik locale data.
    return withInterruption(t.partialLoss+" ("+bound+(lang==="tg"?percent.replace(".",","):percent)+")");
   }

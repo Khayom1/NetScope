@@ -272,6 +272,17 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                         or received > 0 and percentage == 100):
                     yield {}
                     continue
+            elif match.group("unix_received") is not None:
+                # A compatible received-only fragment has no denominator,
+                # but an explicit zero/nonzero reply count still constrains
+                # total loss and whether reply timing can be verified.
+                received_zero = not match.group("unix_received").strip("0")
+                if received_zero:
+                    no_recorded_replies = True
+                if (received_zero and candidate.get("packet_loss_percent") != 100
+                        or not received_zero and candidate.get("packet_loss_percent") == 100):
+                    yield {}
+                    continue
             if candidate.get("packet_loss_percent") == 100:
                 no_recorded_replies = True
             yield candidate
