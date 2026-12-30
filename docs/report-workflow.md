@@ -773,8 +773,21 @@ An unsuccessful TCP connection does not prove that a port is closed:
 timeouts and other local or network failures can produce the same flag.
 Earlier versions may have an empty error, or an empty address list
 without an error. Nonempty native error descriptions are retained, not
-translated or replaced. These fallback messages do not retry the
-operation or add targets. Review the original report before sharing it.
+translated or replaced for ordinary operating-system failures. These fallback
+messages do not retry the operation or add targets. Review the original report
+before sharing it.
+
+A local hostname codec failure is a different case. A revision with
+encoding-error handling reports `DNS lookup could not process the hostname encoding`,
+`IPv6 DNS lookup could not process the hostname encoding` or
+`TCP connection could not process the hostname encoding` for the corresponding
+command. This can happen before a DNS query or connection is attempted,
+for example when a hostname label cannot be encoded. Check the intended
+hostname's spelling and format; the failed flag does not establish a DNS
+record's absence or a closed port. Older revisions may instead raise an
+encoding exception without producing a structured report. The newer fixed
+message replaces native codec exception prose, not a recorded measurement.
+No automatic retry or alternative target is introduced.
 
 ### Read a standalone IPv6 result
 
@@ -795,7 +808,10 @@ native timeout provides no message, and `IPv6 TCP connection failed` when
 another native connection error has no message. A blank resolver error
 becomes `IPv6 DNS lookup failed without an error description`, which
 does not establish that no IPv6 DNS records exist. Older revisions may
-show an empty error field. Nonempty native error text is preserved.
+show an empty error field. Nonempty native operating-system error text is preserved.
+An IPv6 lookup that cannot process hostname encoding reports the local
+lookup failure in `dns_error` on newer revisions; it does not reach the
+TCP stage.
 
 These fields neither certify general IPv6 access nor establish that a
 website is unavailable. They do not add retries, ports, or probes. Keep
