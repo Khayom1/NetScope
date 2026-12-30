@@ -354,6 +354,8 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
         return {"host": host, "ok": False, "error": "ping command permission denied"}
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "ping command timed out"}
+    except UnicodeEncodeError:
+        return {"host": host, "ok": False, "error": "ping command arguments could not be encoded"}
     except UnicodeError:
         return {"host": host, "ok": False, "error": "ping command output could not be decoded"}
     except OSError:
@@ -421,6 +423,8 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
         return result
     except subprocess.TimeoutExpired:
         return {"host": host, "ok": False, "error": "traceroute timed out"}
+    except UnicodeEncodeError:
+        return {"host": host, "ok": False, "error": "route trace command arguments could not be encoded"}
     except UnicodeError:
         return {"host": host, "ok": False, "error": "route trace command output could not be decoded"}
     except FileNotFoundError:
