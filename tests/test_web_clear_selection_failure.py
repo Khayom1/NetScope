@@ -25,7 +25,7 @@ const ctx={$,
 vm.createContext(ctx);
 vm.runInContext(section("function rawOwnsSelection(","function fullReportSelectionAvailable(")+
  section("function clearResultContents(","function downloadReport("),ctx);
-for(const failure of ["getSelection","removeAllRanges","contains"]){
+for(const failure of ["getSelection","removeAllRanges","contains","height-remove","height-both","height-missing"]){
  ctx.downloadFeedback="reportTextSelected";ctx.statusOnlyFeedback="statusOnlyCopied";
  $("raw").textContent='{"old":true}';$("details").open=true;$("statusOnly").open=true;
  $("clearResult").hidden=false;$("copyStatusOnly").disabled=false;
@@ -33,12 +33,22 @@ for(const failure of ["getSelection","removeAllRanges","contains"]){
    removeAllRanges(){throw new Error("range cleanup refused")}};
  ctx.window.getSelection=()=>{if(failure==="getSelection")throw new Error("not available");return selection};
  $("raw").contains=n=>{if(failure==="contains")throw new Error("invalid range");return n===inside};
+ const preview=$("statusOnlyText");
+ preview.style={height:"120px",removeProperty(){this.height=""}};
+ if(failure==="height-remove"||failure==="height-both"){
+  preview.style.removeProperty=()=>{throw Error("CSSOM restricted")};
+ }
+ if(failure==="height-both")Object.defineProperty(preview.style,"height",{
+  get(){return "120px"},set(){throw Error("height restricted")}
+ });
+ if(failure==="height-missing")preview.style=undefined;
  const previousRevision=ctx.statusOnlyRevision;
  assert.doesNotThrow(()=>ctx.clearResultContents());
  assert.equal($("raw").textContent,"",failure);
  assert.equal($("details").hidden,true);assert.equal($("details").open,false);
  assert.equal($("statusOnly").hidden,true);assert.equal($("statusOnly").open,false);
  assert.equal($("statusOnlyText").value,"");assert.equal($("copyStatusOnly").disabled,true);
+ if(failure==="height-remove")assert.equal(preview.style.height,"");
  assert.equal($("clearResult").hidden,true);
  assert.equal(ctx.downloadFeedback,"");assert.equal(ctx.statusOnlyFeedback,"");
  assert.equal(ctx.statusOnlyRevision,previousRevision+1);

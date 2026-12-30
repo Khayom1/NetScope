@@ -741,6 +741,17 @@ Older Linux/macOS reports may suggest the Termux-specific
 Follow [the platform setup guide](../INSTALL.txt) instead. A missing
 executable has no hop output and does not start a native route command.
 
+If local executable lookup itself fails, newer revisions instead report
+`route trace command lookup failed; check local installation and PATH`.
+A local filesystem, permission or encoding failure during lookup is not
+proof that the utility is absent. Older revisions may surface a local
+exception rather than a structured result. Check the intended executable
+and the current account's PATH using the platform setup guidance above.
+Do not elevate privileges or change PATH indiscriminately; no native
+route command was started, and there is no recorded return code or hop
+output. The report cannot establish any remote reachability outcome.
+
+
 | Recorded route error | Interpretation |
 | --- | --- |
 | `route trace command no longer available` | The command was selected but could not be found when invoked. |
@@ -766,7 +777,7 @@ invent it from the output or the `ok` flag.
 | `ok: false`, `returncode: -15`, empty output | A negative native return code indicates interruption by a signal on POSIX systems; newer revisions supply `route trace command was interrupted without output`. |
 | `ok: false`, nonzero code, nonempty output | Keep the recorded partial output for inspection; the code alone does not establish the destination's reachability. |
 
-A launch failure, timeout or decoding failure without a completed
+A lookup or launch failure, timeout or decoding failure without a completed
 usable response has no recorded return code in this result. Absence
 means unavailable, not zero. Preserve the original output and do not
 derive hop counts or latency from the exit code. These are synthetic

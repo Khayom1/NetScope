@@ -1510,7 +1510,11 @@ function clearResultContents(){
  downloadFeedback="";updateDownloadFeedback();
  const share=$("statusOnly");
  share.open=false;share.hidden=true;$("statusOnlyText").value="";
- $("statusOnlyText").style.removeProperty("height");
+ // Reset the optional preview layout without making report clearing depend
+ // on WebView CSSOM access.
+ try{$("statusOnlyText").style.removeProperty("height")}catch{
+  try{$("statusOnlyText").style.height=""}catch{}
+ }
  $("statusOnlyFormat").value="json";$("statusOnlyFormat").disabled=true;
  $("copyStatusOnly").disabled=true;$("downloadStatusOnly").disabled=true;
  statusOnlyRevision++;statusOnlyFeedback="";updateStatusOnlyPresentation();

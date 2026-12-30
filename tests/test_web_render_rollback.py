@@ -41,6 +41,9 @@ const ctx={$,lang:"en",words:{en:{}},diagnosticLocales:["en","ru","tg"],reportLa
    throw Error("synthetic interrupted renderer");
   }
  }};
+// An optional height reset may fail in a restricted WebView. The clear
+// and both diagnosis outcomes must still complete.
+$("statusOnlyText").style.removeProperty=()=>{throw Error("restricted preview style")};
 vm.createContext(ctx);vm.runInContext(html.slice(clearStart,clearEnd)+html.slice(start,end),ctx);
 (async()=>{
  await ctx.diagnose();

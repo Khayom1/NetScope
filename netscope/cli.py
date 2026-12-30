@@ -395,17 +395,21 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
 def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= max_hops <= 30 or not 1 <= timeout <= 5:
         raise ValueError("max_hops must be 1–30 and timeout 1–5 seconds")
-    if platform.system() == "Windows":
-        executable = shutil.which("tracert")
-        if not executable:
-            return {"host": host, "ok": False,
-                    "error": "tracert command not found; check installation and PATH for your platform"}
+    windows = platform.system() == "Windows"
+    name = "tracert" if windows else "traceroute"
+    try:
+        executable = shutil.which(name)
+    except (OSError, UnicodeError):
+        # A local lookup failure is not proof that the command is absent or
+        # that a remote hop failed. Do not expose PATH details or start it.
+        return {"host": host, "ok": False,
+                "error": "route trace command lookup failed; check local installation and PATH"}
+    if not executable:
+        return {"host": host, "ok": False,
+                "error": name + " command not found; check installation and PATH for your platform"}
+    if windows:
         command = [executable, "-h", str(max_hops), "-w", str(timeout * 1000), host]
     else:
-        executable = shutil.which("traceroute")
-        if not executable:
-            return {"host": host, "ok": False,
-                    "error": "traceroute command not found; check installation and PATH for your platform"}
         command = [executable, "-I", "-m", str(max_hops), "-w", str(timeout), host]
     try:
         completed = subprocess.run(command, capture_output=True, text=True,
