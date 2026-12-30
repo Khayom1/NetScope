@@ -1600,6 +1600,8 @@ async function diagnose(){
   const body=await response.json();
   // Do not present a missing/malformed findings collection as an empty
   // successful report or stringify invalid prose into the visible result.
+  // Required finding prose must be nonblank; otherwise headings and
+  // action labels could imply advice was recorded when none is available.
   // An absent checks map means unavailable measurements; a scalar or array
   // is not a valid map and must not become a shareable diagnosis.
   // Known measurement entries must be objects when present. A missing
@@ -1622,7 +1624,7 @@ async function diagnose(){
       (typeof body.result.checks.ping.statistics!=="object"||Array.isArray(body.result.checks.ping.statistics)))||
      !Array.isArray(body.result.findings)||!body.result.findings.every(f=>
       f&&typeof f==="object"&&!Array.isArray(f)&&
-      ["title","why","action"].every(key=>typeof f[key]==="string"))){
+      ["title","why","action"].every(key=>typeof f[key]==="string"&&f[key].trim().length>0))){
    // Only a coherent HTTP/API failure envelope may supply service prose.
    // A malformed success response always uses the fixed local guidance.
    if(!response.ok&&body?.ok===false&&body.result==null&&
