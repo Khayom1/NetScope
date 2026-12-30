@@ -485,6 +485,27 @@ a recognized summary; do not infer a healthy connection from zero
 transmissions, even if the utility exits successfully. These checks
 do not run another ping or alter the raw output.
 
+### Read complete Unix packet counters and percentages together
+
+When a native Unix summary includes both transmitted and received
+counts, revisions with counter-consistency validation withhold a loss
+percentage that contradicts those counts. For example,
+`4 packets transmitted, 3 received, 75% packet loss` does not agree with
+one lost out of four, so the loss stays unavailable. A native line such
+as `3 packets transmitted, 2 received, 33.3% packet loss` retains its
+printed percentage. Common whole-percent rounding and truncation are
+allowed; the parser does not substitute its calculated percentage.
+
+Duplicate, corrupted and error counts are separate native metadata, not
+additional loss measurements. A standalone fragment such as
+`2 received, 25% packet loss` does not supply both counts for a
+cross-check. Separately valid reply timing remains independent of an
+unverified loss percentage. Older revisions may retain a contradictory
+percentage; inspect the original decoded summary and return code rather
+than relying on the percentage alone. No new ping is needed to interpret
+these already recorded fields. See the [iputils summary implementation
+at 20240117](https://github.com/iputils/iputils/blob/20240117/ping/ping_common.c).
+
 ### Recognize a zero-transmission summary without a percentage
 
 The native iputils implementation also emits a counter-only line when
