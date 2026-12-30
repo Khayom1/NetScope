@@ -175,8 +175,12 @@ The complete archive must include `netscope/static/index.html`. Press
 Ctrl+C to stop the server. Do not submit a diagnosis for this offline smoke.
 
 The Python fixture suite exercises a local loopback service and checks the
-served HTML response; that is not a browser rendering, keyboard, screen
-reader, or phone test. Select the intended interface language in a real
+served HTML response at both page routes. A second disposable extraction
+without `index.html` verifies that health still returns HTTP 200 while
+both page routes return HTTP 500 with a generic missing-files message;
+this illustrates why both onboarding checks matter. The fixture does not
+submit a diagnosis. These HTTP checks are not browser rendering, keyboard,
+screen reader, or phone tests. Select the intended interface language in a real
 browser if you are verifying presentation and record the browser and language
 actually checked. Interface language choices and diagnostic explanation
 languages are separate; see the [current usage guide](../README.md).

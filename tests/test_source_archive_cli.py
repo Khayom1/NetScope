@@ -74,6 +74,7 @@ sys.addaudithook(reject_external)
 from netscope import __version__, web
 package = Path.cwd().resolve() / "netscope"
 assert Path(web.__file__).resolve().parent == package
+missing_page = sys.argv[1:] == ["missing-page"]
 
 
 def reject_diagnosis(*args, **kwargs):
@@ -86,11 +87,11 @@ web.diagnose = reject_diagnosis
 class SetupServer(web.NetScopeServer):
     def serve_forever(self):
         # Run the normal web entry locally on a disposable port and stop
-        # after the two onboarding GETs. Never submit a diagnosis.
+        # after the health and page GETs. Never submit a diagnosis.
         thread = threading.Thread(target=super().serve_forever, daemon=True)
         thread.start()
         try:
-            for path in ("/api/health", "/"):
+            for path in ("/api/health", "/", "/index.html"):
                 connection = http.client.HTTPConnection(
                     "127.0.0.1", self.server_port, timeout=3
                 )
@@ -100,12 +101,19 @@ class SetupServer(web.NetScopeServer):
                     body = response.read()
                 finally:
                     connection.close()
-                assert response.status == 200, (path, response.status, body)
                 if path == "/api/health":
+                    assert response.status == 200
                     assert json.loads(body) == {
                         "ok": True, "name": "NetScope", "version": __version__
                     }
+                elif missing_page:
+                    assert response.status == 500, (path, response.status)
+                    assert response.getheader("Content-Type").startswith("application/json")
+                    assert json.loads(body) == {
+                        "ok": False, "error": "Web interface files are missing"
+                    }
                 else:
+                    assert response.status == 200, (path, response.status)
                     assert response.getheader("Content-Type").startswith("text/html")
                     assert body == (package / "static" / "index.html").read_bytes()
                     assert b"<title>NetScope" in body
@@ -309,6 +317,23 @@ class SourceArchiveCLITests(unittest.TestCase):
             env.pop("PYTHONOPTIMIZE", None)
             result = subprocess.run(
                 [sys.executable, "-S", "-c", MOCKED_WEB_ENTRY],
+                cwd=extracted, env=env, capture_output=True, timeout=15,
+                check=False, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Local-only server.", result.stdout)
+
+    def test_extracted_source_health_is_not_proof_of_included_web_page(self):
+        with tempfile.TemporaryDirectory() as folder:
+            extracted = extract_source(Path(folder))
+            # Deliberately omit the page from this disposable local extraction.
+            # The real checkout and original source archive remain unchanged.
+            (extracted / "netscope" / "static" / "index.html").unlink()
+            env = os.environ.copy()
+            env.pop("PYTHONPATH", None)
+            env.pop("PYTHONOPTIMIZE", None)
+            result = subprocess.run(
+                [sys.executable, "-S", "-c", MOCKED_WEB_ENTRY, "missing-page"],
                 cwd=extracted, env=env, capture_output=True, timeout=15,
                 check=False, text=True,
             )

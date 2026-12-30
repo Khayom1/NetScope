@@ -1632,6 +1632,14 @@ $("target").addEventListener("keydown",e=>{
    !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey)diagnose();
 });
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError();updateDraftNotice()});
+// Holding Enter on an export button must not repeatedly download or copy
+// a report. The same plain-Enter rule protects other explicit report actions.
+for(const id of ["clearResult","downloadReport","selectReportText","copyStatusOnly","downloadStatusOnly"]){
+ $(id).addEventListener("keydown",e=>{
+  if(e.key==="Enter"&&!e.defaultPrevented&&
+    (e.repeat||e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey))e.preventDefault();
+ });
+}
 applyTheme();
 applyLanguage();
 $("diagnose").disabled=false;
