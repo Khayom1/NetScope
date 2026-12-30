@@ -73,6 +73,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: the hostname could not be resolved",
             "dns_why": "DNS did not return an address for this host.",
             "dns_action": "Check the hostname, try another network, or compare DNS settings.",
+            "dns_encoding_title": "DNS: local hostname encoding failed",
+            "dns_encoding_why": "The local lookup could not process the hostname encoding. This does not establish that DNS records are missing or that the network is unavailable.",
+            "dns_encoding_action": "Check the hostname and local text encoding; review the independent TCP and HTTPS results.",
             "dns_resolver_failure_title": "DNS: the system resolver reported a failure",
             "dns_resolver_failure_why": "The resolver itself reported a failure. This does not show that the hostname is wrong.",
             "dns_temporary_title": "DNS: temporary resolution failure",
@@ -182,6 +185,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: не удалось определить IP-адрес сайта",
             "dns_why": "DNS не вернул IP-адрес для этого имени хоста.",
             "dns_action": "Проверьте адрес сайта, попробуйте другую сеть или сравните настройки DNS.",
+            "dns_encoding_title": "DNS: локальная ошибка кодировки имени узла",
+            "dns_encoding_why": "Локальная проверка не смогла обработать кодировку имени узла. Это не доказывает отсутствие записей DNS или недоступность сети.",
+            "dns_encoding_action": "Проверьте имя узла и локальную кодировку текста, а также отдельные результаты TCP и HTTPS.",
             "dns_resolver_failure_title": "DNS: ошибка системной службы DNS",
             "dns_resolver_failure_why": "Системная служба DNS сообщила об ошибке. Это не означает, что имя хоста неверно.",
             "dns_temporary_title": "DNS: временная ошибка при определении адреса",
@@ -291,6 +297,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: суроғаи IP-и сомона ёфт нашуд",
             "dns_why": "DNS барои ин номи сомона суроғаи IP барнагардонд.",
             "dns_action": "Номи сомонаро санҷед, шабакаи дигарро истифода баред ё танзимоти DNS-ро муқоиса кунед.",
+            "dns_encoding_title": "DNS: хатои маҳаллии рамзгузории номи мизбон",
+            "dns_encoding_why": "Санҷиши маҳаллӣ рамзгузории номи мизбонро коркард карда натавонист. Ин набудани сабтҳои DNS ё дастнорасии шабакаро исбот намекунад.",
+            "dns_encoding_action": "Номи мизбон ва рамзгузории матни маҳаллиро санҷед; натиҷаҳои алоҳидаи TCP ва HTTPS-ро бинед.",
             "dns_resolver_failure_title": "DNS: ҳалкунандаи номҳо хато дод",
             "dns_resolver_failure_why": "Ҳалкунандаи номҳои DNS дар бораи хато хабар дод. Ин маънои нодуруст будани номи сомонаро надорад.",
             "dns_temporary_title": "DNS: хатои муваққатӣ ҳангоми ёфтани суроға",
@@ -416,7 +425,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         findings.append({
             "title": messages[f"{reason}_title"],
             "why": messages[f"{reason}_why"],
-            "action": messages["dns_retry_action" if dns_reason else "dns_action"]
+            "action": messages["dns_encoding_action" if reason == "dns_encoding"
+                               else "dns_retry_action" if dns_reason else "dns_action"]
         })
     elif not https.get("ok"):
         status = "limited"
