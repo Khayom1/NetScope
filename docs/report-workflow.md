@@ -232,6 +232,18 @@ The recorded HTTPS object remains `checked: true`, `ok: false`, with
 The raw description can contain private details; a phrase in that string
 alone does not establish the typed certificate error on older reports.
 
+In newer revisions that retain independent certificate findings, the
+same typed error is explained even when DNS or the direct TCP check
+failed. For example, a failed DNS lookup and a failed TCP check can
+coexist with the finding `The separate HTTPS request reported a
+certificate verification failure` in an English report. This wording
+does not claim that the direct TCP check connected. The separate checks
+can use different paths. Earlier revisions may omit this additional
+finding; absence of that finding is not proof of a valid certificate.
+The original DNS, TCP and HTTPS objects remain separate; the existing
+headline remains `problem` if DNS and HTTPS failed, or `limited` if only
+HTTPS failed.
+
 The failure does not identify which certificate or trust problem occurred.
 Check that the device date and time are correct, inspect the service's
 certificate through normal verified access or contact its administrator.
