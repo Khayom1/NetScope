@@ -607,6 +607,24 @@ def _add_version_option(parser: argparse.ArgumentParser) -> None:
                         help="show the NetScope version and exit without diagnostics")
 
 
+def _bounded_number(kind, minimum, maximum):
+    """Reject invalid CLI limits before dispatching a diagnostic or saving a report."""
+    label = "integer" if kind is int else "number"
+    message = f"expected {label} from {minimum} to {maximum} (inclusive)"
+
+    def parse(value: str):
+        try:
+            parsed = kind(value)
+        except ValueError:
+            raise argparse.ArgumentTypeError(message) from None
+        # The comparison rejects NaN and infinities as well as out-of-range values.
+        if not minimum <= parsed <= maximum:
+            raise argparse.ArgumentTypeError(message)
+        return parsed
+
+    return parse
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         prog="python -m netscope", description="Privacy-first network diagnostics. No root required.",
@@ -620,21 +638,27 @@ def main() -> None:
     dns.add_argument("--ipv6", action="store_true")
     port = sub.add_parser("port", help="test a TCP port")
     port.add_argument("host")
-    port.add_argument("port", type=int)
-    port.add_argument("--timeout", type=float, default=3.0)
+    port.add_argument("port", type=_bounded_number(int, 1, 65535), help="TCP port (1 to 65535)")
+    port.add_argument("--timeout", type=_bounded_number(float, 0.1, 30), default=3.0,
+                      help="connection timeout in seconds (0.1 to 30)")
     ping = sub.add_parser("ping", help="measure packet loss and latency")
     ping.add_argument("host")
-    ping.add_argument("-c", "--count", type=int, default=4)
-    ping.add_argument("-W", "--timeout", type=int, default=2)
+    ping.add_argument("-c", "--count", type=_bounded_number(int, 1, 20), default=4,
+                      help="number of requests (1 to 20)")
+    ping.add_argument("-W", "--timeout", type=_bounded_number(int, 1, 10), default=2,
+                      help="timeout in seconds (1 to 10)")
     ipv6 = sub.add_parser("ipv6", help="check IPv6 DNS and connectivity")
     ipv6.add_argument("--host", default="cloudflare.com")
     trace = sub.add_parser("trace", help="trace route to a host")
     trace.add_argument("host")
-    trace.add_argument("--max-hops", type=int, default=12)
-    trace.add_argument("--timeout", type=int, default=2)
+    trace.add_argument("--max-hops", type=_bounded_number(int, 1, 30), default=12,
+                       help="maximum hops (1 to 30)")
+    trace.add_argument("--timeout", type=_bounded_number(int, 1, 5), default=2,
+                       help="timeout in seconds (1 to 5)")
     diagnose = sub.add_parser("diagnose", help="explain common connection problems")
     diagnose.add_argument("host", nargs="?", default="example.com")
-    diagnose.add_argument("--timeout", type=float, default=3.0)
+    diagnose.add_argument("--timeout", type=_bounded_number(float, 0.5, 10), default=3.0,
+                          help="timeout in seconds (0.5 to 10)")
     diagnose.add_argument("--lang", choices=("tg", "ru", "en"), default="tg",
                           help="diagnosis language: tg (Tajik), ru (Russian), en (English)")
     diagnose.add_argument(
