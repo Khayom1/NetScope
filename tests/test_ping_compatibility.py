@@ -30,6 +30,32 @@ class PingSummaryCompatibilityTests(unittest.TestCase):
                  "avg_ms": 22.25, "max_ms": 32.375},
             ),
             (
+                "iputils corrupted counter retained with native packet loss",
+                "4 packets transmitted, 2 received, +1 corrupted, 50% packet loss, time 2001ms",
+                1,
+                {"packet_loss_percent": 50.0},
+            ),
+            (
+                "iputils duplicate, corrupted and error counters with timing",
+                "5 packets transmitted, 3 received, +1 duplicates, +1 corrupted, +1 errors, 40% packet loss, time 4000ms\n"
+                "rtt min/avg/max/mdev = 12.125/22.250/32.375/10.000 ms",
+                1,
+                {"packet_loss_percent": 40.0, "min_ms": 12.125,
+                 "avg_ms": 22.25, "max_ms": 32.375},
+            ),
+            (
+                "corrupted counter with unsupported prose is not a native summary",
+                "4 packets transmitted, 2 received, +1 corrupted packets, 50% packet loss, time 2001ms",
+                1,
+                {},
+            ),
+            (
+                "native corrupted summary followed by prediction is not evidence",
+                "4 packets transmitted, 2 received, +1 corrupted, 50% packet loss expected",
+                1,
+                {},
+            ),
+            (
                 "no replies and no RTT line",
                 "3 packets transmitted, 0 packets received, 100% packet loss",
                 1,
