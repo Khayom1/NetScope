@@ -485,6 +485,22 @@ a recognized summary; do not infer a healthy connection from zero
 transmissions, even if the utility exits successfully. These checks
 do not run another ping or alter the raw output.
 
+### Recognize a zero-transmission summary without a percentage
+
+The native iputils implementation also emits a counter-only line when
+nothing was transmitted, for example `0 packets transmitted, 0 received`
+or `0 packets transmitted, 0 received, +1 errors`. It omits the percentage
+and elapsed time in this case (see the [iputils 20240117 summary
+implementation](https://github.com/iputils/iputils/blob/20240117/ping/ping_common.c)).
+These are not measured zero loss or zero latency. In revisions that
+recognize this counter-only form, its presence makes loss and reply timing
+unavailable, even if other lines appear to contain measurements. Older
+parsers can retain a contradictory timing or loss fragment; consult the
+complete recorded summary before interpreting them. A quoted example
+in an error or a bare received count does not establish that a native
+zero-transmission summary was recorded. Raw output and the native return
+code are retained unchanged; no additional network check is made.
+
 ### Read only a coherent native timing group
 
 The parser recognizes these existing English-language timing summaries
