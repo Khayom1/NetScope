@@ -1361,10 +1361,18 @@ function statusOnlyPayload(format=statusOnlyFormat()){
 function fitStatusOnlyPreview(){
  if(nativeStatusPreviewSizing)return;
  const share=$("statusOnly"),preview=$("statusOnlyText");
- if(share.hidden||!share.open||!preview.getClientRects().length)return;
- preview.style.height="auto";
- const borders=preview.offsetHeight-preview.clientHeight;
- preview.style.height=Math.ceil(preview.scrollHeight+borders)+"px";
+ try{
+  if(share.hidden||!share.open||!preview.getClientRects().length)return;
+  preview.style.height="auto";
+  const borders=preview.offsetHeight-preview.clientHeight;
+  const height=preview.scrollHeight+borders;
+  if(!Number.isFinite(height)||height<=0||borders<0)throw Error("Preview layout unavailable");
+  preview.style.height=Math.ceil(height)+"px";
+ }catch{
+  // Layout measurement is optional. Restore the native readonly textarea
+  // (rows, scrolling and resize) without interrupting report publication.
+  try{preview.style.height=""}catch{}
+ }
 }
 function updateStatusOnlyPresentation(t=words[lang]){
  const choice=$("statusOnlyFormat"),format=statusOnlyFormat(),isText=format==="text",
