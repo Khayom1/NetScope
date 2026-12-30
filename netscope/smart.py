@@ -4,6 +4,7 @@ from __future__ import annotations
 import socket
 import ssl
 import time
+from http.client import HTTPException
 from ipaddress import IPv6Address
 from typing import Any
 from urllib.error import HTTPError, URLError
@@ -38,6 +39,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     https_timed_out = False
     https_certificate_failed = False
     https_encoding_failed = False
+    https_protocol_failed = False
     try:
         request = Request(f"https://{_https_authority(host)}/", method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
@@ -48,12 +50,14 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         # An HTTP response, even 4xx/5xx, proves DNS/TCP/TLS/HTTP worked.
         https.update({"ok": True, "status_code": exc.code,
                       "note": "The server returned an HTTP error status."})
-    except (URLError, OSError, TimeoutError, UnicodeError) as exc:
+    except (URLError, OSError, TimeoutError, UnicodeError, HTTPException) as exc:
         detail = exc.reason if isinstance(exc, URLError) else exc
         https_timed_out = isinstance(detail, TimeoutError)
         https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)
         https_encoding_failed = isinstance(detail, UnicodeError)
+        https_protocol_failed = isinstance(detail, HTTPException)
         message = ("HTTPS request could not process local text encoding" if https_encoding_failed
+                   else "HTTPS exchange did not produce a usable HTTP response" if https_protocol_failed
                    else "" if detail is None else str(detail)[:240])
         if not message.strip():
             message = ("HTTPS request timed out" if https_timed_out
@@ -83,6 +87,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Check the HTTPS service and review local DNS settings if the lookup keeps failing.",
             "dns_https_action": "Use the HTTP status to assess the request. If the DNS failure repeats, review local DNS and proxy settings.",
 
+            "https_protocol_title": "HTTPS did not produce a usable HTTP response",
+            "https_protocol_why": "The HTTP exchange failed before a usable response was returned. The error does not establish a remote outage or a certificate failure.",
+            "https_protocol_action": "Review the separate DNS and TCP results and check the service or proxy normally. Keep certificate verification enabled.",
             "https_encoding_title": "HTTPS reported a local text encoding error",
             "https_encoding_why": "The local HTTPS check could not process text encoding. No HTTP status was recorded; this does not establish a remote service or certificate failure.",
             "https_encoding_action": "Check the hostname and local text encoding. Keep certificate verification enabled and review the separate DNS and TCP results.",
@@ -189,6 +196,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Проверьте работу HTTPS. Если ошибка DNS повторяется, проверьте локальные настройки DNS.",
             "dns_https_action": "Оцените запрос по коду HTTP. Если ошибка DNS повторяется, проверьте локальные настройки DNS и прокси.",
 
+            "https_protocol_title": "HTTPS не получил пригодный ответ HTTP",
+            "https_protocol_why": "Обмен HTTP завершился без пригодного ответа. Ошибка не доказывает недоступность сервиса или сбой сертификата.",
+            "https_protocol_action": "Изучите отдельные результаты DNS и TCP, проверьте работу сервиса или прокси обычным способом. Не отключайте проверку сертификатов.",
             "https_encoding_title": "HTTPS сообщил о локальной ошибке кодировки текста",
             "https_encoding_why": "Локальная проверка HTTPS не смогла обработать кодировку текста. HTTP-статус не получен; это не доказывает сбой сервиса или сертификата.",
             "https_encoding_action": "Проверьте имя хоста и локальную кодировку. Не отключайте проверку сертификатов; изучите отдельные результаты DNS и TCP.",
@@ -295,6 +305,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Кори хидмати HTTPS-ро санҷед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS-ро бинед.",
             "dns_https_action": "Рамзи HTTP-ро бинед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS ва проксиро санҷед.",
 
+            "https_protocol_title": "HTTPS ҷавоби қобили истифодаи HTTP нагирифт",
+            "https_protocol_why": "Мубодилаи HTTP бе ҷавоби қобили истифода анҷом ёфт. Ин хато қатъ шудани хадамот ё мушкили сертификатро тасдиқ намекунад.",
+            "https_protocol_action": "Натиҷаҳои ҷудогонаи DNS ва TCP-ро бинед ва кори хадамот ё проксиро ба таври муқаррарӣ санҷед. Тасдиқи сертификатро хомӯш накунед.",
             "https_encoding_title": "HTTPS хатои рамзгузории матни маҳаллиро хабар дод",
             "https_encoding_why": "Санҷиши маҳаллии HTTPS рамзгузории матнро коркард карда натавонист. Рамзи HTTP сабт нашуд; ин мушкили сервер ё сертификатро тасдиқ намекунад.",
             "https_encoding_action": "Номи хост ва рамзгузории маҳаллиро санҷед. Тасдиқи сертификатро хомӯш накунед; натиҷаҳои ҷудогонаи DNS ва TCP-ро бинед.",
@@ -411,6 +424,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             reason = "tcp_failed"
         else:
             reason = ("https_encoding" if https_encoding_failed else
+                      "https_protocol" if https_protocol_failed else
                       "https_certificate" if https_certificate_failed else
                       "https_timeout" if https_timed_out else "https_failed")
         findings.append({
@@ -432,6 +446,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     # the primary explanation. Do not replace or infer their measurements.
     if https_encoding_failed and not (dns.get("ok") and tcp.get("open")):
         findings.append({key: messages[f"https_encoding_{key}"] for key in ("title", "why", "action")})
+
+    if https_protocol_failed and not (dns.get("ok") and tcp.get("open")):
+        findings.append({key: messages[f"https_protocol_{key}"] for key in ("title", "why", "action")})
 
     # Interpret the reported response only; do not change redirect handling.
     code = https.get("status_code")
