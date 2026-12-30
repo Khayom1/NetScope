@@ -1157,10 +1157,21 @@ function updateResultDescription(){
  const description=parts.join(" ");
  if(result.getAttribute("aria-describedby")!==description)result.setAttribute("aria-describedby",description);
 }
+// Explain the language fallback at the input itself, not just visually
+// above it. Preserve the error association until the field is corrected.
+function updateTargetDescription(){
+ const target=$("target"),parts=[];
+ if(target.getAttribute("aria-invalid")==="true")parts.push("targetError");
+ if(!$("languageFallback").hidden)parts.push("languageFallback");
+ const description=parts.join(" ");
+ if(description){if(target.getAttribute("aria-describedby")!==description)target.setAttribute("aria-describedby",description)}
+ else if(target.getAttribute("aria-describedby")!=null)target.removeAttribute("aria-describedby");
+}
 function updateLanguageNotes(t=words[lang]){
  const fallback=$("languageFallback"),report=$("reportLanguageNote"),name=$("reportLanguageName");
  fallback.hidden=diagnosticLocales.includes(lang);
  fallback.textContent=t.languageFallback;
+ updateTargetDescription();
  $("reportLanguageLabel").textContent=t.explanationLanguage;
  report.hidden=!reportLanguage||reportLanguage===lang;
  name.textContent=reportLanguage?diagnosticLocaleNames[reportLanguage]:"";
@@ -1302,14 +1313,14 @@ function render(data,sourceLanguage){
 function showHostError(t){
  const target=$("target"),error=$("targetError");
  target.setAttribute("aria-invalid","true");
- target.setAttribute("aria-describedby",error.id);
+ updateTargetDescription();
  if(error.textContent!==t.emptyHost)error.textContent=t.emptyHost;
 }
 function clearHostError(){
  const target=$("target");
  if(!target.hasAttribute("aria-invalid"))return;
  target.removeAttribute("aria-invalid");
- target.removeAttribute("aria-describedby");
+ updateTargetDescription();
  $("targetError").textContent="";
 }
 function updateDownloadFeedback(t=words[lang]){

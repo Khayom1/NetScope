@@ -464,6 +464,27 @@ appears; older loose parsers may extract the percentage despite malformed
 text. Check the original decoded output and exit code, not an assumed
 zero or a substituted estimate.
 
+### Read Windows packet counters and rounded percentages together
+
+Revisions that validate complete Windows packet counters reject a
+contradictory group. `Packets: Sent = 4, Received = 4, Lost = 1 (25% loss)`
+cannot reconcile its counters. A later percentage-consistency check also
+rejects `Packets: Sent = 4, Received = 3, Lost = 1 (75% loss)`: the
+printed percentage is inconsistent with one lost out of four. By contrast,
+`Packets: Sent = 3, Received = 2, Lost = 1 (33% loss)` retains the
+printed 33%; ordinary whole-percent rounding or truncation is not a
+new measurement. The parser never substitutes a recalculated percentage.
+A standalone fragment such as `(25% loss)` has no counters to cross-check.
+
+For a report produced by an older parser, inspect the original decoded
+summary and the native return code before relying on the parsed
+percentage. A missing verified percentage is not zero loss. A complete
+summary reporting zero transmitted packets supplies no denominator for
+a loss fraction. Newer revisions also withhold reply timings for such
+a recognized summary; do not infer a healthy connection from zero
+transmissions, even if the utility exits successfully. These checks
+do not run another ping or alter the raw output.
+
 ### Read only a coherent native timing group
 
 The parser recognizes these existing English-language timing summaries
