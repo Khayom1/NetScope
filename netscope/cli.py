@@ -209,8 +209,10 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         output, re.IGNORECASE | re.MULTILINE,
     ) is not None
 
+    no_recorded_replies = False
+
     def loss_groups():
-        nonlocal zero_transmissions
+        nonlocal zero_transmissions, no_recorded_replies
         for match in loss:
             # A complete native summary with no transmitted packets has no
             # measured loss fraction or reply timing. Keep raw output intact.
@@ -230,6 +232,8 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                 except ValueError:
                     yield {}
                     continue
+                if received == 0:
+                    no_recorded_replies = True
                 if sent == 0 or received + lost != sent:
                     yield {}
                     continue
@@ -255,6 +259,8 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                 except ValueError:
                     yield {}
                     continue
+                if received == 0:
+                    no_recorded_replies = True
                 if received > sent:
                     yield {}
                     continue
@@ -266,6 +272,8 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                         or received > 0 and percentage == 100):
                     yield {}
                     continue
+            if candidate.get("packet_loss_percent") == 100:
+                no_recorded_replies = True
             yield candidate
 
     result = consistent(loss_groups())
@@ -283,9 +291,9 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     # A duplicate identical summary is harmless, but different matching
     # measurements are ambiguous. Preserve raw output; do not choose one.
     timings = consistent(timing_groups())
-    # Total reported loss leaves no successful replies to time. Retain the
-    # recorded loss, but do not publish contradictory reply measurements.
-    if (not zero_transmissions and result.get("packet_loss_percent") != 100 and timings
+    # Preserve zero-reply context even if conflicting loss summaries make
+    # the final percentage unavailable. Do not infer timing from those lines.
+    if (not zero_transmissions and not no_recorded_replies and timings
             and timings["min_ms"] <= timings["avg_ms"] <= timings["max_ms"]):
         result.update(timings)
     return result
