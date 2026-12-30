@@ -45,6 +45,10 @@ class ConflictingPingSummariesTests(unittest.TestCase):
     def test_cli_does_not_treat_quoted_timing_diagnostics_as_measurements(self):
         cases = (
             ('warning: "rtt min/avg/max/mdev = 1/2/3/0 ms"', {}),
+            ('rtt min/avg/max/mdev = 1/2/3/0 ms estimated', {}),
+            ('Minimum = 1ms, Maximum = 3ms, Average = 2ms predicted', {}),
+            ('rtt min/avg/max/mdev = 1/2/3/0 ms, pipe 2, ipg/ewma 3.000/2.000 ms',
+             {"min_ms": 1.0, "avg_ms": 2.0, "max_ms": 3.0}),
             ('error: Minimum = 1ms, Maximum = 3ms, Average = 2ms', {}),
             ('diagnostic: round-trip min/avg/max = 1/2/3 ms\n25% packet loss',
              {"packet_loss_percent": 25.0}),

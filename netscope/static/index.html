@@ -1375,6 +1375,8 @@ async function copyStatusOnly(){
  const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
  if(!payload)return;
  const snapshot=completed,revision=++statusOnlyRevision,isText=format==="text";
+ // An earlier success or failure must not describe this unresolved action.
+ statusOnlyFeedback="";updateStatusOnlyFeedback();
  let feedback=isText?"statusOnlyTextCopied":"statusOnlyCopied";
  // A user click may write only this fixed summary. No permissions prompt workaround.
  try{await navigator.clipboard.writeText(payload)}
