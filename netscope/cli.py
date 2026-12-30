@@ -208,7 +208,12 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                     yield {}
                     continue
                 percentage = candidate.get("packet_loss_percent")
-                if (lost == 0 and percentage != 0
+                # Windows displays rounded integer percentages (e.g. one
+                # lost out of three is 33%). Allow ordinary rounding, but
+                # never accept a percentage far from the recorded counts.
+                expected = 100 * (lost / sent)
+                if (percentage is None or abs(percentage - expected) >= 1
+                        or lost == 0 and percentage != 0
                         or received == 0 and percentage != 100
                         or received > 0 and percentage == 100):
                     yield {}

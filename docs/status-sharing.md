@@ -329,6 +329,19 @@ accept the complete explicit UTF-8 text, exit `1` indicates a failure, with
 a fixed generic message on stderr if available. The command does not retry.
 Partial output may remain, so do not use it as a complete summary.
 
+If you choose to save stdout in a file, use a distinct new destination,
+for example from the local source directory:
+
+```bash
+python -m netscope report-status "REPORT.json" > "status-only.json"
+```
+
+The shell, not NetScope, opens the redirection destination before the
+command reads the input. Never redirect stdout into the selected report
+or a link to it: the original can be truncated before validation. A
+separate new output file can also be empty or incomplete on failure;
+check the exit code before sharing. The command itself remains read-only.
+
 Replace `REPORT.json` with the one existing local report file you intend to
 summarize. The two-field JSON below is synthetic; valid recorded statuses
 are `healthy`, `limited`, and `problem`. All other or absent status values
