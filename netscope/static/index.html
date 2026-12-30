@@ -1666,8 +1666,14 @@ $("raw").addEventListener("keydown",e=>{
 $("details").addEventListener("toggle",()=>{if(!$("details").open)clearRawReportSelection()});
 document.addEventListener("selectionchange",()=>{
  if(downloadFeedback!=="reportTextSelected")return;
- const selection=window.getSelection?.();
- if(!rawOwnsSelection(selection)||selection.toString()!==$("raw").textContent){
+ // If a restricted platform no longer lets us verify the complete
+ // selection, withdraw the success message without touching the range.
+ let confirmed=false;
+ try{
+  const selection=window.getSelection?.();
+  confirmed=rawOwnsSelection(selection)&&selection.toString()===$("raw").textContent;
+ }catch{}
+ if(!confirmed){
   downloadFeedback="";updateDownloadFeedback();
  }
 });
