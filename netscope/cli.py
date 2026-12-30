@@ -130,7 +130,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     # Recognize a native summary line (or its standalone loss fragment),
     # rather than a percentage quoted in unrelated diagnostic prose.
     loss = re.finditer(
-        r"^[ \t]*(?:(?:[0-9]+[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
+        r"^[ \t]*(?:(?:(?P<unix_sent>[0-9]+)[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
         r"[0-9]+[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
         # iputils can report a separate "+N corrupted" counter before errors.
         # Preserve the native loss percentage, without treating it as another
@@ -185,18 +185,32 @@ def parse_ping_output(output: str) -> dict[str, Any]:
 
     def consistent(groups):
         recorded = None
+        ambiguous = False
         for candidate in groups:
             if not candidate or (recorded is not None and candidate != recorded):
-                return {}
-            recorded = candidate
-        return recorded or {}
+                ambiguous = True
+            elif recorded is None:
+                recorded = candidate
+        # Inspect all matching groups; a later native summary can provide
+        # context (such as zero transmissions) even after a contradiction.
+        return {} if ambiguous else recorded or {}
+
+    zero_transmissions = False
 
     def loss_groups():
+        nonlocal zero_transmissions
         for match in loss:
+            # A complete native summary with no transmitted packets has no
+            # measured loss fraction or reply timing. Keep raw output intact.
+            sent_token = match.group("unix_sent") or match.group("sent")
+            if sent_token is not None and not sent_token.strip("0"):
+                zero_transmissions = True
+                yield {}
+                continue
             candidate = measurements((match.group("percent"),), ("packet_loss_percent",))
             # A complete Windows summary includes its packet counters. Do not
             # publish a loss percentage when those recorded counters disagree.
-            # Retain standalone fragments and Unix summaries as before.
+            # Retain standalone fragments and nonzero Unix summaries as before.
             if match.group("sent") is not None:
                 try:
                     sent, received, lost = (int(match.group(name))
@@ -237,7 +251,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     timings = consistent(timing_groups())
     # Total reported loss leaves no successful replies to time. Retain the
     # recorded loss, but do not publish contradictory reply measurements.
-    if (result.get("packet_loss_percent") != 100 and timings
+    if (not zero_transmissions and result.get("packet_loss_percent") != 100 and timings
             and timings["min_ms"] <= timings["avg_ms"] <= timings["max_ms"]):
         result.update(timings)
     return result
