@@ -93,7 +93,7 @@ def _dns_lookup_with_reason(
         prefix = "IPv6 DNS lookup" if family == socket.AF_INET6 else "DNS lookup"
         return {"host": host, "ok": False,
                 "error": prefix + " could not process the hostname encoding",
-                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, None
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, "dns_encoding"
     except OSError as exc:
         reason = None
         if isinstance(exc, TimeoutError):
