@@ -134,3 +134,26 @@ class TimingProvenanceDocsTests(unittest.TestCase):
                     self.assertEqual(result["returncode"], 1)
                     self.assertFalse(result["ok"])
                     self.assertEqual(result["statistics"], expected)
+
+    def test_corrupted_counter_does_not_add_a_report_measurement(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs/report-workflow.md").read_text(encoding="utf-8")
+        native = "4 packets transmitted, 2 received, +1 corrupted, 50% packet loss, time 2001ms"
+        self.assertIn(native, doc)
+        self.assertIn("counter is not a new public report field", doc)
+        self.assertIn("Older strict parsers may leave the loss unavailable", doc)
+        source = inspect.getsource(parse_ping_output)
+        has_corrupted = '"+N corrupted" counter' in source
+        anchored = "Recognize a native summary line" in source
+        expected = {"packet_loss_percent": 50.0} if has_corrupted or not anchored else {}
+        with (
+            patch("netscope.cli.platform.system", return_value="Linux"),
+            patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
+                stdout=native, stderr="", returncode=1,
+            )) as invocation,
+        ):
+            result = ping_host("fixture.invalid")
+        invocation.assert_called_once()
+        self.assertEqual(result["output"], native)
+        self.assertEqual(result["returncode"], 1)
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["statistics"], expected)

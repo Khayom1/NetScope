@@ -132,7 +132,10 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     loss = re.finditer(
         r"^[ \t]*(?:(?:[0-9]+[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
         r"[0-9]+[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
-        r"(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?),[ \t]*)*|"
+        # iputils can report a separate "+N corrupted" counter before errors.
+        # Preserve the native loss percentage, without treating it as another
+        # measurement or adding a new public field.
+        r"(?:(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?)|\+[0-9]+[ \t]+corrupted),[ \t]*)*|"
         r"(?P<paren>Packets:[ \t]*Sent[ \t]*=[ \t]*[0-9]+,[ \t]*Received[ \t]*=[ \t]*[0-9]+,[ \t]*"
         r"Lost[ \t]*=[ \t]*[0-9]+[ \t]*\(|\())?"
         r"(?P<percent>[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b"

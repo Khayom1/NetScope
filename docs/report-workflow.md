@@ -452,6 +452,18 @@ Older versions may extract those incomplete or trailing-text percentages;
 check the decoded output and the parser version. An independently valid
 summary on another line still retains its own measured evidence.
 
+Revisions that recognize the native iputils corruption counter also
+accept a summary such as
+`4 packets transmitted, 2 received, +1 corrupted, 50% packet loss, time 2001ms`.
+The recorded loss is 50%, as printed by the utility. The corruption
+counter is not a new public report field and is not used to recalculate
+loss or infer an additional failure. See the
+[iputils 20240117 summary implementation](https://github.com/iputils/iputils/blob/20240117/ping/ping_common.c).
+Older strict parsers may leave the loss unavailable when this counter
+appears; older loose parsers may extract the percentage despite malformed
+text. Check the original decoded output and exit code, not an assumed
+zero or a substituted estimate.
+
 ### Read only a coherent native timing group
 
 The parser recognizes these existing English-language timing summaries

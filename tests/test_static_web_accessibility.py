@@ -61,6 +61,18 @@ class StaticWebAccessibilityTests(unittest.TestCase):
         self.assertEqual(self.ids["downloadReport"]["attrs"]["aria-describedby"], "downloadNote")
         self.assertIn("hidden", self.ids["details"]["attrs"])
 
+    def test_technical_report_and_check_labels_use_readable_relative_text_sizes(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        css = page.read_text(encoding="utf-8").split("<style>", 1)[1].split("</style>", 1)[0]
+        screen, printing = css.split("@media print{", 1)
+        self.assertRegex(screen, r"\.check dt\{[^}]*font-size:0\.8125rem")
+        self.assertRegex(screen, r"\.check dd\{[^}]*font-size:0\.9375rem")
+        # The full JSON remains a wrapping, focusable region instead of a
+        # tiny fixed-width panel; the print-specific scale remains separate.
+        self.assertRegex(screen, r"\.raw\{[^}]*white-space:pre-wrap;overflow-wrap:anywhere;[^}]*font:\.875rem/1\.55")
+        self.assertIn(".raw{font-size:10pt}", printing)
+        self.assertEqual(self.ids["raw"]["attrs"]["tabindex"], "0")
+
     def test_static_ids_and_accessible_relationships_resolve_once(self):
         ids = Counter(node["attrs"]["id"] for node in self.nodes if "id" in node["attrs"])
         self.assertTrue(ids)
