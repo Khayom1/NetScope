@@ -309,6 +309,33 @@ class SourceArchiveCLITests(unittest.TestCase):
                     self.assertEqual(json.loads(report_bytes), data)
                     self.assertNotIn(b"\r\n", report_bytes)
 
+    def test_one_entry_version_does_not_prove_both_launchers_were_extracted(self):
+        with tempfile.TemporaryDirectory() as folder:
+            extracted = extract_source(Path(folder))
+
+            def version(module):
+                # Actual isolated module entry, not an import or mock startup.
+                # Version performs no diagnostic or network request.
+                return subprocess.run(
+                    [sys.executable, "-E", "-S", "-B", "-m", module, "--version"],
+                    cwd=extracted, capture_output=True, timeout=15, check=False,
+                )
+
+            for module in ("netscope", "netscope.cli"):
+                complete = version(module)
+                self.assertEqual(complete.returncode, 0, complete.stderr)
+                self.assertEqual(complete.stdout.decode().splitlines(), [f"netscope {__version__}"])
+                self.assertEqual(complete.stderr, b"")
+            # Omit one launcher in the disposable extraction only.
+            (extracted / "netscope" / "__main__.py").unlink()
+            partial = version("netscope.cli")
+            self.assertEqual(partial.returncode, 0, partial.stderr)
+            self.assertEqual(partial.stdout.decode().splitlines(), [f"netscope {__version__}"])
+            missing = version("netscope")
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertEqual(missing.stdout, b"")
+            self.assertIn(b"netscope.__main__", missing.stderr)
+
     def test_extracted_source_serves_local_setup_page_without_install(self):
         with tempfile.TemporaryDirectory() as folder:
             extracted = extract_source(Path(folder))

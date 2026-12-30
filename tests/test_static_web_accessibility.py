@@ -84,6 +84,15 @@ class StaticWebAccessibilityTests(unittest.TestCase):
         self.assertIn(".finding p{font-size:10pt;line-height:1.5}", printing)
         self.assertIn(".check,.finding{break-inside:avoid}", printing)
 
+    def test_long_translated_action_labels_can_wrap_inside_narrow_layout(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        css = page.read_text(encoding="utf-8").split("<style>", 1)[1].split("</style>", 1)[0]
+        screen = css.split("@media print{", 1)[0]
+        self.assertIn(".hostrow button{min-inline-size:0;max-inline-size:100%;min-block-size:44px;white-space:normal;overflow-wrap:anywhere}", screen)
+        self.assertIn(".clear-result,.download-report,.select-report{min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere}", screen)
+        self.assertIn(".status-only-actions button{min-inline-size:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}", screen)
+        self.assertRegex(screen, r"\.clear-result,\.download-report,\.select-report,#statusOnly button\{[^}]*min-block-size:44px")
+
     def test_static_ids_and_accessible_relationships_resolve_once(self):
         ids = Counter(node["attrs"]["id"] for node in self.nodes if "id" in node["attrs"])
         self.assertTrue(ids)
