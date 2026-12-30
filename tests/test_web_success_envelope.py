@@ -55,12 +55,24 @@ async function run(body,ok=true,status=ok?200:400){
   assert.equal(result.ctx.completed.reason,"invalidReply");
   assert.equal(result.ctx.reportLanguage,"");
  }
+ // A malformed measurement record cannot turn into a completed report
+ // just because the surrounding response claims a healthy status.
+ for(const key of ["dns","tcp_443","https","ping"]){
+  for(const check of ["invalid",7,false,[],[{}]]){
+   const invalid=await run({ok:true,result:{status:"healthy",checks:{[key]:check},findings:[]}});
+   assert.equal(invalid.renders,0);assert.equal(invalid.shares,0);
+   assert.equal(invalid.ctx.completed.kind,"error");
+   assert.equal(invalid.ctx.completed.reason,"invalidReply");
+   assert.equal(invalid.ctx.reportLanguage,"");
+  }
+ }
  const report={status:"healthy",checks:{},findings:[]};
  const result=await run({ok:true,action:"diagnose",result:report});
  assert.equal(result.renders,1);assert.equal(result.shares,1);
  assert.equal(result.ctx.completed.data,report);
  // Older/missing measurement data is still unavailable, not a failed request.
- for(const checks of [undefined,null,{dns:null},{dns:{ok:"unknown"}}]){
+ for(const checks of [undefined,null,{dns:null},{dns:{ok:"unknown"}},
+  {tcp_443:{open:false},https:null,ping:{},future_extension:[1,2]}]){
   const partial={status:"limited",checks,findings:[]};
   const okay=await run({ok:true,result:partial});
   assert.equal(okay.renders,1);assert.equal(okay.shares,1);
