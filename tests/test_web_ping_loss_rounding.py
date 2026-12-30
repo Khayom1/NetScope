@@ -95,6 +95,21 @@ for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","
   assert.equal(ctx.pingStatus({ok:false,statistics:invalid},t),"unavailable");
  for(const invalid of [undefined,null,"0",NaN,Infinity,-1,101])
   assert.equal(get(invalid),"unavailable");
+ // A missing or throwing Intl implementation must not break report rendering.
+ const original=vm.runInContext("Intl",ctx);
+ for(const unavailable of [undefined,null,{}, {NumberFormat(){throw Error("unsupported")}},
+                           {NumberFormat:class{constructor(){throw Error("restricted")}}}]){
+  ctx.Intl=unavailable;
+  const separator=lang==="tg"?",":".";
+  assert.equal(get(0.00001),"partial (<0"+separator+"01%)",lang);
+  assert.equal(get(99.99999),"partial (>99"+separator+"99%)",lang);
+  assert.equal(get(25.125),"partial (25"+separator+"13%)",lang);
+  assert.equal(get(0),"passed",lang);
+  assert.equal(get(100),"no reply",lang);
+  assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics:{packet_loss_percent:25}},pack),
+   pack.partialLoss+" (25%) · "+pack.pingInterrupted,lang);
+ }
+ ctx.Intl=original;
 }
 '''
         result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
