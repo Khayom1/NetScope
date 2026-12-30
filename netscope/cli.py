@@ -381,6 +381,11 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
                         "connectivity_available": True, "ipv6_addresses": addresses,
                         "tested_address": address, "tcp_443_reachable": True,
                         "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+        except UnicodeError:
+            # The local connection preparation can fail without evidence
+            # about port reachability. Keep the existing address iteration
+            # and last-error contract; don't expose native codec prose.
+            errors.append("IPv6 TCP connection could not process local address encoding")
         except OSError as exc:
             detail = str(exc)
             if not detail.strip():

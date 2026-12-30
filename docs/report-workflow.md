@@ -899,6 +899,17 @@ An IPv6 lookup that cannot process hostname encoding reports the local
 lookup failure in `dns_error` on newer revisions; it does not reach the
 TCP stage.
 
+After successful resolution, a newer revision can instead report
+`IPv6 TCP connection could not process local address encoding` in
+`error` if local connection preparation fails. The recorded resolver
+result and returned IPv6 addresses remain available. Only the existing
+returned addresses are considered: if a later address connects, the
+report records that successful address; if all fail, the last error is
+shown. The local encoding error does not establish a closed remote port,
+and no native codec exception text, additional target or retry is added.
+Earlier revisions may raise a local encoding exception at this stage.
+Check the local address handling rather than infer general IPv6 failure.
+
 These fields neither certify general IPv6 access nor establish that a
 website is unavailable. They do not add retries, ports, or probes. Keep
 raw addresses and native errors private unless reviewed for sharing.

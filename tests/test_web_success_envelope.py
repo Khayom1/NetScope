@@ -66,6 +66,20 @@ async function run(body,ok=true,status=ok?200:400){
    assert.equal(invalid.ctx.reportLanguage,"");
   }
  }
+ // A scalar or array in the known nested statistics container is also
+ // malformed. Unknown individual metrics must remain available as raw evidence.
+ for(const statistics of ["invalid",0,12,false,true,[],[{}]]){
+  const invalid=await run({ok:true,result:{status:"healthy",checks:{ping:{statistics}},findings:[]}});
+  assert.equal(invalid.renders,0);assert.equal(invalid.shares,0);
+  assert.equal(invalid.ctx.completed.kind,"error");assert.equal(invalid.ctx.completed.reason,"invalidReply");
+  assert.equal(invalid.ctx.reportLanguage,"");
+ }
+ for(const statistics of [undefined,null,{}, {packet_loss_percent:"unknown",future_metric:[]}]){
+  const data={status:"limited",checks:{ping:{statistics}},findings:[]};
+  const valid=await run({ok:true,result:data});
+  assert.equal(valid.renders,1);assert.equal(valid.shares,1);
+  assert.equal(valid.ctx.completed.data,data);
+ }
  const report={status:"healthy",checks:{},findings:[]};
  const result=await run({ok:true,action:"diagnose",result:report});
  assert.equal(result.renders,1);assert.equal(result.shares,1);
