@@ -862,6 +862,19 @@ missing or that the network is unavailable. Review TCP and HTTPS
 independently: an HTTPS response can still be received on a different
 path. No additional request, retry or target substitution is made.
 
+In the combined diagnosis, a revision with localized TCP findings also
+reports **TCP: local hostname encoding failed** in English, Russian or
+Tajik. The raw TCP record retains `open: false`, elapsed time and the
+fixed English error above; it does not add a reason field to the JSON.
+Earlier revisions with raw TCP codec handling may show a generic TCP
+finding instead. This local failure does not establish that port 443 is
+closed or unreachable. Check hostname spelling and local text encoding,
+and interpret DNS and HTTPS separately. A received HTTPS response can
+still coexist with this direct TCP failure. With successful DNS, the
+existing headline remains `healthy` if HTTPS succeeds and `limited` if
+HTTPS fails. Read the individual findings even with a healthy headline.
+No additional request, retry or target substitution is made.
+
 ### Read a standalone IPv6 result
 
 The existing `ipv6` command first looks up IPv6 addresses, then attempts
