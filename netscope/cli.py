@@ -87,6 +87,13 @@ def _dns_lookup_with_reason(
             prefix = "IPv6 DNS lookup" if family == socket.AF_INET6 else "DNS lookup"
             result["error"] = prefix + " returned no addresses"
         return result, None
+    except UnicodeError:
+        # The local hostname codec can fail before the resolver runs.
+        # Report the encoding failure, not a DNS record or network verdict.
+        prefix = "IPv6 DNS lookup" if family == socket.AF_INET6 else "DNS lookup"
+        return {"host": host, "ok": False,
+                "error": prefix + " could not process the hostname encoding",
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, None
     except OSError as exc:
         reason = None
         if isinstance(exc, TimeoutError):
@@ -115,6 +122,10 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
         with socket.create_connection((host, port), timeout=timeout):
             return {"host": host, "port": port, "open": True,
                     "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+    except UnicodeError:
+        return {"host": host, "port": port, "open": False,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                "error": "TCP connection could not process the hostname encoding"}
     except OSError as exc:
         detail = str(exc)
         if not detail.strip():
