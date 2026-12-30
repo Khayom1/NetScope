@@ -1597,6 +1597,8 @@ async function diagnose(){
   // successful report or stringify invalid prose into the visible result.
   // An absent checks map means unavailable measurements; a scalar or array
   // is not a valid map and must not become a shareable diagnosis.
+  // Known measurement entries must be objects when present. A missing
+  // entry or null still means unavailable; retain unknown extension fields.
   // A success envelope cannot include an error or identify another action.
   // Older replies without an action or host label remain usable. A recorded
   // host must match the exact submitted value; never attach another target
@@ -1605,6 +1607,10 @@ async function diagnose(){
      !body.result||typeof body.result!=="object"||Array.isArray(body.result)||
      (Object.prototype.hasOwnProperty.call(body.result,"host")&&body.result.host!==host)||
      (body.result.checks!=null&&(typeof body.result.checks!=="object"||Array.isArray(body.result.checks)))||
+     ["dns","tcp_443","https","ping"].some(key=>{
+      const check=body.result.checks?.[key];
+      return check!=null&&(typeof check!=="object"||Array.isArray(check));
+     })||
      !Array.isArray(body.result.findings)||!body.result.findings.every(f=>
       f&&typeof f==="object"&&!Array.isArray(f)&&
       ["title","why","action"].every(key=>typeof f[key]==="string"))){

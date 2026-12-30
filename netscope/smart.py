@@ -105,6 +105,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_title": "TCP port 443 was reachable, but the HTTPS request timed out",
             "https_timeout_why": "The separate TCP check connected, but the HTTPS request reached its time limit.",
             "https_timeout_action": "Try again. If only this service keeps timing out, check its status.",
+            "tcp_encoding_title": "TCP: local hostname encoding failed",
+            "tcp_encoding_why": "The direct TCP check reported a local hostname encoding failure. It does not establish that port 443 is closed or unreachable.",
+            "tcp_encoding_action": "Check the hostname and local text encoding; review the separate DNS and HTTPS results.",
             "tcp_failed_title": "NetScope could not reach TCP port 443",
             "tcp_failed_why": "DNS resolved the host, but the TCP check could not connect and the HTTPS request did not succeed.",
             "tcp_failed_action": "Check if the service is online and whether your network, firewall, or VPN allows the connection.",
@@ -217,6 +220,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_title": "TCP-порт 443 доступен, но истекло время ожидания запроса HTTPS",
             "https_timeout_why": "Отдельная проверка TCP установила соединение, но время ожидания запроса HTTPS истекло.",
             "https_timeout_action": "Повторите попытку. Если время ожидания истекает только у этого сервиса, проверьте его состояние.",
+            "tcp_encoding_title": "TCP: локальная ошибка кодировки имени узла",
+            "tcp_encoding_why": "Прямая проверка TCP сообщила о локальной ошибке кодировки имени узла. Это не доказывает, что порт 443 закрыт или недоступен.",
+            "tcp_encoding_action": "Проверьте имя узла и локальную кодировку текста, затем отдельные результаты DNS и HTTPS.",
             "tcp_failed_title": "Соединиться с TCP-портом 443 не удалось",
             "tcp_failed_why": "DNS определил адрес, но проверка TCP не смогла подключиться, а запрос HTTPS не удался.",
             "tcp_failed_action": "Проверьте, работает ли сервис и разрешено ли подключение в настройках сети, брандмауэра или VPN.",
@@ -329,6 +335,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_title": "TCP-порти 443 дастрас буд, аммо муҳлати интизории дархости HTTPS ба охир расид",
             "https_timeout_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо муҳлати интизории дархости HTTPS ба охир расид.",
             "https_timeout_action": "Санҷишро такрор кунед. Агар ин ҳолат танҳо барои ҳамин хадамот такрор шавад, вазъи онро санҷед.",
+            "tcp_encoding_title": "TCP: хатои маҳаллии рамзгузории номи мизбон",
+            "tcp_encoding_why": "Санҷиши мустақими TCP хатои маҳаллии рамзгузории номи мизбонро хабар дод. Ин баста ё дастнорас будани порти 443-ро исбот намекунад.",
+            "tcp_encoding_action": "Номи мизбон ва рамзгузории матни маҳаллиро санҷед; натиҷаҳои алоҳидаи DNS ва HTTPS-ро бинед.",
             "tcp_failed_title": "Пайвастшавӣ ба TCP-порти 443 муваффақ нашуд",
             "tcp_failed_why": "DNS суроғаи сомонаро ёфт, аммо санҷиши TCP пайваст нашуд ва дархости HTTPS ноком шуд.",
             "tcp_failed_action": "Санҷед, ки хадамот кор мекунад ва шабака, сипар ё VPN пайвастшавиро иҷозат медиҳад.",
@@ -459,6 +468,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     if https_protocol_failed and not (dns.get("ok") and tcp.get("open")):
         findings.append({key: messages[f"https_protocol_{key}"] for key in ("title", "why", "action")})
+
+    # Explain the recorded local TCP codec diagnostic independently of the
+    # DNS/HTTPS outcomes. Do not reinterpret a measured result or retry it.
+    if tcp.get("open") is False and tcp.get("error") == "TCP connection could not process the hostname encoding":
+        findings.append({key: messages[f"tcp_encoding_{key}"] for key in ("title", "why", "action")})
 
     # Interpret the reported response only; do not change redirect handling.
     code = https.get("status_code")
