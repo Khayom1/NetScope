@@ -136,8 +136,8 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         # Preserve the native loss percentage, without treating it as another
         # measurement or adding a new public field.
         r"(?:(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?)|\+[0-9]+[ \t]+corrupted),[ \t]*)*|"
-        r"(?P<paren>Packets:[ \t]*Sent[ \t]*=[ \t]*[0-9]+,[ \t]*Received[ \t]*=[ \t]*[0-9]+,[ \t]*"
-        r"Lost[ \t]*=[ \t]*[0-9]+[ \t]*\(|\())?"
+        r"(?P<paren>Packets:[ \t]*Sent[ \t]*=[ \t]*(?P<sent>[0-9]+),[ \t]*Received[ \t]*=[ \t]*(?P<received>[0-9]+),[ \t]*"
+        r"Lost[ \t]*=[ \t]*(?P<lost>[0-9]+)[ \t]*\(|\())?"
         r"(?P<percent>[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b"
         r"(?(paren)\)[ \t]*,?|(?:,[ \t]*time[ \t]+[0-9]+[ \t]*ms)?)[ \t]*\r?$",
         output, re.IGNORECASE | re.MULTILINE,
@@ -191,9 +191,31 @@ def parse_ping_output(output: str) -> dict[str, Any]:
             recorded = candidate
         return recorded or {}
 
-    result = consistent(
-        measurements((match.group("percent"),), ("packet_loss_percent",)) for match in loss
-    )
+    def loss_groups():
+        for match in loss:
+            candidate = measurements((match.group("percent"),), ("packet_loss_percent",))
+            # A complete Windows summary includes its packet counters. Do not
+            # publish a loss percentage when those recorded counters disagree.
+            # Retain standalone fragments and Unix summaries as before.
+            if match.group("sent") is not None:
+                try:
+                    sent, received, lost = (int(match.group(name))
+                                            for name in ("sent", "received", "lost"))
+                except ValueError:
+                    yield {}
+                    continue
+                if sent == 0 or received + lost != sent:
+                    yield {}
+                    continue
+                percentage = candidate.get("packet_loss_percent")
+                if (lost == 0 and percentage != 0
+                        or received == 0 and percentage != 100
+                        or received > 0 and percentage == 100):
+                    yield {}
+                    continue
+            yield candidate
+
+    result = consistent(loss_groups())
     if result.get("packet_loss_percent", 0) > 100:
         result.clear()
 

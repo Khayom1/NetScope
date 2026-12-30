@@ -161,3 +161,21 @@ class PingMeasurementBoundsTests(unittest.TestCase):
             self.assertEqual(parse_ping_output(summary), {})
         self.assertEqual(parse_ping_output("25%\tpacket\tloss"),
                          {"packet_loss_percent": 25.0})
+
+    def test_windows_loss_rejects_contradictory_recorded_counters(self):
+        for summary in (
+            "Packets: Sent = 4, Received = 4, Lost = 1 (25% loss),",
+            "Packets: Sent = 4, Received = 0, Lost = 3 (75% loss),",
+            "Packets: Sent = 0, Received = 0, Lost = 0 (0% loss),",
+            "Packets: Sent = 4, Received = 4, Lost = 0 (25% loss),",
+            "Packets: Sent = 4, Received = 0, Lost = 4 (75% loss),",
+            "Packets: Sent = 4, Received = 1, Lost = 3 (100% loss),",
+        ):
+            with self.subTest(summary=summary):
+                self.assertEqual(parse_ping_output(summary), {})
+        for summary, expected in (
+            ("Packets: Sent = 3, Received = 2, Lost = 1 (33% loss),", 33.0),
+            ("Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),", 0.0),
+            ("Packets: Sent = 4, Received = 0, Lost = 4 (100% loss),", 100.0),
+        ):
+            self.assertEqual(parse_ping_output(summary), {"packet_loss_percent": expected})
