@@ -20,7 +20,7 @@
 input::placeholder{color:var(--muted);opacity:1}
 .host-label{display:block;margin-bottom:6px;color:var(--text);font-size:0.875rem;font-weight:650}.hostrow{display:flex;gap:9px;max-width:620px}.hostrow input{flex:1;min-width:0}.hostrow button{min-inline-size:0;max-inline-size:100%;min-block-size:44px;white-space:normal;overflow-wrap:anywhere}.hostrow input[aria-invalid="true"]{border-color:var(--red)}.hero .host-error{margin:8px 0 0;color:var(--red);font-size:0.875rem}.hero .host-error:empty{margin:0}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:24px}.card{background:linear-gradient(155deg,#14243a,#101b2c);border:1px solid var(--line);border-radius:15px;padding:16px;min-width:0}.card h2{font-size:0.9375rem;margin:0 0 4px}.card p{color:var(--muted);font-size:0.75rem;margin:0}
-.result{display:none;margin-top:22px}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:1.25rem}.tag{padding:5px 10px;border-radius:99px;font-size:0.6875rem;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
+.result{margin-top:22px}.result[hidden]{display:none}.resultbox{background:#0c1727;border:1px solid var(--line);border-radius:15px;padding:16px}.statusline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:13px}.statusline h2{margin:0;font-size:1.25rem}.tag{padding:5px 10px;border-radius:99px;font-size:0.6875rem;font-weight:800;background:#26364d;color:var(--muted)}.tag.healthy{background:#123d38;color:var(--mint)}.tag.problem{background:#48242d;color:var(--red)}.tag.limited{background:#44351d;color:var(--amber)}
 .result-target{margin:0 0 12px;color:var(--muted);font-size:0.8125rem;overflow-wrap:anywhere}.result-target bdi{color:var(--text)}
 .hero .language-fallback,.result-language{font-size:.8125rem;margin:0 0 12px;color:var(--muted);overflow-wrap:anywhere}
 .result-draft{margin:0 0 12px;padding-inline-start:8px;border-inline-start:2px solid currentColor;color:var(--amber);font-size:.8125rem;overflow-wrap:anywhere}
@@ -104,7 +104,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}.primary:disabled{opacity:.
 <label class="host-label" id="targetLabel" for="target">Website or host to diagnose</label><div class="hostrow"><input id="target" type="text" inputmode="url" enterkeyhint="go" autocapitalize="none" autocorrect="off" spellcheck="false" aria-required="true" placeholder="Enter a website, e.g. example.com"><button class="primary" id="diagnose" disabled><span id="diagnoseLabel">Diagnose connection</span><span id="diagnoseGlyph" aria-hidden="true"> ↗</span></button></div><p class="host-error" id="targetError" role="alert"></p></section>
 <div class="sr-only" id="diagnosisStatus" role="status"></div>
 <div class="sr-only" id="draftStatus" role="status"></div>
-<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget"><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><p class="result-draft" id="resultDraft" hidden>The address in the field differs from the submitted address. Edits have not been checked.</p><p class="result-language" id="reportLanguageNote" hidden><span id="reportLanguageLabel">Explanation language:</span> <bdi id="reportLanguageName"></bdi></p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div>
+<section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget" hidden><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><p class="result-draft" id="resultDraft" hidden>The address in the field differs from the submitted address. Edits have not been checked.</p><p class="result-language" id="reportLanguageNote" hidden><span id="reportLanguageLabel">Explanation language:</span> <bdi id="reportLanguageName"></bdi></p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div>
 <details id="statusOnly" class="status-only" hidden>
  <summary>Share status only</summary>
  <p class="download-note" id="statusOnlyNote">Includes only the completed report’s status and a fixed caveat. JSON stays in English; text uses the interface language. No addresses or other report details. This is not an anonymized full report or a security assessment.</p>
@@ -1546,7 +1546,7 @@ function dismissResult(){
  completed=null;resultCleared=true;
  reportLanguage="";updateLanguageNotes();
  const result=$("result");
- result.style.removeProperty("display");
+ result.hidden=true;
  result.removeAttribute("aria-busy");
  $("resultTitle").textContent="";$("resultTag").textContent="";
  $("resultTag").className="tag";
@@ -1567,7 +1567,7 @@ async function diagnose(){
  reportLanguage=requestLanguage;updateLanguageNotes();
  $("resultTargetHost").textContent=host;
  button.setAttribute("aria-disabled","true");completed=null;resultCleared=false;
- result.setAttribute("aria-busy","true");result.style.display="block";
+ result.setAttribute("aria-busy","true");result.hidden=false;
  updateDraftNotice();
  $("resultTag").className="tag";
  clearResultContents();

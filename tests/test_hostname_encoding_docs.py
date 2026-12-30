@@ -65,3 +65,52 @@ class HostnameEncodingDocsTests(unittest.TestCase):
                     cli.ipv6_check("fixture.invalid")
             resolve.assert_called_once_with("fixture.invalid", None, socket.AF_INET6, socket.SOCK_STREAM)
             connect.assert_not_called()
+
+    def test_local_https_encoding_guide_keeps_dns_tcp_evidence_independent(self):
+        from urllib.error import URLError
+        from netscope import smart
+
+        guide = (Path(__file__).resolve().parents[1] /
+                 "docs/report-workflow.md").read_text("utf-8")
+        section = guide.split("A local HTTPS text-encoding failure is different", 1)[1]
+        section = section.split("### Distinguish an HTTP response", 1)[0]
+        diagnostic = "HTTPS request could not process local text encoding"
+        for phrase in (
+            diagnostic, "`checked: true`", "`ok: false`", "no `status_code`",
+            "direct\nor wrapped", "original DNS and TCP observations\nremain independent",
+            "cannot establish remote service\nfailure or certificate problems",
+            "Older revisions may raise a local\nexception",
+            "keep certificate\nverification enabled", "No automatic retry or extra probe",
+        ):
+            self.assertIn(phrase, section)
+        newer = diagnostic in inspect.getsource(smart.diagnose)
+        failure = UnicodeEncodeError("idna", "private fixture", 0, 1, "synthetic codec")
+        for error in (failure, URLError(failure)):
+            for lang in ("en", "ru", "tg"):
+                with (
+                    self.subTest(error=type(error), lang=lang),
+                    patch("sys.argv", ["netscope", "diagnose", "fixture.invalid", "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=error) as native,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    if not newer and isinstance(error, UnicodeError):
+                        with self.assertRaises(UnicodeError):
+                            cli.main()
+                        self.assertEqual(out.getvalue(), "")
+                    else:
+                        cli.main()
+                        report = json.loads(out.getvalue())
+                        self.assertEqual(report["status"], "limited")
+                        self.assertEqual(report["checks"]["dns"], {"ok": True})
+                        self.assertEqual(report["checks"]["tcp_443"], {"open": True})
+                        https = report["checks"]["https"]
+                        self.assertTrue(https["checked"])
+                        self.assertFalse(https["ok"])
+                        self.assertNotIn("status_code", https)
+                        if newer:
+                            self.assertEqual(https["error"], diagnostic)
+                            self.assertNotIn("private fixture", out.getvalue())
+                    native.assert_called_once()
