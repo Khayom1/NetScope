@@ -527,6 +527,24 @@ than relying on the percentage alone. No new ping is needed to interpret
 these already recorded fields. See the [iputils summary implementation
 at 20240117](https://github.com/iputils/iputils/blob/20240117/ping/ping_common.c).
 
+#### Read a received-only native summary
+
+A received-only fragment has no transmitted-packet count, so no exact
+loss fraction can be recalculated. Newer revisions still use its recorded
+zero or nonzero reply count to reject an inconsistent total-loss claim:
+
+| Synthetic received-only fragment | Interpretation in newer revisions |
+| --- | --- |
+| `0 received, 25% packet loss` | Inconsistent loss, no verified reply timing. |
+| `0 received, 100% packet loss` | Recorded total loss; no reply timing. |
+| `2 received, 100% packet loss` | Inconsistent loss; independently valid reply timing may remain. |
+| `2 received, 25% packet loss` | Keep printed loss, without inferring how many were sent. |
+
+Older parsers may retain an inconsistent percentage or reply timing.
+Keep the original decoded text and native return code; do not use missing
+values as zero, infer a denominator, or treat unrelated warning prose as
+a recorded counter. These examples require no new probe.
+
 ### Recognize a zero-transmission summary without a percentage
 
 The native iputils implementation also emits a counter-only line when
