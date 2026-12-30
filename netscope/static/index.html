@@ -1443,16 +1443,27 @@ function fullReportSelectionAvailable(){
 function selectReportText(){
  if(!fullReportSelectionAvailable())return;
  const raw=$("raw");
+ let selection=null,selectionAttempted=false;
  try{
   raw.focus();
-  const selection=window.getSelection?.(),range=document.createRange();
+  selection=window.getSelection?.();
+  const range=document.createRange();
   if(!selection)throw new Error("Selection unavailable");
   range.selectNodeContents(raw);
-  selection.removeAllRanges();selection.addRange(range);
+  selection.removeAllRanges();
+  selectionAttempted=true;
+  selection.addRange(range);
   if(!rawOwnsSelection(selection)||selection.toString()!==raw.textContent)throw new Error("Selection unavailable");
   // Selection only: never write to the clipboard or create another report.
   downloadFeedback="reportTextSelected";
  }catch{
+  // A platform may leave a truncated selection after addRange. Do not
+  // invite the user to copy a partial report as if it were complete.
+  // Leave unrelated or pre-existing manual selection alone when no new
+  // report-selection operation was attempted.
+  if(selectionAttempted){
+   try{if(rawOwnsSelection(selection))selection.removeAllRanges()}catch{}
+  }
   downloadFeedback="reportTextSelectionUnavailable";
  }
  updateDownloadFeedback();
