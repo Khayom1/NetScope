@@ -158,6 +158,25 @@ canonical JSON. It confirms one selected file open for a successful read,
 zero opens for usage/version-only cases, unchanged synthetic inputs and no
 network or diagnostic process.
 
+## Check both documented command entry points
+
+From the complete extracted source, run both version commands with the
+same interpreter:
+
+```sh
+python3 -m netscope --version
+python3 -m netscope.cli --version
+```
+
+They should report the same version and both exit successfully. One
+successful command does not establish that both launchers were extracted.
+The offline source-archive fixture deliberately removes
+`netscope/__main__.py` from a disposable extraction: the explicit
+`netscope.cli` command still reports its version, while the package
+entry fails without a version result. Re-extract the complete source
+rather than interpreting one successful version command as proof of
+a complete installation. Neither command runs a network diagnosis.
+
 ## Check the local page, not just the health endpoint
 
 From the same source directory, optionally start the local service with your
