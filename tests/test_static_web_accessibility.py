@@ -93,6 +93,14 @@ class StaticWebAccessibilityTests(unittest.TestCase):
         self.assertIn(".status-only-actions button{min-inline-size:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}", screen)
         self.assertRegex(screen, r"\.clear-result,\.download-report,\.select-report,#statusOnly button\{[^}]*min-block-size:44px")
 
+    def test_pending_primary_action_uses_full_contrast_in_both_palettes(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        css = page.read_text(encoding="utf-8").split("<style>", 1)[1].split("</style>", 1)[0]
+        rule = '.primary[aria-disabled="true"],.primary:disabled{opacity:1;background:var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--control-line)}'
+        self.assertIn(rule, css)
+        self.assertGreater(css.index(rule), css.index('[data-theme="light"] :is(.logo,.primary)'))
+        self.assertIn('background:Canvas;color:CanvasText;opacity:1;box-shadow:none', css)
+
     def test_static_ids_and_accessible_relationships_resolve_once(self):
         ids = Counter(node["attrs"]["id"] for node in self.nodes if "id" in node["attrs"])
         self.assertTrue(ids)

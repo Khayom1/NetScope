@@ -59,11 +59,15 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}.primary:disabled{opacity:.
 [data-theme="light"] .tag.limited{background:#f7ebce}
 [data-theme="light"] :is(.finding,.check,.notice){background:#eaf3fb}
 [data-theme="light"] .notice{border-color:var(--line)}
+/* Pending and initially disabled primary actions remain readable without
+   fading both foreground and background. The changed label and cursor
+   communicate state independently of the normal accent colors. */
+.primary[aria-disabled="true"],.primary:disabled{opacity:1;background:var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px var(--control-line)}
 :where(button,input,select,textarea,summary,a,#raw):focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media(forced-colors:active){
  .primary{border:1px solid ButtonText}
  :where(button,input,select,textarea,summary,a,#raw):focus-visible{outline:2px solid Highlight;outline-offset:2px}
- .primary[aria-disabled="true"],.primary:disabled{border-color:GrayText;color:GrayText;opacity:1}
+ .primary[aria-disabled="true"],.primary:disabled{border-color:GrayText;background:Canvas;color:CanvasText;opacity:1;box-shadow:none}
 }
 @media print{
  @page{margin:12mm}
