@@ -1727,7 +1727,10 @@ document.addEventListener("selectionchange",()=>{
 });
 if(!nativeStatusPreviewSizing){
  $("statusOnly").addEventListener("toggle",fitStatusOnlyPreview);
- window.addEventListener("resize",fitStatusOnlyPreview);
+ // Resize events are an optional enhancement. A restricted host may
+ // not expose this registration; opening the disclosure and explicit
+ // presentation changes still fit the readonly preview.
+ try{window.addEventListener?.("resize",fitStatusOnlyPreview)}catch{}
  // Observe the visible label, which changes size with text preferences and
  // available width, not the textarea whose own height this function updates.
  try{
