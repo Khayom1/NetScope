@@ -6,7 +6,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, call, patch
 
+from urllib.error import URLError
+
 from netscope.cli import check_port, ipv6_check
+from netscope.smart import diagnose
 
 
 class RefusalGuideTests(unittest.TestCase):
@@ -20,7 +23,11 @@ class RefusalGuideTests(unittest.TestCase):
                        "not a universal closed-port verdict or a service outage",
                        "Ordinary untyped socket errors retain",
                        "Older versions may preserve native exception text",
-                       "No extra connection, retry or target is added"):
+                       "No extra connection, retry or target is added",
+                       "TCP: the direct connection reported a refusal",
+                       "Intermediate revisions may already record the fixed adapter error",
+                       "cannot establish which component refused the attempt",
+                       "does not alter the recorded primary status"):
             self.assertIn(phrase, section)
 
     def test_direct_refusal_version_specific_outcome(self):
@@ -60,3 +67,40 @@ class RefusalGuideTests(unittest.TestCase):
                     self.assertNotIn("error", result)
                 else:
                     self.assertEqual(result["error"], expected)
+
+
+    def test_combined_diagnosis_explanation_is_version_aware(self):
+        supported = 'except ConnectionRefusedError:' in inspect.getsource(check_port)
+        modern = '"tcp_refusal_title"' in inspect.getsource(diagnose)
+        if "NETSCOPE_REFUSAL_FINDING_DOCS_EXPECT" in os.environ:
+            self.assertEqual(modern, os.environ["NETSCOPE_REFUSAL_FINDING_DOCS_EXPECT"] == "1")
+        for lang, title in (
+            ("en", "TCP: the direct connection reported a refusal"),
+            ("ru", "TCP: прямое подключение сообщило об отказе"),
+            ("tg", "TCP: пайвасти мустақим рад шуд"),
+        ):
+            for dns_ok in (False, True):
+                for https_ok in (False, True):
+                    for failure, typed in ((ConnectionRefusedError("fixture refusal"), True),
+                                           (OSError("fixture refusal"), False)):
+                        with (
+                            self.subTest(lang=lang, dns=dns_ok, https=https_ok, typed=typed),
+                            patch("netscope.smart.cli._dns_lookup_with_reason",
+                                  return_value=({"ok": dns_ok}, None)) as dns,
+                            patch("netscope.cli.socket.create_connection", side_effect=failure) as tcp,
+                            patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                            patch("netscope.smart.urlopen", side_effect=None if https_ok else URLError("fixture")) as https,
+                        ):
+                            https.return_value.__enter__.return_value.status = 200
+                            result = diagnose("fixture.invalid", lang=lang)
+                        self.assertEqual(result["status"], "healthy" if dns_ok and https_ok else
+                                         "limited" if dns_ok or https_ok else "problem")
+                        self.assertEqual(result["checks"]["dns"], {"ok": dns_ok})
+                        self.assertEqual(result["checks"]["https"]["ok"], https_ok)
+                        self.assertIs(result["checks"]["tcp_443"]["open"], False)
+                        self.assertEqual(result["checks"]["tcp_443"]["error"],
+                                         "TCP connection reported a refusal" if typed and supported else "fixture refusal")
+                        self.assertEqual(sum(f["title"] == title for f in result["findings"]),
+                                         int(modern and supported and typed))
+                        for operation in (dns, tcp, ping, https):
+                            operation.assert_called_once()
