@@ -658,6 +658,13 @@ def _add_version_option(parser: argparse.ArgumentParser) -> None:
                         help="show the NetScope version and exit without diagnostics")
 
 
+def _nonblank_host(value: str) -> str:
+    """A caller who explicitly supplies a target must provide a nonblank host."""
+    if not value.strip():
+        raise argparse.ArgumentTypeError("provide a non-empty hostname or IP address")
+    return value
+
+
 def _bounded_number(kind, minimum, maximum):
     """Reject invalid CLI limits before dispatching a diagnostic or saving a report."""
     label = "integer" if kind is int else "number"
@@ -683,25 +690,25 @@ def main() -> None:
     _add_version_option(parser)
     sub = parser.add_subparsers(dest="command")
     summary = sub.add_parser("summary", help="show a quick network report")
-    summary.add_argument("--host", default="example.com")
+    summary.add_argument("--host", type=_nonblank_host, default="example.com")
     dns = sub.add_parser("dns", help="resolve a hostname")
-    dns.add_argument("host")
+    dns.add_argument("host", type=_nonblank_host)
     dns.add_argument("--ipv6", action="store_true")
     port = sub.add_parser("port", help="test a TCP port")
-    port.add_argument("host")
+    port.add_argument("host", type=_nonblank_host)
     port.add_argument("port", type=_bounded_number(int, 1, 65535), help="TCP port (1 to 65535)")
     port.add_argument("--timeout", type=_bounded_number(float, 0.1, 30), default=3.0,
                       help="connection timeout in seconds (0.1 to 30)")
     ping = sub.add_parser("ping", help="measure packet loss and latency")
-    ping.add_argument("host")
+    ping.add_argument("host", type=_nonblank_host)
     ping.add_argument("-c", "--count", type=_bounded_number(int, 1, 20), default=4,
                       help="number of requests (1 to 20)")
     ping.add_argument("-W", "--timeout", type=_bounded_number(int, 1, 10), default=2,
                       help="timeout in seconds (1 to 10)")
     ipv6 = sub.add_parser("ipv6", help="check IPv6 DNS and connectivity")
-    ipv6.add_argument("--host", default="cloudflare.com")
+    ipv6.add_argument("--host", type=_nonblank_host, default="cloudflare.com")
     trace = sub.add_parser("trace", help="trace route to a host")
-    trace.add_argument("host")
+    trace.add_argument("host", type=_nonblank_host)
     trace.add_argument("--max-hops", type=_bounded_number(int, 1, 30), default=12,
                        help="maximum hops (1 to 30)")
     trace.add_argument("--timeout", type=_bounded_number(int, 1, 5), default=2,
