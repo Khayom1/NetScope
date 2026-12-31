@@ -158,6 +158,11 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
         return {"host": host, "port": port, "open": False,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
                 "error": "TCP connection timed out"}
+    except ConnectionRefusedError:
+        # The adapter reported a refusal, not a conclusive service verdict.
+        return {"host": host, "port": port, "open": False,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                "error": "TCP connection reported a refusal"}
     except OSError as exc:
         detail = str(exc)
         if not detail.strip():
@@ -426,6 +431,8 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
         except TimeoutError:
             # A typed time limit is not a refusal or proof of a remote outage.
             errors.append("IPv6 TCP connection timed out")
+        except ConnectionRefusedError:
+            errors.append("IPv6 TCP connection reported a refusal")
         except OSError as exc:
             detail = str(exc)
             if not detail.strip():
