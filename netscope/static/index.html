@@ -1319,7 +1319,11 @@ function showCompleted(t){
    // A pre-existing report may omit checked, but explicitly false or
    // malformed check metadata cannot establish a performed HTTPS check.
    const checkedUncertain=Object.prototype.hasOwnProperty.call(value,"checked")&&value.checked!==true;
-   const uncertainHttps=key==="https"&&(checkedUncertain||(recorded===true&&code!=null&&!usableFinal));
+   // Modern checked:true success records a final HTTP status. Keep the
+   // older omitted-check shape compatible but do not certify contradictory
+   // modern metadata when a response status is missing.
+   const uncertainHttps=key==="https"&&(checkedUncertain||(recorded===true&&
+    (value.checked===true||code!=null)&&!usableFinal));
    // A recorded DNS address list must agree with its outcome. Older
    // reports may omit the list; malformed or contradictory lists stay raw.
    const hasAddresses=Object.prototype.hasOwnProperty.call(value,"addresses");
