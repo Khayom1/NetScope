@@ -1052,6 +1052,25 @@ establish a typed timeout. A connected socket with a later cleanup
 failure remains a successful direct connection. Review the independent
 DNS and HTTPS evidence; no new connection, request, retry or target is added.
 
+### Read a direct TCP adapter name-resolution error separately
+
+A supporting revision uses the fixed English error
+`TCP connection reported a name-resolution error` for a typed resolver
+exception during the existing direct TCP connection attempt. The direct
+report records `open: false` and elapsed time. The combined diagnosis
+adds **TCP: the direct connection reported a name-resolution error** or
+its Russian or Tajik translation. A successful standalone DNS lookup
+can coexist with a separate connection-time resolution error. This does
+not prove that a remote port is closed, that DNS records are absent,
+or that the independent HTTPS request failed. The primary status and
+the other check records remain unchanged. Earlier revisions may retain
+native exception text and generic TCP guidance. Similar words in an
+untyped error do not establish a typed resolver exception. A connected
+socket with a later cleanup error remains a successful connection.
+Read the independent DNS and HTTPS evidence and the normal local
+resolver configuration; no new connection, request, retry or target
+is added.
+
 In a supporting revision, a typed local HTTPS request permission denial
 returns `checks.https.checked: true`, `ok: false` and
 `HTTPS request access was denied locally`, without a usable HTTP status.
