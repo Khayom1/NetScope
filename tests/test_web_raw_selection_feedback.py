@@ -124,3 +124,53 @@ assert.equal(raw.textContent,'{"status":"limited"}');
         result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
                                 capture_output=True, text=True, timeout=10, check=False)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    @unittest.skipUnless(shutil.which("node"), "Node needed for isolated UI test")
+    def test_coalesced_close_reopen_clears_old_selection_session(self):
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        script = r'''
+const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm");
+const html=fs.readFileSync(process.argv[1],"utf8");
+const start=html.indexOf("function rawOwnsSelection("),end=html.indexOf("function fullReportSelectionAvailable(",start);
+assert.ok(start>=0&&end>start);
+const inside={},outside={},raw={contains:n=>n===inside},details={open:true};
+let callback,config,removals=0,updates=0;
+const selection={rangeCount:1,isCollapsed:false,anchorNode:inside,focusNode:inside,
+ removeAllRanges(){removals++}};
+const ctx={$:id=>id==="details"?details:raw,window:{getSelection:()=>selection},downloadFeedback:"reportTextSelected",
+ updateDownloadFeedback(){updates++},
+ MutationObserver:class{constructor(fn){callback=fn}observe(node,options){assert.equal(node,details);config=options}}};
+vm.createContext(ctx);vm.runInContext(html.slice(start,end),ctx);
+assert.equal(typeof ctx.watchRawReportDisclosure,"function");
+assert.ok(html.includes("watchRawReportDisclosure();"));
+ctx.watchRawReportDisclosure();
+assert.equal(config.attributeOldValue,true);assert.deepEqual(Array.from(config.attributeFilter),["open"]);
+for(const feedback of ["reportTextSelected","reportTextSelectionUnavailable","downloadRequested","downloadUnavailable"]){
+ for(const owned of [true,false]){
+  ctx.downloadFeedback=feedback;selection.anchorNode=owned?inside:outside;selection.focusNode=selection.anchorNode;
+  const r=removals,u=updates;
+  details.open=false;details.open=true;
+  callback([{attributeName:"open",oldValue:""},{attributeName:"open",oldValue:null}]);
+  const isSelection=feedback.startsWith("reportText");
+  assert.equal(ctx.downloadFeedback,isSelection?"":feedback);
+  assert.equal(removals-r,owned?1:0);
+  assert.equal(updates-u,isSelection?1:0);
+ }
+}
+ctx.downloadFeedback="reportTextSelected";selection.anchorNode=inside;selection.focusNode=inside;
+const old=removals;
+callback([{attributeName:"open",oldValue:null}]);
+callback([{attributeName:"open",oldValue:""}]);
+callback([{attributeName:"class",oldValue:""}]);
+assert.equal(removals,old);assert.equal(ctx.downloadFeedback,"reportTextSelected");
+for(const mode of ["missing","constructor","observe"]){
+ ctx.MutationObserver=mode==="missing"?undefined:class{
+  constructor(){if(mode==="constructor")throw Error("fixture")}
+  observe(){throw Error("fixture")}
+ };
+ assert.doesNotThrow(()=>ctx.watchRawReportDisclosure());
+}
+'''
+        result = subprocess.run([shutil.which("node"), "-e", script, str(page)],
+                                capture_output=True, text=True, timeout=10, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
