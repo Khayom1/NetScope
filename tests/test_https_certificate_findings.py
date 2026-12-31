@@ -48,3 +48,40 @@ class CertificateFindingTests(unittest.TestCase):
                         attempt.assert_called_once()
                     self.assertEqual(fetch.call_args.kwargs, {"timeout": 3.0})
                     self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+
+    def test_typed_https_certificate_failure_keeps_independent_dns_and_tcp_evidence(self):
+        titles = {
+            "en": "The separate HTTPS request reported a certificate verification failure",
+            "ru": "Отдельный запрос HTTPS сообщил об ошибке проверки сертификата",
+            "tg": "Дархости ҷудогонаи HTTPS хатои тасдиқи сертификатро нишон дод",
+        }
+        keep = {"en": "Keep certificate verification enabled", "ru": "Не отключайте проверку сертификатов",
+                "tg": "Санҷиши сертификатро хомӯш накунед"}
+        for lang, title in titles.items():
+            for dns_ok, tcp_open in ((False, False), (False, True), (True, False), (True, True)):
+                for error, typed in (
+                    (ssl.SSLCertVerificationError("synthetic certificate"), True),
+                    (URLError(ssl.SSLCertVerificationError("synthetic certificate")), True),
+                    (ssl.SSLError("synthetic certificate"), False),
+                ):
+                    with (
+                        self.subTest(lang=lang, dns=dns_ok, tcp=tcp_open, typed=typed),
+                        patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": dns_ok}, None)) as dns,
+                        patch("netscope.smart.cli.check_port", return_value={"open": tcp_open}) as tcp,
+                        patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                        patch("netscope.smart.urlopen", side_effect=error) as fetch,
+                    ):
+                        report = diagnose("fixture.invalid", lang=lang)
+                        self.assertEqual(report["status"], "limited" if dns_ok else "problem")
+                        self.assertEqual(report["checks"]["dns"], {"ok": dns_ok})
+                        self.assertEqual(report["checks"]["tcp_443"], {"open": tcp_open})
+                        self.assertFalse(report["checks"]["https"]["ok"])
+                        self.assertNotIn("status_code", report["checks"]["https"])
+                        independent = [f for f in report["findings"] if f["title"] == title]
+                        self.assertEqual(len(independent), int(typed and not (dns_ok and tcp_open)))
+                        if typed:
+                            safeguards = [f for f in report["findings"] if keep[lang] in f["action"]]
+                            self.assertEqual(len(safeguards), 1)
+                        for operation in (dns, tcp, ping, fetch):
+                            operation.assert_called_once()
+                        self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")

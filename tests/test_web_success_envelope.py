@@ -80,6 +80,31 @@ async function run(body,ok=true,status=ok?200:400){
   assert.equal(valid.renders,1);assert.equal(valid.shares,1);
   assert.equal(valid.ctx.completed.data,data);
  }
+ // Blank required prose is not an actual finding or a usable action.
+ for(const key of ["title","why","action"]){
+  for(const blank of [""," ","\t\r\n","\u00a0","\u3000","\ufeff"]){
+   const malformed={title:"Local finding",why:"Recorded reason",action:"Try this",[key]:blank};
+   const invalid=await run({ok:true,result:{status:"limited",checks:{},findings:[malformed]}});
+   assert.equal(invalid.renders,0);assert.equal(invalid.shares,0);
+   assert.equal(invalid.ctx.completed.kind,"error");
+   assert.equal(invalid.ctx.completed.reason,"invalidReply");
+   assert.equal(invalid.ctx.completed.detail,"");
+   assert.equal(invalid.ctx.reportLanguage,"");
+  }
+ }
+ // Meaningful prose in other scripts and surrounding whitespace is
+ // preserved exactly in the report, rather than trimmed or translated.
+ for(const finding of [
+  {title:"  Сабаб  ",why:"Шарҳи сабтшуда",action:"\nСанҷед\t"},
+  {title:"\u3000結果\u3000",why:"記録された理由",action:"確認する"},
+  {title:"عنوان",why:"سبب مسجل",action:"تحقق"}
+ ]){
+  const data={status:"limited",checks:{},findings:[finding]};
+  const original=JSON.stringify(data);
+  const valid=await run({ok:true,result:data});
+  assert.equal(valid.renders,1);assert.equal(valid.shares,1);
+  assert.equal(JSON.stringify(valid.ctx.completed.data),original);
+ }
  const report={status:"healthy",checks:{},findings:[]};
  const result=await run({ok:true,action:"diagnose",result:report});
  assert.equal(result.renders,1);assert.equal(result.shares,1);
