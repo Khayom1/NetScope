@@ -1103,7 +1103,7 @@ native timeout provides no message, and `IPv6 TCP connection failed` when
 another native connection error has no message. A blank resolver error
 becomes `IPv6 DNS lookup failed without an error description`, which
 does not establish that no IPv6 DNS records exist. Older revisions may
-show an empty error field. Nonempty native operating-system error text is preserved.
+show an empty error field. Other native operating-system error text may be preserved.
 An IPv6 lookup that cannot process hostname encoding reports the local
 lookup failure in `dns_error` on newer revisions; it does not reach the
 TCP stage.
@@ -1114,6 +1114,17 @@ The lookup has `dns_available: false` and no TCP attempt is made.
 This is not evidence that the hostname has no IPv6 records. Older
 revisions may retain the native permission error; keep the original
 record and review permissions rather than infer a connection outcome.
+
+A typed IPv6 TCP connection timeout uses `IPv6 TCP connection timed out`
+in supporting revisions, even when the native exception contains text.
+Older revisions may retain nonempty native text, use the empty-error
+diagnostic above or leave an empty error. A timeout is a local time limit,
+not proof of a remote refusal or outage. The successful preceding DNS
+lookup remains recorded; the existing address order and last-error rule
+are unchanged. A later connected address remains successful. A timeout
+during cleanup after connection does not reverse an established connection
+on revisions with post-connection cleanup handling. No extra probes or
+retries are added.
 
 After successful resolution, a newer revision can instead report
 `IPv6 TCP connection could not process local address encoding` in
