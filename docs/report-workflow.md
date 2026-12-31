@@ -933,6 +933,19 @@ missing or that the network is unavailable. Review TCP and HTTPS
 independently: an HTTPS response can still be received on a different
 path. No additional request, retry or target substitution is made.
 
+A newer local resolver permission diagnostic is separate from hostname
+encoding or a remote DNS failure. In a standalone `dns` check or in
+`checks.dns`, a typed permission denial returns `ok: false`, elapsed time
+and `DNS lookup access was denied locally`. The combined diagnosis
+includes **DNS: local lookup access was denied** in English, Russian or
+Tajik without adding a reason field to the raw JSON. This fixed diagnostic
+does not establish that DNS records are absent or that the network is down.
+Earlier revisions may retain native permission error text and generic
+resolution guidance. Review device network permissions with the administrator;
+do not weaken existing permissions. The independent TCP and HTTPS results
+remain recorded. The existing headline remains based on DNS and HTTPS,
+and no new request or retry is added.
+
 In the combined diagnosis, a revision with localized TCP findings also
 reports **TCP: local hostname encoding failed** in English, Russian or
 Tajik. The raw TCP record retains `open: false`, elapsed time and the
@@ -981,6 +994,13 @@ show an empty error field. Nonempty native operating-system error text is preser
 An IPv6 lookup that cannot process hostname encoding reports the local
 lookup failure in `dns_error` on newer revisions; it does not reach the
 TCP stage.
+
+For a typed local resolver permission denial, supporting revisions report
+`IPv6 DNS lookup access was denied locally` in `dns_error`.
+The lookup has `dns_available: false` and no TCP attempt is made.
+This is not evidence that the hostname has no IPv6 records. Older
+revisions may retain the native permission error; keep the original
+record and review permissions rather than infer a connection outcome.
 
 After successful resolution, a newer revision can instead report
 `IPv6 TCP connection could not process local address encoding` in
