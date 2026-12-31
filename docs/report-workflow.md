@@ -991,6 +991,19 @@ local permission finding. Review those checks and the device's network
 permissions with its administrator. Do not weaken existing permissions.
 No extra target or retry is added.
 
+In a supporting revision, a typed local HTTPS request permission denial
+returns `checks.https.checked: true`, `ok: false` and
+`HTTPS request access was denied locally`, without a usable HTTP status.
+The combined diagnosis explains **HTTPS: local request access was denied**
+in English, Russian or Tajik, including when the independent DNS or TCP
+check fails. This is a local adapter error, not evidence of a remote outage
+or certificate failure. Earlier revisions may retain native exception
+text or generic HTTPS guidance. Keep the original report; review device
+network permissions with its administrator rather than weakening them.
+The existing DNS/HTTPS headline and independent check evidence remain
+unchanged; no new request, retry or target is added. Similar words in an
+untyped error do not establish a typed permission denial.
+
 ### Read a standalone IPv6 result
 
 The existing `ipv6` command first looks up IPv6 addresses, then attempts
