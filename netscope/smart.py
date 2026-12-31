@@ -129,6 +129,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_independent_why": "The HTTPS request reached its local time limit without a usable HTTP response. This alone does not establish which service or network component caused the timeout.",
             "https_timeout_why": "The separate TCP check connected, but the HTTPS request reached its time limit.",
             "https_timeout_action": "Try again. If only this service keeps timing out, check its status.",
+            "tcp_permission_title": "TCP: local connection access was denied",
+            "tcp_permission_why": "The local socket returned an access-denied error. This does not establish whether the remote port is open or closed.",
+            "tcp_permission_action": "Review the device's network permissions with its administrator and use the separate DNS and HTTPS results. Do not weaken existing permissions.",
             "tcp_encoding_title": "TCP: local hostname encoding failed",
             "tcp_encoding_why": "The direct TCP check reported a local hostname encoding failure. It does not establish that port 443 is closed or unreachable.",
             "tcp_encoding_action": "Check the hostname and local text encoding; review the separate DNS and HTTPS results.",
@@ -247,6 +250,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_independent_why": "Истекло локальное время ожидания запроса HTTPS без пригодного HTTP-ответа. Это само по себе не определяет, какой сервис или компонент сети вызвал задержку.",
             "https_timeout_why": "Отдельная проверка TCP установила соединение, но время ожидания запроса HTTPS истекло.",
             "https_timeout_action": "Повторите попытку. Если время ожидания истекает только у этого сервиса, проверьте его состояние.",
+            "tcp_permission_title": "TCP: локальный доступ к соединению запрещён",
+            "tcp_permission_why": "Локальный сокет сообщил об отказе в доступе. Это не позволяет определить, открыт или закрыт удалённый порт.",
+            "tcp_permission_action": "Уточните сетевые разрешения устройства у администратора и изучите отдельные результаты DNS и HTTPS. Не ослабляйте действующие разрешения.",
             "tcp_encoding_title": "TCP: локальная ошибка кодировки имени узла",
             "tcp_encoding_why": "Прямая проверка TCP сообщила о локальной ошибке кодировки имени узла. Это не доказывает, что порт 443 закрыт или недоступен.",
             "tcp_encoding_action": "Проверьте имя узла и локальную кодировку текста, затем отдельные результаты DNS и HTTPS.",
@@ -365,6 +371,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_independent_why": "Муҳлати интизории маҳаллии дархости HTTPS бе ҷавоби қобили истифодаи HTTP ба охир расид. Танҳо ин ҳолат муайян намекунад, ки кадом хадамот ё қисми шабака сабаби таъхир буд.",
             "https_timeout_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо муҳлати интизории дархости HTTPS ба охир расид.",
             "https_timeout_action": "Санҷишро такрор кунед. Агар ин ҳолат танҳо барои ҳамин хадамот такрор шавад, вазъи онро санҷед.",
+            "tcp_permission_title": "TCP: иҷозати пайвасти маҳаллӣ дода нашуд",
+            "tcp_permission_why": "Сокети маҳаллӣ хатои рад шудани иҷозатро баргардонд. Ин кушода ё баста будани порти дурро тасдиқ намекунад.",
+            "tcp_permission_action": "Иҷозатҳои шабакавии дастгоҳро бо масъули он санҷед ва натиҷаҳои ҷудогонаи DNS ва HTTPS-ро бинед. Иҷозатҳои мавҷударо суст накунед.",
             "tcp_encoding_title": "TCP: хатои маҳаллии рамзгузории номи мизбон",
             "tcp_encoding_why": "Санҷиши мустақими TCP хатои маҳаллии рамзгузории номи мизбонро хабар дод. Ин баста ё дастнорас будани порти 443-ро исбот намекунад.",
             "tcp_encoding_action": "Номи мизбон ва рамзгузории матни маҳаллиро санҷед; натиҷаҳои алоҳидаи DNS ва HTTPS-ро бинед.",
@@ -521,8 +530,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     # Explain the recorded local TCP codec diagnostic independently of the
     # DNS/HTTPS outcomes. Do not reinterpret a measured result or retry it.
-    if tcp.get("open") is False and tcp.get("error") == "TCP connection could not process the hostname encoding":
-        findings.append({key: messages[f"tcp_encoding_{key}"] for key in ("title", "why", "action")})
+    if tcp.get("open") is False:
+        local_reason = {
+            "TCP connection could not process the hostname encoding": "tcp_encoding",
+            "TCP connection access was denied locally": "tcp_permission",
+        }.get(tcp.get("error"))
+        if local_reason:
+            findings.append({key: messages[f"{local_reason}_{key}"] for key in ("title", "why", "action")})
 
     # Interpret the reported response only; do not change redirect handling.
     code = https.get("status_code")

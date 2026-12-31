@@ -901,6 +901,15 @@ translated or replaced for ordinary operating-system failures. These fallback
 messages do not retry the operation or add targets. Review the original report
 before sharing it.
 
+Newer source revisions distinguish connection establishment from socket
+cleanup. If the connection was established but native cleanup then
+failed, the direct TCP report retains `open: true`; no failed-connect
+error is invented and no retry is made. Older versions may record this
+cleanup error as a failed connection. An actual connection or context
+entry failure still reports a failed check. A connected socket verifies
+only that particular TCP connection, not HTTPS, authentication, or a
+complete page load.
+
 A local hostname codec failure is a different case. A revision with
 encoding-error handling reports `DNS lookup could not process the hostname encoding`,
 `IPv6 DNS lookup could not process the hostname encoding` or
@@ -937,6 +946,18 @@ existing headline remains `healthy` if HTTPS succeeds and `limited` if
 HTTPS fails. Read the individual findings even with a healthy headline.
 No additional request, retry or target substitution is made.
 
+A newer revision distinguishes a typed local socket access denial from a
+remote connection failure. In `port` or `diagnose`, the direct TCP record
+has `open: false`, elapsed time and `TCP connection access was denied locally`.
+This fixed error replaces native permission exception text; older revisions
+may retain the original native error. It does not establish whether the remote port is open or closed.
+The combined diagnosis includes **TCP: local connection access was denied**
+in English, Russian or Tajik, even when the independent DNS or HTTPS check
+failed. The recorded headline still depends on DNS and HTTPS, not this
+local permission finding. Review those checks and the device's network
+permissions with its administrator. Do not weaken existing permissions.
+No extra target or retry is added.
+
 ### Read a standalone IPv6 result
 
 The existing `ipv6` command first looks up IPv6 addresses, then attempts
@@ -971,6 +992,21 @@ shown. The local encoding error does not establish a closed remote port,
 and no native codec exception text, additional target or retry is added.
 Earlier revisions may raise a local encoding exception at this stage.
 Check the local address handling rather than infer general IPv6 failure.
+
+A typed local permission failure on an IPv6 TCP attempt uses
+`IPv6 TCP connection access was denied locally` in newer revisions.
+If no address connects, the last error describes the last attempted address,
+not all returned addresses. The existing order is unchanged and a later successful address remains successful.
+Older revisions may retain native permission exception text. Keep existing
+permissions intact; a failed local attempt does not establish remote port state.
+
+Newer IPv6 checks also retain the first successfully connected address
+if socket cleanup fails afterward. They do not advance to another
+address merely because cleanup failed. Older versions may instead
+record the cleanup failure or advance to a later address; preserve their
+recorded fields as historical evidence, not proof that the first address
+was unreachable. This does not change the normal existing iteration
+when a connection actually fails.
 
 These fields neither certify general IPv6 access nor establish that a
 website is unavailable. They do not add retries, ports, or probes. Keep

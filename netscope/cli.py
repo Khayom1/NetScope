@@ -112,6 +112,19 @@ def _dns_lookup_with_reason(
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, reason
 
 
+def _connect_for_evidence(address: tuple[str, int], timeout: float) -> None:
+    """Observe one connection attempt; cleanup cannot erase a completed handshake."""
+    connected = False
+    try:
+        with socket.create_connection(address, timeout=timeout):
+            connected = True
+    except OSError:
+        if not connected:
+            raise
+        # The connection was already established. A later native socket
+        # cleanup failure is not an unreachable port or reason to reconnect.
+
+
 def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
     if not 1 <= port <= 65535:
         raise ValueError("port must be between 1 and 65535")
@@ -119,13 +132,18 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
         raise ValueError("timeout must be between 0.1 and 30 seconds")
     started = time.perf_counter()
     try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return {"host": host, "port": port, "open": True,
-                    "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+        _connect_for_evidence((host, port), timeout)
+        return {"host": host, "port": port, "open": True,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
     except UnicodeError:
         return {"host": host, "port": port, "open": False,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
                 "error": "TCP connection could not process the hostname encoding"}
+    except PermissionError:
+        # A local access denial is not a measured remote refusal.
+        return {"host": host, "port": port, "open": False,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                "error": "TCP connection access was denied locally"}
     except OSError as exc:
         detail = str(exc)
         if not detail.strip():
@@ -376,16 +394,18 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
     errors = []
     for address in addresses:
         try:
-            with socket.create_connection((address, 443), timeout=timeout):
-                return {"host": host, "dns_available": True,
-                        "connectivity_available": True, "ipv6_addresses": addresses,
-                        "tested_address": address, "tcp_443_reachable": True,
-                        "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
+            _connect_for_evidence((address, 443), timeout)
+            return {"host": host, "dns_available": True,
+                    "connectivity_available": True, "ipv6_addresses": addresses,
+                    "tested_address": address, "tcp_443_reachable": True,
+                    "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}
         except UnicodeError:
             # The local connection preparation can fail without evidence
             # about port reachability. Keep the existing address iteration
             # and last-error contract; don't expose native codec prose.
             errors.append("IPv6 TCP connection could not process local address encoding")
+        except PermissionError:
+            errors.append("IPv6 TCP connection access was denied locally")
         except OSError as exc:
             detail = str(exc)
             if not detail.strip():

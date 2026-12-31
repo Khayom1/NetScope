@@ -20,6 +20,7 @@ const watchEnd=html.indexOf('$("statusOnly").addEventListener("toggle",statusOnl
 assert.ok(start>=0&&end>start&&fit>=0&&fitEnd>fit&&watch>=0&&watchEnd>watch);
 for(const css of ["absent","null","unsupported","throws","supported"]){
  for(const observer of ["absent","throws","observe-throws","works"]){
+ for(const resize of ["works","missing","throws"]){
   let resized, toggled, observed, attempts=0,requests=0;
   const preview={value:"fixed summary",style:{},getClientRects:()=>[{}],
     offsetHeight:104,clientHeight:100,scrollHeight:160};
@@ -28,8 +29,11 @@ for(const css of ["absent","null","unsupported","throws","supported"]){
   }};
   const label={};
   const ctx={$:id=>({statusOnly:share,statusOnlyText:preview,statusOnlyLabel:label}[id]),
-    window:{addEventListener(type,callback){assert.equal(type,"resize");resized=callback}},
+    window:{},
     fetch(){requests++;throw Error("preview should not diagnose")}};
+  if(resize!=="missing")ctx.window.addEventListener=(type,callback)=>{
+    assert.equal(type,"resize");if(resize==="throws")throw Error("restricted event");resized=callback;
+  };
   if(css!=="absent")ctx.CSS=css==="null"?null:{supports(prop,value){
     assert.equal(prop,"field-sizing");assert.equal(value,"content");
     if(css==="throws")throw Error("restricted CSS");
@@ -44,15 +48,16 @@ for(const css of ["absent","null","unsupported","throws","supported"]){
   const native=css==="supported";
   if(native){assert.equal(resized,undefined);assert.equal(attempts,0);ctx.fitStatusOnlyPreview();assert.equal(preview.style.height,undefined)}
   else{
-    assert.equal(typeof resized,"function");assert.equal(typeof toggled,"function");
+    assert.equal(typeof resized,resize==="works"?"function":"undefined");assert.equal(typeof toggled,"function");
     assert.equal(attempts,observer==="absent"?0:1);
     toggled();assert.equal(preview.style.height,"164px");
-    preview.scrollHeight=200;resized();assert.equal(preview.style.height,"204px");
-    share.open=false;preview.scrollHeight=250;resized();assert.equal(preview.style.height,"204px");
+    preview.scrollHeight=200;(resized||toggled)();assert.equal(preview.style.height,"204px");
+    share.open=false;preview.scrollHeight=250;(resized||toggled)();assert.equal(preview.style.height,"204px");
     if(observer==="works"){share.open=true;observed();assert.equal(preview.style.height,"254px")}
   }
   assert.equal(preview.value,"fixed summary");
   assert.equal(requests,0);
+ }
  }
 }
 assert.ok(html.includes('applyTheme();\napplyLanguage();\n$("diagnose").disabled=false;'));

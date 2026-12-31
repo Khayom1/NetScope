@@ -106,7 +106,7 @@ button[aria-disabled="true"]{opacity:.55;cursor:wait}.primary:disabled{opacity:.
 <div class="sr-only" id="draftStatus" role="status"></div>
 <section class="result" id="result" aria-labelledby="resultTitle" aria-describedby="resultTarget" hidden><div class="resultbox"><div class="statusline"><h2 id="resultTitle">Diagnosis</h2><span class="tag" id="resultTag">Running</span></div><p class="result-target" id="resultTarget"><span id="resultTargetLabel">Diagnosis target:</span> <bdi dir="auto" id="resultTargetHost"></bdi></p><p class="result-draft" id="resultDraft" hidden>The address in the field differs from the submitted address. Edits have not been checked.</p><p class="result-language" id="reportLanguageNote" hidden><span id="reportLanguageLabel">Explanation language:</span> <bdi id="reportLanguageName"></bdi></p><dl class="checks" id="checks"></dl><div class="findings" id="findings"></div>
 <details id="statusOnly" class="status-only" hidden>
- <summary>Share status only</summary>
+ <summary id="statusOnlySummary">Share status only</summary>
  <p class="download-note" id="statusOnlyNote">Includes only the completed report’s status and a fixed caveat. JSON stays in English; text uses the interface language. No addresses or other report details. This is not an anonymized full report or a security assessment.</p>
  <label for="statusOnlyFormat" id="statusOnlyFormatLabel">Summary format</label>
  <select id="statusOnlyFormat" aria-describedby="statusOnlyNote" disabled><option value="json" selected lang="en">JSON (EN)</option><option value="text">Text</option></select>
@@ -1727,7 +1727,10 @@ document.addEventListener("selectionchange",()=>{
 });
 if(!nativeStatusPreviewSizing){
  $("statusOnly").addEventListener("toggle",fitStatusOnlyPreview);
- window.addEventListener("resize",fitStatusOnlyPreview);
+ // Resize events are an optional enhancement. A restricted host may
+ // not expose this registration; opening the disclosure and explicit
+ // presentation changes still fit the readonly preview.
+ try{window.addEventListener?.("resize",fitStatusOnlyPreview)}catch{}
  // Observe the visible label, which changes size with text preferences and
  // available width, not the textarea whose own height this function updates.
  try{
@@ -1768,9 +1771,9 @@ $("target").addEventListener("keydown",e=>{
    !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey)diagnose();
 });
 $("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError();updateDraftNotice()});
-// Holding Enter on an export button must not repeatedly download or copy
-// a report. The same plain-Enter rule protects other explicit report actions.
-for(const id of ["clearResult","downloadReport","selectReportText","copyStatusOnly","downloadStatusOnly"]){
+// Holding Enter must not repeatedly export or toggle a report disclosure.
+// Preserve native activation for plain nonrepeating Enter, Space and pointer input.
+for(const id of ["clearResult","downloadReport","selectReportText","copyStatusOnly","downloadStatusOnly","technicalSummary","statusOnlySummary"]){
  $(id).addEventListener("keydown",e=>{
   if(e.key==="Enter"&&!e.defaultPrevented&&
     (e.repeat||e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey))e.preventDefault();
