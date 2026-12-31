@@ -52,27 +52,38 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                 raise HTTPException("No usable final HTTP status")
             https.update({"ok": True, "status_code": code})
     except HTTPError as exc:
-        # A 1xx informational or invalid code is not a usable final reply.
-        # Keep the existing protocol-failure finding and never invent a code.
-        if type(exc.code) is int and 200 <= exc.code <= 599:
-            https.update({"ok": True, "status_code": exc.code,
-                          "note": "The server returned an HTTP error status."})
-        else:
-            https_protocol_failed = True
-            https["error"] = "HTTPS exchange did not produce a usable HTTP response"
+        # urllib raises an HTTPError carrying a response body. Release it
+        # without reading the body, even if its final status is unusable.
+        # Cleanup cannot replace evidence already received by this HEAD.
+        try:
+            if not https["ok"]:
+                if type(exc.code) is int and 200 <= exc.code <= 599:
+                    https.update({"ok": True, "status_code": exc.code,
+                                  "note": "The server returned an HTTP error status."})
+                else:
+                    https_protocol_failed = True
+                    https["error"] = "HTTPS exchange did not produce a usable HTTP response"
+        finally:
+            try:
+                exc.close()
+            except (OSError, HTTPException):
+                pass
     except (URLError, OSError, TimeoutError, UnicodeError, HTTPException) as exc:
-        detail = exc.reason if isinstance(exc, URLError) else exc
-        https_timed_out = isinstance(detail, TimeoutError)
-        https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)
-        https_encoding_failed = isinstance(detail, UnicodeError)
-        https_protocol_failed = isinstance(detail, HTTPException)
-        message = ("HTTPS request could not process local text encoding" if https_encoding_failed
-                   else "HTTPS exchange did not produce a usable HTTP response" if https_protocol_failed
-                   else "" if detail is None else str(detail)[:240])
-        if not message.strip():
-            message = ("HTTPS request timed out" if https_timed_out
-                       else "HTTPS request failed without an error description")
-        https["error"] = message
+        # The response context can fail while closing after a valid final
+        # status was recorded. Keep that status, not a contradictory error.
+        if not https["ok"]:
+            detail = exc.reason if isinstance(exc, URLError) else exc
+            https_timed_out = isinstance(detail, TimeoutError)
+            https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)
+            https_encoding_failed = isinstance(detail, UnicodeError)
+            https_protocol_failed = isinstance(detail, HTTPException)
+            message = ("HTTPS request could not process local text encoding" if https_encoding_failed
+                       else "HTTPS exchange did not produce a usable HTTP response" if https_protocol_failed
+                       else "" if detail is None else str(detail)[:240])
+            if not message.strip():
+                message = ("HTTPS request timed out" if https_timed_out
+                           else "HTTPS request failed without an error description")
+            https["error"] = message
 
     ping = cli.ping_host(host, count=3, timeout=max(1, int(timeout)))
     checks = {"dns": dns, "tcp_443": tcp, "https": https, "ping": ping}

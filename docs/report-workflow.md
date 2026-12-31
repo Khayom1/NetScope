@@ -195,6 +195,16 @@ An omitted or null status in a legacy report does not invalidate an
 otherwise recorded check outcome. The overall recorded diagnosis is
 not recomputed from the card.
 
+For newer revisions, a raised HTTP response object is closed without
+reading the response body. A cleanup error after the recorded final
+status does not turn that already received response into an HTTPS
+failure, add an error to a successful check, or initiate another request.
+Older reports may contain both an affirmative outcome and a cleanup
+error; keep that original evidence rather than deleting the error or
+assuming the service failed. The HEAD status is not evidence that a
+complete page loads, and closing a response does not certify that the
+browser or network is healthy. No new check or automatic retry is added.
+
 ### Distinguish an HTTP response from a local timeout
 
 An HTTPS HEAD request can receive HTTP 408 (the server reported that it
