@@ -61,3 +61,52 @@ class FinalStatusGuideTests(unittest.TestCase):
                     for attempt in (dns, tcp, ping, fetch):
                         attempt.assert_called_once()
                     self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+
+    def test_guide_distinguishes_explicit_unchecked_from_legacy_omission(self):
+        doc = (Path(__file__).resolve().parents[1] / "docs/report-workflow.md").read_text("utf-8")
+        section = " ".join(doc.split("When a report explicitly records", 1)[1]
+                           .split("For newer revisions", 1)[0].split())
+        for phrase in (
+            "`checks.https.checked: false` or malformed checked metadata",
+            "HTTPS outcome as unavailable",
+            "status may still appear as evidence, not confirmation that the check ran",
+            "Legacy reports that omit checked metadata",
+            "Older Web revisions may instead show the recorded Boolean directly",
+            "Keep the raw JSON and overall diagnosis unchanged",
+        ):
+            self.assertIn(phrase, section)
+
+    def test_extracted_ui_card_preserves_legacy_and_unchecked_evidence(self):
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("Node needed for isolated UI check")
+        page = Path(__file__).resolve().parents[1] / "netscope/static/index.html"
+        script = r'''
+const fs=require("node:fs"),vm=require("node:vm"),assert=require("node:assert/strict");
+const html=fs.readFileSync(process.argv[1],"utf8");
+const start=html.indexOf("function showCompleted(t)"),end=html.indexOf("function sourceProse(",start);
+assert.ok(start>=0&&end>start);
+const source=html.slice(start,end),modern=source.includes("checkedUncertain");
+const cells=[{},{},{},{}],nodes={checks:{querySelectorAll(){return cells}},findings:{querySelectorAll(){return []}}};
+const ctx={$:id=>nodes[id]??={textContent:"",className:""},completed:null,lang:"en",
+ checkLabels:[["dns"],["tcp_443"],["https"],["ping"]],pingStatus:()=>"ping",
+ statusOnlyValues:["healthy","limited","problem"]};
+const t={healthy:"healthy",limited:"limited",problem:"problem",badge:{healthy:"healthy",limited:"limited",problem:"problem"},
+ passed:"passed",failed:"failed",checkUnavailable:"unavailable"};
+vm.createContext(ctx);vm.runInContext(source,ctx);
+for(const check of [{ok:true,status_code:200},{checked:true,ok:true,status_code:200},
+ {checked:false,ok:true,status_code:200},{checked:null,ok:false,status_code:200},
+ {checked:"true",ok:true,status_code:200}]){
+ const data={status:"limited",checks:{https:check}},before=JSON.stringify(data);
+ ctx.completed={kind:"result",data};ctx.showCompleted(t);
+ const expected=modern&&Object.hasOwn(check,"checked")&&check.checked!==true?"unavailable":check.ok?"passed":"failed";
+ assert.ok(cells[2].textContent===expected||cells[2].textContent===expected+" · HTTP 200");
+ if(modern)assert.equal(cells[2].textContent,expected+" · HTTP 200");
+ assert.equal(JSON.stringify(data),before);
+ assert.equal(nodes.resultTitle.textContent,"limited");
+}
+'''
+        result = subprocess.run([node, "-e", script, str(page)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)

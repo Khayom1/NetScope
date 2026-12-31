@@ -47,7 +47,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             # A final HTTP status is evidence of a response, not application
             # success. Treat 4xx/5xx consistently whether an adapter returns
             # the response or raises HTTPError.
-            code = response.status
+            code = getattr(response, "status", None)
             if type(code) is not int or not 200 <= code <= 599:
                 # Record the protocol outcome before exiting the context.
                 # A cleanup failure must not replace it or leak cleanup text.

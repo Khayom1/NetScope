@@ -1310,7 +1310,10 @@ function showCompleted(t){
    // HTTPS outcome. Preserve the recorded report and show neutral evidence.
    const code=value.status_code;
    const usableFinal=Number.isInteger(code)&&code>=200&&code<=599;
-   const uncertainHttps=key==="https"&&recorded===true&&code!=null&&!usableFinal;
+   // A pre-existing report may omit checked, but explicitly false or
+   // malformed check metadata cannot establish a performed HTTPS check.
+   const checkedUncertain=Object.prototype.hasOwnProperty.call(value,"checked")&&value.checked!==true;
+   const uncertainHttps=key==="https"&&(checkedUncertain||(recorded===true&&code!=null&&!usableFinal));
    const outcome=key==="ping"?pingStatus(value,t):uncertainHttps?t.checkUnavailable:
     recorded===true?t.passed:recorded===false?t.failed:t.checkUnavailable;
    // Keep numeric informational codes visible as recorded evidence, not
