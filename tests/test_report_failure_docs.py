@@ -267,6 +267,12 @@ class ReportFailureDocsTests(unittest.TestCase):
             result = check_port("fixture.invalid", 443)
             connect.assert_called_once()
             self.assertFalse(result["open"])
+            self.assertEqual(result["error"], "TCP connection timed out")
+        # Similar native text without the typed exception is not a timeout diagnosis.
+        with patch("netscope.cli.socket.create_connection", side_effect=OSError("fixture timeout")) as connect:
+            result = check_port("fixture.invalid", 443)
+            connect.assert_called_once()
+            self.assertFalse(result["open"])
             self.assertEqual(result["error"], "fixture timeout")
 
     def test_https_failure_guidance_distinguishes_a_missing_description_from_http_status(self):

@@ -1353,7 +1353,8 @@ function render(data,sourceLanguage){
 }
 function showHostError(t){
  const target=$("target"),error=$("targetError");
- target.setAttribute("aria-invalid","true");
+ // Preference refreshes and repeated validation retain the same invalid state.
+ if(target.getAttribute("aria-invalid")!=="true")target.setAttribute("aria-invalid","true");
  updateTargetDescription();
  if(error.textContent!==t.emptyHost)error.textContent=t.emptyHost;
 }
