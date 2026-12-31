@@ -538,6 +538,14 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         )
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + payload + "\n"
+    # Validate strict UTF-8 before opening a destination in write mode. A
+    # native diagnostic may contain undecodable text carried as surrogates.
+    # Do not truncate an existing report (or create an empty one) on this error.
+    try:
+        content.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise OSError("Report text cannot be encoded as UTF-8. "
+                      "The destination was not changed.") from None
     # Use owner-only access for new POSIX files (subject to umask). This creation
     # mode does not change the permissions of existing destinations.
     def private_opener(filename: str, flags: int) -> int:
