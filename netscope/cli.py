@@ -149,11 +149,14 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
         return {"host": host, "port": port, "open": False,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
                 "error": "TCP connection access was denied locally"}
+    except TimeoutError:
+        return {"host": host, "port": port, "open": False,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                "error": "TCP connection timed out"}
     except OSError as exc:
         detail = str(exc)
         if not detail.strip():
-            detail = ("TCP connection timed out" if isinstance(exc, TimeoutError)
-                      else "TCP connection failed without an error description")
+            detail = "TCP connection failed without an error description"
         return {"host": host, "port": port, "open": False,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
                 "error": detail}
