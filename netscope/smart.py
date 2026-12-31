@@ -40,6 +40,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     https_certificate_failed = False
     https_encoding_failed = False
     https_protocol_failed = False
+    https_permission_failed = False
     try:
         request = Request(f"https://{_https_authority(host)}/", method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
@@ -81,8 +82,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             https_timed_out = isinstance(detail, TimeoutError)
             https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)
             https_encoding_failed = isinstance(detail, UnicodeError)
+            https_permission_failed = isinstance(detail, PermissionError)
             https_protocol_failed = isinstance(detail, HTTPException)
             message = ("HTTPS request could not process local text encoding" if https_encoding_failed
+                       else "HTTPS request access was denied locally" if https_permission_failed
                        else "HTTPS exchange did not produce a usable HTTP response" if https_protocol_failed
                        else "" if detail is None else str(detail)[:240])
             if not message.strip():
@@ -119,6 +122,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Check the HTTPS service and review local DNS settings if the lookup keeps failing.",
             "dns_https_action": "Use the HTTP status to assess the request. If the DNS failure repeats, review local DNS and proxy settings.",
 
+            "https_permission_title": "HTTPS: local request access was denied",
+            "https_permission_why": "The local HTTPS adapter reported access denial. No usable HTTP response was recorded; this does not establish a remote outage or certificate failure.",
+            "https_permission_action": "Review device network permissions with its administrator and the separate DNS and TCP results. Do not weaken permissions.",
             "https_protocol_title": "HTTPS did not produce a usable HTTP response",
             "https_protocol_why": "The HTTP exchange failed before a usable response was returned. The error does not establish a remote outage or a certificate failure.",
             "https_protocol_action": "Review the separate DNS and TCP results and check the service or proxy normally. Keep certificate verification enabled.",
@@ -243,6 +249,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Проверьте работу HTTPS. Если ошибка DNS повторяется, проверьте локальные настройки DNS.",
             "dns_https_action": "Оцените запрос по коду HTTP. Если ошибка DNS повторяется, проверьте локальные настройки DNS и прокси.",
 
+            "https_permission_title": "HTTPS: локальный доступ к запросу запрещён",
+            "https_permission_why": "Локальный адаптер HTTPS сообщил об отказе в доступе. Пригодный ответ HTTP не получен; это не доказывает недоступность сервиса или сбой сертификата.",
+            "https_permission_action": "Уточните разрешения сети у администратора устройства и изучите отдельные результаты DNS и TCP. Не ослабляйте разрешения.",
             "https_protocol_title": "HTTPS не получил пригодный ответ HTTP",
             "https_protocol_why": "Обмен HTTP завершился без пригодного ответа. Ошибка не доказывает недоступность сервиса или сбой сертификата.",
             "https_protocol_action": "Изучите отдельные результаты DNS и TCP, проверьте работу сервиса или прокси обычным способом. Не отключайте проверку сертификатов.",
@@ -367,6 +376,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Кори хидмати HTTPS-ро санҷед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS-ро бинед.",
             "dns_https_action": "Рамзи HTTP-ро бинед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS ва проксиро санҷед.",
 
+            "https_permission_title": "HTTPS: иҷозати дархости маҳаллӣ дода нашуд",
+            "https_permission_why": "Адаптери маҳаллии HTTPS рад шудани иҷозатро хабар дод. Ҷавоби қобили истифодаи HTTP сабт нашуд; ин қатъ шудани хадамот ё мушкили сертификатро исбот намекунад.",
+            "https_permission_action": "Иҷозатҳои шабакаро бо масъули дастгоҳ санҷед ва натиҷаҳои ҷудогонаи DNS ва TCP-ро бинед. Иҷозатҳоро суст накунед.",
             "https_protocol_title": "HTTPS ҷавоби қобили истифодаи HTTP нагирифт",
             "https_protocol_why": "Мубодилаи HTTP бе ҷавоби қобили истифода анҷом ёфт. Ин хато қатъ шудани хадамот ё мушкили сертификатро тасдиқ намекунад.",
             "https_protocol_action": "Натиҷаҳои ҷудогонаи DNS ва TCP-ро бинед ва кори хадамот ё проксиро ба таври муқаррарӣ санҷед. Тасдиқи сертификатро хомӯш накунед.",
@@ -496,6 +508,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             reason = "tcp_failed"
         else:
             reason = ("https_encoding" if https_encoding_failed else
+                      "https_permission" if https_permission_failed else
                       "https_protocol" if https_protocol_failed else
                       "https_certificate" if https_certificate_failed else
                       "https_timeout" if https_timed_out else "https_failed")
@@ -518,6 +531,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     # the primary explanation. Do not replace or infer their measurements.
     if https_encoding_failed and not (dns.get("ok") and tcp.get("open")):
         findings.append({key: messages[f"https_encoding_{key}"] for key in ("title", "why", "action")})
+
+    if https_permission_failed and not (dns.get("ok") and tcp.get("open")):
+        findings.append({key: messages[f"https_permission_{key}"] for key in ("title", "why", "action")})
 
     if https_protocol_failed and not (dns.get("ok") and tcp.get("open")):
         findings.append({key: messages[f"https_protocol_{key}"] for key in ("title", "why", "action")})
