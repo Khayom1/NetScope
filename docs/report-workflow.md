@@ -1133,6 +1133,17 @@ not all returned addresses. The existing order is unchanged and a later successf
 Older revisions may retain native permission exception text. Keep existing
 permissions intact; a failed local attempt does not establish remote port state.
 
+A typed connection-adapter name-resolution error after successful IPv6
+lookup uses `IPv6 TCP connection reported a name-resolution error` in
+supporting revisions. The preceding DNS result and returned addresses
+remain recorded: this error is not evidence that the hostname has no
+IPv6 records or that the remote port is closed. If no address connects,
+`error` still describes the last attempted address, and a later successful
+address remains successful. Earlier revisions may preserve native
+exception text, an empty error or a generic empty-error diagnostic. Review the existing
+local resolver/address configuration and keep the separate lookup and
+connection evidence distinct. No new address, port, retry or probe is added.
+
 Newer IPv6 checks also retain the first successfully connected address
 if socket cleanup fails afterward. They do not advance to another
 address merely because cleanup failed. Older versions may instead
