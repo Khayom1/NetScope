@@ -87,7 +87,7 @@ for(const lang of Object.keys(ctx.packs)){
  }
  for(const ok of [true,false]){
   ctx.completed={kind:"result",data:{status:"limited",checks:{https:{checked:true,ok,status_code:200}}}};
-  ctx.showCompleted(t);assert.equal(cells[2].textContent,(ok?t.passed:t.failed)+" · HTTP 200",lang);
+  ctx.showCompleted(t);assert.equal(cells[2].textContent,(ok?t.passed:t.checkUnavailable)+" · HTTP 200",lang);
  }
  for(const malformed of [undefined,null,99,600,200.5,"401",true,{},[],NaN,Infinity,"private-marker"]){
   ctx.completed={kind:"result",data:{status:"limited",checks:{https:{ok:true,status_code:malformed}}}};
