@@ -1362,11 +1362,15 @@ function clearHostError(){
  updateTargetDescription();
  $("targetError").textContent="";
 }
-function updateDownloadFeedback(t=words[lang]){
- $("downloadStatus").textContent=downloadFeedback?t[downloadFeedback]:"";
+// Routine rendering must not re-announce identical live-region text.
+// Deliberate repeated user actions can still announce their own outcome.
+function updateDownloadFeedback(t=words[lang],force=false){
+ const node=$("downloadStatus"),message=downloadFeedback?t[downloadFeedback]:"";
+ if(force||node.textContent!==message)node.textContent=message;
 }
-function updateStatusOnlyFeedback(t=words[lang]){
- $("statusOnlyFeedback").textContent=statusOnlyFeedback?t[statusOnlyFeedback]:"";
+function updateStatusOnlyFeedback(t=words[lang],force=false){
+ const node=$("statusOnlyFeedback"),message=statusOnlyFeedback?t[statusOnlyFeedback]:"";
+ if(force||node.textContent!==message)node.textContent=message;
 }
 function statusOnlyFormat(){
  return $("statusOnlyFormat").value==="text"?"text":"json";
@@ -1491,7 +1495,7 @@ function downloadStatusOnly(){
   statusOnlyFeedback=isText?"statusOnlyTextDownloadUnavailable":"downloadUnavailable";
  }finally{
   finishDownload(link,url);
-  updateStatusOnlyFeedback();
+  updateStatusOnlyFeedback(undefined,true);
  }
 }
 function rawOwnsSelection(selection){
@@ -1563,7 +1567,7 @@ function selectReportText(){
   }
   downloadFeedback="reportTextSelectionUnavailable";
  }
- updateDownloadFeedback();
+ updateDownloadFeedback(undefined,true);
 }
 function clearResultContents(){
  clearRawReportSelection();
@@ -1600,7 +1604,7 @@ function downloadReport(){
   downloadFeedback="downloadUnavailable";
  }finally{
   finishDownload(link,url);
-  updateDownloadFeedback();
+  updateDownloadFeedback(undefined,true);
  }
 }
 function dismissResult(){
