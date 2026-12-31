@@ -1320,7 +1320,14 @@ function showCompleted(t){
    // malformed check metadata cannot establish a performed HTTPS check.
    const checkedUncertain=Object.prototype.hasOwnProperty.call(value,"checked")&&value.checked!==true;
    const uncertainHttps=key==="https"&&(checkedUncertain||(recorded===true&&code!=null&&!usableFinal));
-   const outcome=key==="ping"?pingStatus(value,t):uncertainHttps?t.checkUnavailable:
+   // A recorded DNS address list must agree with its outcome. Older
+   // reports may omit the list; malformed or contradictory lists stay raw.
+   const hasAddresses=Object.prototype.hasOwnProperty.call(value,"addresses");
+   const addresses=value.addresses;
+   const uncertainDns=key==="dns"&&hasAddresses&&(
+    !Array.isArray(addresses)||!addresses.every(address=>typeof address==="string"&&address.trim().length>0)||
+    (typeof recorded==="boolean"&&recorded!==(addresses.length>0)));
+   const outcome=key==="ping"?pingStatus(value,t):uncertainHttps||uncertainDns?t.checkUnavailable:
     recorded===true?t.passed:recorded===false?t.failed:t.checkUnavailable;
    // Keep numeric informational codes visible as recorded evidence, not
    // a successful final response. Non-HTTP or malformed values stay raw only.
