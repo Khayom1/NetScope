@@ -901,6 +901,15 @@ translated or replaced for ordinary operating-system failures. These fallback
 messages do not retry the operation or add targets. Review the original report
 before sharing it.
 
+Newer source revisions distinguish connection establishment from socket
+cleanup. If the connection was established but native cleanup then
+failed, the direct TCP report retains `open: true`; no failed-connect
+error is invented and no retry is made. Older versions may record this
+cleanup error as a failed connection. An actual connection or context
+entry failure still reports a failed check. A connected socket verifies
+only that particular TCP connection, not HTTPS, authentication, or a
+complete page load.
+
 A local hostname codec failure is a different case. A revision with
 encoding-error handling reports `DNS lookup could not process the hostname encoding`,
 `IPv6 DNS lookup could not process the hostname encoding` or
@@ -971,6 +980,14 @@ shown. The local encoding error does not establish a closed remote port,
 and no native codec exception text, additional target or retry is added.
 Earlier revisions may raise a local encoding exception at this stage.
 Check the local address handling rather than infer general IPv6 failure.
+
+Newer IPv6 checks also retain the first successfully connected address
+if socket cleanup fails afterward. They do not advance to another
+address merely because cleanup failed. Older versions may instead
+record the cleanup failure or advance to a later address; preserve their
+recorded fields as historical evidence, not proof that the first address
+was unreachable. This does not change the normal existing iteration
+when a connection actually fails.
 
 These fields neither certify general IPv6 access nor establish that a
 website is unavailable. They do not add retries, ports, or probes. Keep
