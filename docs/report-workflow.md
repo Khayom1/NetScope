@@ -195,6 +195,16 @@ An omitted or null status in a legacy report does not invalidate an
 otherwise recorded check outcome. The overall recorded diagnosis is
 not recomputed from the card.
 
+When a report explicitly records `checks.https.checked: false` or
+malformed checked metadata, updated Web cards render the HTTPS outcome
+as unavailable, even if `ok` is present. A recorded numeric HTTP
+status may still appear as evidence, not confirmation that the check
+ran. Legacy reports that omit checked metadata retain their existing
+outcome presentation. Older Web revisions may instead show the
+recorded Boolean directly. Keep the raw JSON and overall diagnosis
+unchanged; inspect the capture source before interpreting the
+contradictory fields.
+
 For newer revisions, a raised HTTP response object is closed without
 reading the response body. A cleanup error after the recorded final
 status does not turn that already received response into an HTTPS
