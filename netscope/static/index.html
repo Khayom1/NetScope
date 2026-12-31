@@ -1147,7 +1147,8 @@ function showChecking(t){
  setActionLabel(t,true);
  $("resultTitle").textContent=t.checking;
  $("resultTag").textContent=t.running;
- $("diagnosisStatus").textContent=t.checking;
+ const live=$("diagnosisStatus");
+ if(live.textContent!==t.checking)live.textContent=t.checking;
 }
 function applyTheme(){
  const root=document.documentElement;
@@ -1224,7 +1225,8 @@ function applyLanguage(){
  else{
   setActionLabel(t);
   showCompleted(t);
-  if(resultCleared)$("diagnosisStatus").textContent=t.resultCleared;
+  const live=$("diagnosisStatus");
+  if(resultCleared&&live.textContent!==t.resultCleared)live.textContent=t.resultCleared;
  }
  document.querySelectorAll(".card").forEach((card,i)=>{card.querySelector(".card-label").textContent=t.cards[i][0];card.querySelector("p").textContent=t.cards[i][1]});
  document.querySelector(".notice").textContent=t.privacy;
