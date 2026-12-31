@@ -1424,12 +1424,30 @@ function showStatusOnly(){
  $("downloadStatusOnly").disabled=!available;
  updateStatusOnlyPresentation();
 }
+function clearStatusOnlySession(){
+ statusOnlyRevision++;statusOnlyFeedback="";updateStatusOnlyFeedback();
+}
 function statusOnlyDisclosureChanged(){
  // Closing a disclosure ends its visible feedback session. The fixed
  // summary and selected format remain available on reopening.
- if(!$("statusOnly").open){
-  statusOnlyRevision++;statusOnlyFeedback="";updateStatusOnlyFeedback();
- }
+ if(!$("statusOnly").open)clearStatusOnlySession();
+}
+function watchStatusOnlyDisclosure(){
+ // Native toggle events can coalesce a close and reopen into one event
+ // whose final state is open. Observe actual open-attribute transitions
+ // to invalidate that closed session too, retaining native toggle fallback.
+ try{
+  if(typeof MutationObserver!=="function")return;
+  const share=$("statusOnly");
+  const observer=new MutationObserver(records=>{
+   const changes=records.filter(record=>record.attributeName==="open");
+   if(changes.some((record,index)=>record.oldValue!==null&&
+      (index+1<changes.length?changes[index+1].oldValue===null:!share.open))){
+    clearStatusOnlySession();
+   }
+  });
+  observer.observe(share,{attributes:true,attributeFilter:["open"],attributeOldValue:true});
+ }catch{}
 }
 async function copyStatusOnly(){
  const format=statusOnlyFormat(),payload=openStatusOnlyPayload(format);
@@ -1744,6 +1762,7 @@ if(!nativeStatusPreviewSizing){
  }
 }
 $("statusOnly").addEventListener("toggle",statusOnlyDisclosureChanged);
+watchStatusOnlyDisclosure();
 function restoreDisclosureFocus(panel){
  // Some restricted WebViews keep focus in a now-collapsed disclosure.
  // Never move an unrelated selection/focus, or focus a hidden whole report.
