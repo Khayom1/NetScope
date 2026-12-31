@@ -230,8 +230,9 @@ python -m netscope guide --help
 
 The existing network-check commands are `summary`, `diagnose`, `dns`,
 `port`, `ping`, `ipv6` and `trace`. Their individual help pages describe
-their supported inputs and options. Use network checks only on systems you
-own or have permission to examine.
+their supported inputs and options. An explicitly supplied host must not be
+empty or whitespace-only; invalid input is rejected before a check or report
+write. Use network checks only on systems you own or have permission to examine.
 
 The existing offline report commands are `guide` (static help) and
 `report-status` (one selected saved JSON report). These do not run network
