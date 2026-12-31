@@ -100,3 +100,40 @@ class ResponseCleanupTests(unittest.TestCase):
                             for operation in (dns, tcp, ping, fetch):
                                 operation.assert_called_once()
                             self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+
+    def test_missing_response_status_is_protocol_failure_even_when_cleanup_fails(self):
+        from contextlib import AbstractContextManager
+
+        class MissingStatus(AbstractContextManager):
+            def __init__(self, error):
+                self.error = error
+                self.closed = 0
+            def __exit__(self, *_args):
+                self.closed += 1
+                if self.error:
+                    raise self.error
+
+        for failure in (None, OSError("synthetic cleanup marker")):
+            for lang, title in (
+                ("en", "HTTPS did not produce a usable HTTP response"),
+                ("ru", "HTTPS не получил пригодный ответ HTTP"),
+                ("tg", "HTTPS ҷавоби қобили истифодаи HTTP нагирифт"),
+            ):
+                response = MissingStatus(failure)
+                with (
+                    self.subTest(failure=failure, lang=lang),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)) as dns,
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                    patch("netscope.smart.urlopen", return_value=response) as request,
+                ):
+                    result = diagnose("fixture.invalid", lang=lang)
+                    self.assertEqual(result["checks"]["https"], {"checked": True, "ok": False,
+                        "error": "HTTPS exchange did not produce a usable HTTP response"})
+                    self.assertEqual(result["status"], "limited")
+                    self.assertEqual(sum(f["title"] == title for f in result["findings"]), 1)
+                    self.assertNotIn("synthetic cleanup marker", str(result))
+                    self.assertEqual(response.closed, 1)
+                    for operation in (dns, tcp, ping, request):
+                        operation.assert_called_once()
+                    self.assertEqual(request.call_args.args[0].get_method(), "HEAD")
