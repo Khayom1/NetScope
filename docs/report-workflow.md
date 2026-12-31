@@ -384,7 +384,12 @@ The interface does not invent measurements or change recorded status
 to make a response valid.
 
 A normal diagnosis records the submitted hostname or IP address after
-trimming surrounding whitespace. A newer Web revision rejects a
+trimming surrounding whitespace. Enter one host, without a URL, port,
+IPv6 brackets or scope identifier. An unscoped IPv6 literal such as
+`2001:db8::1` is accepted without brackets; NetScope formats it for HTTPS
+internally. Inputs that would make the checks refer to different targets
+are rejected before diagnosis starts (CLI usage exit 2 or local Web
+validation error). A newer Web revision rejects a
 different explicitly recorded host and keeps older replies without
 a host label usable. The submitted target in the heading must not
 be treated as proof that a contradictory response belongs to it.

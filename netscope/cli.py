@@ -809,8 +809,12 @@ def main() -> None:
     elif args.command == "trace":
         data = traceroute_host(args.host, args.max_hops, args.timeout)
     elif args.command == "diagnose":
-        from .smart import diagnose as run_diagnosis
-        data = run_diagnosis(args.host, args.timeout, args.lang)
+        from .smart import diagnose as run_diagnosis, validate_diagnosis_host
+        try:
+            host = validate_diagnosis_host(args.host)
+        except ValueError as exc:
+            diagnose.error(str(exc))
+        data = run_diagnosis(host, args.timeout, args.lang)
         if args.status_only:
             from .report_presentation import status_only_report
             data = status_only_report(data)
