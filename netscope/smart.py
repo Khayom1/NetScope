@@ -94,6 +94,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: the hostname could not be resolved",
             "dns_why": "DNS did not return an address for this host.",
             "dns_action": "Check the hostname, try another network, or compare DNS settings.",
+            "dns_permission_title": "DNS: local lookup access was denied",
+            "dns_permission_why": "The local resolver reported an access denial. This does not establish that DNS records are absent or that the network is down.",
+            "dns_permission_action": "Review device network permissions with its administrator and the independent TCP and HTTPS results. Do not weaken existing permissions.",
             "dns_encoding_title": "DNS: local hostname encoding failed",
             "dns_encoding_why": "The local lookup could not process the hostname encoding. This does not establish that DNS records are missing or that the network is unavailable.",
             "dns_encoding_action": "Check the hostname and local text encoding; review the independent TCP and HTTPS results.",
@@ -215,6 +218,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: не удалось определить IP-адрес сайта",
             "dns_why": "DNS не вернул IP-адрес для этого имени хоста.",
             "dns_action": "Проверьте адрес сайта, попробуйте другую сеть или сравните настройки DNS.",
+            "dns_permission_title": "DNS: локальный доступ к разрешению имени запрещён",
+            "dns_permission_why": "Локальная служба разрешения имён сообщила об отказе в доступе. Это не доказывает отсутствие записей DNS или недоступность сети.",
+            "dns_permission_action": "Уточните сетевые разрешения устройства у администратора и изучите отдельные результаты TCP и HTTPS. Не ослабляйте действующие разрешения.",
             "dns_encoding_title": "DNS: локальная ошибка кодировки имени узла",
             "dns_encoding_why": "Локальная проверка не смогла обработать кодировку имени узла. Это не доказывает отсутствие записей DNS или недоступность сети.",
             "dns_encoding_action": "Проверьте имя узла и локальную кодировку текста, а также отдельные результаты TCP и HTTPS.",
@@ -336,6 +342,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_title": "DNS: суроғаи IP-и сомона ёфт нашуд",
             "dns_why": "DNS барои ин номи сомона суроғаи IP барнагардонд.",
             "dns_action": "Номи сомонаро санҷед, шабакаи дигарро истифода баред ё танзимоти DNS-ро муқоиса кунед.",
+            "dns_permission_title": "DNS: иҷозати ҷустуҷӯи маҳаллӣ дода нашуд",
+            "dns_permission_why": "Ҳалкунандаи номҳои маҳаллӣ хатои рад шудани иҷозатро хабар дод. Ин набудани сабтҳои DNS ё дастнорасии шабакаро исбот намекунад.",
+            "dns_permission_action": "Иҷозатҳои шабакавии дастгоҳро бо масъули он санҷед ва натиҷаҳои ҷудогонаи TCP ва HTTPS-ро бинед. Иҷозатҳои мавҷударо суст накунед.",
             "dns_encoding_title": "DNS: хатои маҳаллии рамзгузории номи мизбон",
             "dns_encoding_why": "Санҷиши маҳаллӣ рамзгузории номи мизбонро коркард карда натавонист. Ин набудани сабтҳои DNS ё дастнорасии шабакаро исбот намекунад.",
             "dns_encoding_action": "Номи мизбон ва рамзгузории матни маҳаллиро санҷед; натиҷаҳои алоҳидаи TCP ва HTTPS-ро бинед.",
@@ -473,7 +482,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         findings.append({
             "title": messages[f"{reason}_title"],
             "why": messages[f"{reason}_why"],
-            "action": messages["dns_encoding_action" if reason == "dns_encoding"
+            "action": messages[f"{reason}_action" if reason in ("dns_encoding", "dns_permission")
                                else "dns_retry_action" if dns_reason else "dns_action"]
         })
     elif not https.get("ok"):
