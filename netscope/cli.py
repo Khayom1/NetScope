@@ -419,6 +419,10 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
             errors.append("IPv6 TCP connection could not process local address encoding")
         except PermissionError:
             errors.append("IPv6 TCP connection access was denied locally")
+        except socket.gaierror:
+            # The connection adapter can fail even after the independent IPv6
+            # lookup succeeded. Keep the existing address sequence and result.
+            errors.append("IPv6 TCP connection reported a name-resolution error")
         except OSError as exc:
             detail = str(exc)
             if not detail.strip():
