@@ -39,6 +39,13 @@ for(const lang of Object.keys(ctx.catalog)){
  ctx.showHostError(t);
  assert.equal(desc(),fallback?"targetError languageFallback":"targetError",lang);
  assert.equal($("targetError").textContent,t.emptyHost);
+ // Already-invalid input must not rewrite its accessible invalid state
+ // merely because a preference refresh or another submit reuses the label.
+ const stableInvalidWrites=target.writes;
+ ctx.showHostError(t);ctx.showHostError(t);
+ assert.equal(target.writes,stableInvalidWrites,lang+" repeated validation");
+ assert.equal(target.getAttribute("aria-invalid"),"true");
+ assert.equal(desc(),fallback?"targetError languageFallback":"targetError");
  ctx.updateLanguageNotes(t);
  assert.equal(desc(),fallback?"targetError languageFallback":"targetError",lang);
  const writes=target.writes;
