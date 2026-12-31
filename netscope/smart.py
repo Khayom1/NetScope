@@ -110,6 +110,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_failed_why": "DNS resolved the host and the TCP check connected, but the HTTPS request did not succeed.",
             "https_failed_action": "Check the device's date and time, HTTPS proxy settings, and whether the service is working.",
             "https_certificate_title": "TCP port 443 was reachable, but HTTPS certificate verification failed",
+            "https_certificate_independent_title": "The separate HTTPS request reported a certificate verification failure",
             "https_certificate_why": "The HTTPS request could not verify the certificate. The exception alone does not establish whether the cause is an expired certificate, hostname mismatch or a trust configuration problem.",
             "https_certificate_action": "Check the device date and time and the service certificate or ask the administrator. Keep certificate verification enabled.",
             "https_timeout_title": "TCP port 443 was reachable, but the HTTPS request timed out",
@@ -225,6 +226,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_failed_why": "DNS определил адрес, и проверка TCP подключилась к серверу, но запрос HTTPS не удался.",
             "https_failed_action": "Проверьте дату и время на устройстве, настройки HTTPS-прокси и состояние сервиса.",
             "https_certificate_title": "TCP-порт 443 доступен, но проверка сертификата HTTPS не удалась",
+            "https_certificate_independent_title": "Отдельный запрос HTTPS сообщил об ошибке проверки сертификата",
             "https_certificate_why": "При запросе HTTPS не удалось проверить сертификат. Само исключение не определяет, истёк ли срок сертификата, не совпадает ли имя или есть ли проблема с настройками доверия.",
             "https_certificate_action": "Проверьте дату и время устройства и сертификат сервиса или обратитесь к администратору. Не отключайте проверку сертификатов.",
             "https_timeout_title": "TCP-порт 443 доступен, но истекло время ожидания запроса HTTPS",
@@ -340,6 +342,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_failed_why": "DNS суроғаи сомонаро ёфт ва санҷиши TCP пайваст шуд, вале дархости HTTPS муваффақ нашуд.",
             "https_failed_action": "Сана ва вақти дастгоҳ, танзимоти проксии HTTPS ва ҳолати хадамотро санҷед.",
             "https_certificate_title": "TCP-порти 443 дастрас буд, аммо тасдиқи сертификати HTTPS ноком шуд",
+            "https_certificate_independent_title": "Дархости ҷудогонаи HTTPS хатои тасдиқи сертификатро нишон дод",
             "https_certificate_why": "Дархости HTTPS сертификатро тасдиқ карда натавонист. Танҳо ин хато нишон намедиҳад, ки муҳлати сертификат гузаштааст, номи мизбон номувофиқ аст ё танзимоти эътимод мушкил дорад.",
             "https_certificate_action": "Сана ва вақти дастгоҳ ва сертификати хадамотро санҷед ё ба мудир муроҷиат кунед. Санҷиши сертификатро хомӯш накунед.",
             "https_timeout_title": "TCP-порти 443 дастрас буд, аммо муҳлати интизории дархости HTTPS ба охир расид",
@@ -478,6 +481,16 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     if https_protocol_failed and not (dns.get("ok") and tcp.get("open")):
         findings.append({key: messages[f"https_protocol_{key}"] for key in ("title", "why", "action")})
+
+    # DNS and the direct TCP check can fail while the separate HTTPS
+    # adapter reports certificate verification failure. Retain the typed
+    # evidence without claiming that the direct TCP check connected.
+    if https_certificate_failed and not (dns.get("ok") and tcp.get("open")):
+        findings.append({
+            "title": messages["https_certificate_independent_title"],
+            "why": messages["https_certificate_why"],
+            "action": messages["https_certificate_action"],
+        })
 
     # Explain the recorded local TCP codec diagnostic independently of the
     # DNS/HTTPS outcomes. Do not reinterpret a measured result or retry it.
