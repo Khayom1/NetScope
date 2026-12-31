@@ -114,6 +114,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_certificate_why": "The HTTPS request could not verify the certificate. The exception alone does not establish whether the cause is an expired certificate, hostname mismatch or a trust configuration problem.",
             "https_certificate_action": "Check the device date and time and the service certificate or ask the administrator. Keep certificate verification enabled.",
             "https_timeout_title": "TCP port 443 was reachable, but the HTTPS request timed out",
+            "https_timeout_independent_title": "The separate HTTPS request timed out",
+            "https_timeout_independent_why": "The HTTPS request reached its local time limit without a usable HTTP response. This alone does not establish which service or network component caused the timeout.",
             "https_timeout_why": "The separate TCP check connected, but the HTTPS request reached its time limit.",
             "https_timeout_action": "Try again. If only this service keeps timing out, check its status.",
             "tcp_encoding_title": "TCP: local hostname encoding failed",
@@ -230,6 +232,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_certificate_why": "При запросе HTTPS не удалось проверить сертификат. Само исключение не определяет, истёк ли срок сертификата, не совпадает ли имя или есть ли проблема с настройками доверия.",
             "https_certificate_action": "Проверьте дату и время устройства и сертификат сервиса или обратитесь к администратору. Не отключайте проверку сертификатов.",
             "https_timeout_title": "TCP-порт 443 доступен, но истекло время ожидания запроса HTTPS",
+            "https_timeout_independent_title": "Истекло время ожидания отдельного запроса HTTPS",
+            "https_timeout_independent_why": "Истекло локальное время ожидания запроса HTTPS без пригодного HTTP-ответа. Это само по себе не определяет, какой сервис или компонент сети вызвал задержку.",
             "https_timeout_why": "Отдельная проверка TCP установила соединение, но время ожидания запроса HTTPS истекло.",
             "https_timeout_action": "Повторите попытку. Если время ожидания истекает только у этого сервиса, проверьте его состояние.",
             "tcp_encoding_title": "TCP: локальная ошибка кодировки имени узла",
@@ -346,6 +350,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_certificate_why": "Дархости HTTPS сертификатро тасдиқ карда натавонист. Танҳо ин хато нишон намедиҳад, ки муҳлати сертификат гузаштааст, номи мизбон номувофиқ аст ё танзимоти эътимод мушкил дорад.",
             "https_certificate_action": "Сана ва вақти дастгоҳ ва сертификати хадамотро санҷед ё ба мудир муроҷиат кунед. Санҷиши сертификатро хомӯш накунед.",
             "https_timeout_title": "TCP-порти 443 дастрас буд, аммо муҳлати интизории дархости HTTPS ба охир расид",
+            "https_timeout_independent_title": "Муҳлати интизории дархости ҷудогонаи HTTPS ба охир расид",
+            "https_timeout_independent_why": "Муҳлати интизории маҳаллии дархости HTTPS бе ҷавоби қобили истифодаи HTTP ба охир расид. Танҳо ин ҳолат муайян намекунад, ки кадом хадамот ё қисми шабака сабаби таъхир буд.",
             "https_timeout_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо муҳлати интизории дархости HTTPS ба охир расид.",
             "https_timeout_action": "Санҷишро такрор кунед. Агар ин ҳолат танҳо барои ҳамин хадамот такрор шавад, вазъи онро санҷед.",
             "tcp_encoding_title": "TCP: хатои маҳаллии рамзгузории номи мизбон",
@@ -490,6 +496,16 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "title": messages["https_certificate_independent_title"],
             "why": messages["https_certificate_why"],
             "action": messages["https_certificate_action"],
+        })
+
+    # A local timeout from the separate HTTPS request is still useful
+    # when the independent DNS or TCP check failed. Do not infer that the
+    # direct TCP check succeeded or a remote service caused the delay.
+    if https_timed_out and not (dns.get("ok") and tcp.get("open")):
+        findings.append({
+            "title": messages["https_timeout_independent_title"],
+            "why": messages["https_timeout_independent_why"],
+            "action": messages["https_timeout_action"],
         })
 
     # Explain the recorded local TCP codec diagnostic independently of the
