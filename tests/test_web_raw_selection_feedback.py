@@ -34,6 +34,14 @@ for(const feedback of ["downloadRequested","downloadUnavailable",""]){
  ctx.clearRawReportSelection();
  assert.equal(ctx.downloadFeedback,feedback);assert.equal(removals,n);assert.equal(updates,u);
 }
+// Anchor and focus alone cannot confirm ownership of a multi-range selection.
+for(const feedback of ["reportTextSelected","reportTextSelectionUnavailable"]){
+ ctx.downloadFeedback=feedback;selection.anchorNode=inside;selection.focusNode=inside;selection.rangeCount=2;
+ const n=removals,u=updates;
+ ctx.clearRawReportSelection();
+ assert.equal(ctx.downloadFeedback,"");assert.equal(removals,n);assert.equal(updates,u+1);
+}
+selection.rangeCount=1;
 ctx.downloadFeedback="reportTextSelectionUnavailable";ctx.window.getSelection=()=>null;
 ctx.clearRawReportSelection();assert.equal(ctx.downloadFeedback,"");
 const listener='$("details").addEventListener("toggle",()=>{if(!$("details").open)clearRawReportSelection()});';
@@ -92,13 +100,14 @@ vm.runInContext(slice("function rawOwnsSelection(","function clearRawReportSelec
 assert.equal(typeof handler,"function");
 handler();
 assert.equal(ctx.downloadFeedback,"reportTextSelected");assert.equal(updates,0);
-for(const failure of ["absent","getSelection","contains","string","partial","outside","collapsed"]){
+for(const failure of ["absent","getSelection","contains","string","partial","outside","collapsed","multiple"]){
  ctx.downloadFeedback="reportTextSelected";
  ctx.window.getSelection=()=>{accesses++;if(failure==="getSelection")throw Error("restricted");return failure==="absent"?null:selection};
  raw.contains=n=>{if(failure==="contains")throw Error("restricted");return n===inside};
  selection.toString=()=>{if(failure==="string")throw Error("restricted");return failure==="partial"?"partial":raw.textContent};
  selection.anchorNode=failure==="outside"?outside:inside;
  selection.isCollapsed=failure==="collapsed";
+ selection.rangeCount=failure==="multiple"?2:1;
  const old=updates;
  assert.doesNotThrow(handler,failure);
  assert.equal(ctx.downloadFeedback,"",failure);assert.equal(updates,old+1,failure);
