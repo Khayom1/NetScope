@@ -205,6 +205,16 @@ assuming the service failed. The HEAD status is not evidence that a
 complete page loads, and closing a response does not certify that the
 browser or network is healthy. No new check or automatic retry is added.
 
+When the adapter returns an unusable status and then fails during response
+cleanup, updated revisions preserve the recorded protocol outcome
+(`ok: false`, no `status_code`, fixed protocol-failure message).
+A cleanup error does not turn the unusable response into a usable status
+or a local timeout, and native cleanup text is not substituted for that
+message. Earlier revisions could report the cleanup error instead or
+include the invalid status. Keep older evidence unchanged; review the
+separate DNS and TCP results without assuming a specific remote failure.
+This is not a retry, another HEAD request, or a successful page load.
+
 ### Distinguish an HTTP response from a local timeout
 
 An HTTPS HEAD request can receive HTTP 408 (the server reported that it

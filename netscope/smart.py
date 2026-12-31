@@ -49,14 +49,18 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             # the response or raises HTTPError.
             code = response.status
             if type(code) is not int or not 200 <= code <= 599:
-                raise HTTPException("No usable final HTTP status")
-            https.update({"ok": True, "status_code": code})
+                # Record the protocol outcome before exiting the context.
+                # A cleanup failure must not replace it or leak cleanup text.
+                https_protocol_failed = True
+                https["error"] = "HTTPS exchange did not produce a usable HTTP response"
+            else:
+                https.update({"ok": True, "status_code": code})
     except HTTPError as exc:
         # urllib raises an HTTPError carrying a response body. Release it
         # without reading the body, even if its final status is unusable.
         # Cleanup cannot replace evidence already received by this HEAD.
         try:
-            if not https["ok"]:
+            if not https["ok"] and not https_protocol_failed:
                 if type(exc.code) is int and 200 <= exc.code <= 599:
                     https.update({"ok": True, "status_code": exc.code,
                                   "note": "The server returned an HTTP error status."})
@@ -70,8 +74,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                 pass
     except (URLError, OSError, TimeoutError, UnicodeError, HTTPException) as exc:
         # The response context can fail while closing after a valid final
-        # status was recorded. Keep that status, not a contradictory error.
-        if not https["ok"]:
+        # status was recorded, or after an unusable status was identified.
+        # Keep that outcome, not a contradictory cleanup error.
+        if not https["ok"] and not https_protocol_failed:
             detail = exc.reason if isinstance(exc, URLError) else exc
             https_timed_out = isinstance(detail, TimeoutError)
             https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)

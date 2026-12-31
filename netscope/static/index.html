@@ -1512,6 +1512,24 @@ function clearRawReportSelection(){
   downloadFeedback="";updateDownloadFeedback();
  }
 }
+function watchRawReportDisclosure(){
+ // A close and reopen can coalesce into a native toggle whose final
+ // state is open. End the previous selection session in that case too.
+ // The normal toggle still handles ordinary closure.
+ try{
+  if(typeof MutationObserver!=="function")return;
+  const details=$("details");
+  const observer=new MutationObserver(records=>{
+   if(!details.open)return;
+   const changes=records.filter(record=>record.attributeName==="open");
+   if(changes.some((record,index)=>record.oldValue!==null&&
+      index+1<changes.length&&changes[index+1].oldValue===null)){
+    clearRawReportSelection();
+   }
+  });
+  observer.observe(details,{attributes:true,attributeFilter:["open"],attributeOldValue:true});
+ }catch{}
+}
 function fullReportSelectionAvailable(){
  const details=$("details");
  return completed?.kind==="result"&&!details.hidden&&details.open&&!!$("raw").textContent;
@@ -1730,6 +1748,7 @@ $("raw").addEventListener("keydown",e=>{
  }
 });
 $("details").addEventListener("toggle",()=>{if(!$("details").open)clearRawReportSelection()});
+watchRawReportDisclosure();
 document.addEventListener("selectionchange",()=>{
  if(downloadFeedback!=="reportTextSelected")return;
  // If a restricted platform no longer lets us verify the complete

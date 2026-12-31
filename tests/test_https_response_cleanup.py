@@ -61,3 +61,42 @@ class ResponseCleanupTests(unittest.TestCase):
                     response.__exit__.assert_called_once()
                     for operation in (dns, tcp, ping, fetch):
                         operation.assert_called_once()
+
+    def test_invalid_context_status_survives_cleanup_without_leaking_cleanup_details(self):
+        from http.client import HTTPException
+        from urllib.error import URLError
+
+        for lang, title in (
+            ("en", "HTTPS did not produce a usable HTTP response"),
+            ("ru", "HTTPS не получил пригодный ответ HTTP"),
+            ("tg", "HTTPS ҷавоби қобили истифодаи HTTP нагирифт"),
+        ):
+            for code in (101, 600, None, "200", True):
+                for error in (None, OSError("private cleanup marker"),
+                              TimeoutError("private cleanup marker"),
+                              HTTPException("private cleanup marker"),
+                              URLError("private cleanup marker"),
+                              HTTPError("https://fixture.invalid/", 200, "private cleanup marker", {}, None)):
+                    for dns_ok, tcp_open in ((True, True), (False, False)):
+                        with (
+                            self.subTest(lang=lang, code=code, error=error, dns=dns_ok),
+                            patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": dns_ok}, None)) as dns,
+                            patch("netscope.smart.cli.check_port", return_value={"open": tcp_open}) as tcp,
+                            patch("netscope.smart.cli.ping_host", return_value={"ok": True}) as ping,
+                            patch("netscope.smart.urlopen") as fetch,
+                        ):
+                            response = fetch.return_value
+                            response.__enter__.return_value.status = code
+                            response.__exit__.side_effect = error
+                            report = diagnose("fixture.invalid", lang=lang)
+                            self.assertEqual(report["checks"]["https"], {
+                                "checked": True, "ok": False,
+                                "error": "HTTPS exchange did not produce a usable HTTP response",
+                            })
+                            self.assertEqual(sum(f["title"] == title for f in report["findings"]), 1)
+                            self.assertNotIn("private cleanup marker", str(report))
+                            response.__exit__.assert_called_once()
+                            response.__enter__.return_value.read.assert_not_called()
+                            for operation in (dns, tcp, ping, fetch):
+                                operation.assert_called_once()
+                            self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
