@@ -1052,6 +1052,24 @@ establish a typed timeout. A connected socket with a later cleanup
 failure remains a successful direct connection. Review the independent
 DNS and HTTPS evidence; no new connection, request, retry or target is added.
 
+### Distinguish an adapter-reported TCP refusal
+
+In supporting source revisions a typed `ConnectionRefusedError` is
+recorded as `TCP connection reported a refusal` in the existing direct
+`port` or `checks.tcp_443` result, with `open: false` and elapsed time.
+The standalone IPv6 result uses `IPv6 TCP connection reported a refusal`
+if that is the last failed existing address attempt. The preceding IPv6
+DNS result and address order remain unchanged; a later successful
+connection still records success. This describes the adapter's reported
+outcome, not a universal closed-port verdict or a service outage.
+A successful connection is not invalidated by a later cleanup error on
+revisions with connection-evidence handling. Ordinary untyped socket
+errors retain their existing diagnostics; similar wording is not proof
+of a typed refusal. Older versions may preserve native exception text
+or report an empty or generic error for a blank native description.
+Review the independent DNS and HTTPS evidence and the intended local
+configuration. No extra connection, retry or target is added.
+
 ### Read a direct TCP adapter name-resolution error separately
 
 A supporting revision uses the fixed English error

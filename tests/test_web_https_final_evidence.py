@@ -37,6 +37,10 @@ for(const lang of Object.keys(ctx.packs)){
   [{checked:true,ok:true,status_code:"200"},t.checkUnavailable],
   [{checked:true,ok:false},t.failed],
   [{checked:true,ok:false,status_code:null},t.failed],
+  [{checked:true,ok:false,status_code:200},t.checkUnavailable+" · HTTP 200"],
+  [{checked:true,ok:false,status_code:503},t.checkUnavailable+" · HTTP 503"],
+  [{checked:true,ok:false,status_code:101},t.failed+" · HTTP 101"],
+  [{ok:false,status_code:503},t.failed+" · HTTP 503"],
   [{checked:false,ok:true,status_code:200},t.checkUnavailable+" · HTTP 200"],
   [{checked:true,status_code:200},t.checkUnavailable+" · HTTP 200"]
  ]){
