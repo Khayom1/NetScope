@@ -13,6 +13,23 @@ from urllib.request import Request, urlopen
 from . import cli
 
 
+def validate_diagnosis_host(value: str) -> str:
+    """Require one hostname/IP, not a URL or a host-and-port authority."""
+    message = "Enter a hostname or IP address without a URL, port or scope."
+    if not isinstance(value, str):
+        raise ValueError(message)
+    host = value.strip()
+    if (not host or host.startswith("-") or any(char.isspace() or not char.isprintable() for char in host)
+            or any(char in host for char in "/?#@[]\\%")):
+        raise ValueError(message)
+    if ":" in host:
+        try:
+            IPv6Address(host)
+        except ValueError:
+            raise ValueError(message) from None
+    return host
+
+
 def _https_authority(host: str) -> str:
     # Only format unscoped IPv6 literals. Socket calls still use the original host.
     if ":" not in host or "%" in host:
@@ -32,6 +49,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     if lang not in ("en", "ru", "tg"):
         raise ValueError("lang must be en, ru or tg")
 
+    host = validate_diagnosis_host(host)
     started = time.perf_counter()
     dns, dns_reason = cli._dns_lookup_with_reason(host)
     tcp = cli.check_port(host, 443, timeout)

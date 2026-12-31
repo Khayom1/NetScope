@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from . import cli
-from .smart import diagnose
+from .smart import diagnose, validate_diagnosis_host
 
 HOST = "127.0.0.1"
 PORT = 8765
@@ -32,7 +32,7 @@ def validate_host(value: Any) -> str:
     if any(part.startswith("-") or part.endswith("-")
            for part in host.split(".") if part):
         raise ValueError("Invalid hostname.")
-    return host
+    return validate_diagnosis_host(host)
 
 
 class Handler(BaseHTTPRequestHandler):
