@@ -139,6 +139,11 @@ def check_port(host: str, port: int, timeout: float = 3.0) -> dict[str, Any]:
         return {"host": host, "port": port, "open": False,
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
                 "error": "TCP connection could not process the hostname encoding"}
+    except PermissionError:
+        # A local access denial is not a measured remote refusal.
+        return {"host": host, "port": port, "open": False,
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2),
+                "error": "TCP connection access was denied locally"}
     except OSError as exc:
         detail = str(exc)
         if not detail.strip():
@@ -399,6 +404,8 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
             # about port reachability. Keep the existing address iteration
             # and last-error contract; don't expose native codec prose.
             errors.append("IPv6 TCP connection could not process local address encoding")
+        except PermissionError:
+            errors.append("IPv6 TCP connection access was denied locally")
         except OSError as exc:
             detail = str(exc)
             if not detail.strip():
