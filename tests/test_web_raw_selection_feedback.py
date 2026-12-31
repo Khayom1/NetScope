@@ -157,6 +157,22 @@ for(const feedback of ["reportTextSelected","reportTextSelectionUnavailable","do
   assert.equal(updates-u,isSelection?1:0);
  }
 }
+// Two observer deliveries can occur before one coalesced native toggle.
+// A closure must end selection feedback even if reopening follows later.
+for(const feedback of ["reportTextSelected","reportTextSelectionUnavailable","downloadRequested","downloadUnavailable"]){
+ for(const owned of [true,false]){
+  ctx.downloadFeedback=feedback;selection.anchorNode=owned?inside:outside;selection.focusNode=selection.anchorNode;
+  const r=removals,u=updates;
+  details.open=false;
+  callback([{attributeName:"open",oldValue:""}]);
+  details.open=true;
+  callback([{attributeName:"open",oldValue:null}]);
+  const isSelection=feedback.startsWith("reportText");
+  assert.equal(ctx.downloadFeedback,isSelection?"":feedback);
+  assert.equal(removals-r,owned?1:0);
+  assert.equal(updates-u,isSelection?1:0);
+ }
+}
 ctx.downloadFeedback="reportTextSelected";selection.anchorNode=inside;selection.focusNode=inside;
 const old=removals;
 callback([{attributeName:"open",oldValue:null}]);

@@ -315,6 +315,27 @@ unchanged. The raw local error may include private details; review it
 locally before sharing. Do not infer a specific TLS event from a string
 or edit the original JSON.
 
+### Read an HTTPS adapter name-resolution error separately
+
+In supporting revisions, a typed `socket.gaierror` from the HTTPS
+adapter (including a wrapped exception) produces the independent English
+finding `HTTPS reported a name-resolution error`, with Russian and Tajik
+equivalents. This is not a replacement for the recorded standalone DNS
+lookup or direct TCP result. The HTTPS request may use a different
+resolution path, for example a configured proxy, and the exception does
+not identify which name failed. A successful standalone lookup may
+coexist with that error. The report does not establish missing DNS
+records for the tested hostname or a remote outage.
+
+The HTTPS object retains `checked: true`, `ok: false` and the original
+local error without an HTTP status; the primary diagnosis status remains
+unchanged. Earlier revisions may retain generic HTTPS guidance or omit
+the independent finding. Text containing a resolver-related phrase
+does not establish a typed name-resolution error. Keep the original
+report, review the independent checks and ordinary HTTPS/proxy settings.
+Keep certificate verification enabled. No new lookup, request, retry,
+or target is added. Review raw local error text before sharing.
+
 If the browser cannot contact the local NetScope service, check that the
 server is still running and the browser is on the same device. If local
 response parsing fails, reload the page. Neither local-service message

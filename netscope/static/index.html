@@ -1523,16 +1523,16 @@ function clearRawReportSelection(){
 }
 function watchRawReportDisclosure(){
  // A close and reopen can coalesce into a native toggle whose final
- // state is open. End the previous selection session in that case too.
- // The normal toggle still handles ordinary closure.
+ // state is open. A close observer delivery can also precede reopening
+ // and the coalesced toggle. End the session on either observed closure;
+ // the normal toggle remains a fallback when observation is unavailable.
  try{
   if(typeof MutationObserver!=="function")return;
   const details=$("details");
   const observer=new MutationObserver(records=>{
-   if(!details.open)return;
    const changes=records.filter(record=>record.attributeName==="open");
    if(changes.some((record,index)=>record.oldValue!==null&&
-      index+1<changes.length&&changes[index+1].oldValue===null)){
+      (index+1<changes.length?changes[index+1].oldValue===null:!details.open))){
     clearRawReportSelection();
    }
   });
