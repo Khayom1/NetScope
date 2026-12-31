@@ -419,7 +419,11 @@ Do not interpret either condition as confirmed remote connectivity loss.
 If the terminal encoding cannot represent a character, JSON uses Unicode
 escapes to preserve its values. Readable report output and save messages
 also escape characters the current terminal cannot display. The underlying
-saved report remains UTF-8. An early closed output pipe exits with code 1
+saved report remains UTF-8. If report text itself cannot be encoded as
+strict UTF-8, NetScope refuses the save with exit 1 before opening the
+destination, retaining an existing file and not creating a new file.
+This is an encoding preflight, not a guarantee against unrelated
+filesystem failures. An early closed output pipe exits with code 1
 without a Python traceback.
 
 Specify a report output path at most once, and use separate paths if you
