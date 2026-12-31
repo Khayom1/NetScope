@@ -293,6 +293,28 @@ Keep certificate verification enabled. NetScope makes the same single
 HEAD request with normal certificate verification; it does not downgrade
 to unverified HTTPS or retry to obtain a response.
 
+### Read a typed TLS error that is not a certificate-verification error
+
+A supporting revision distinguishes a typed non-certificate TLS error
+from a typed certificate verification failure. The English finding is
+`HTTPS reported a TLS error` (also available in Russian and Tajik).
+It can appear even when the separate DNS or direct TCP checks failed.
+The original HTTPS object still records `checked: true`, `ok: false`
+and the local error description without a usable HTTP status.
+A TLS error does not establish certificate verification failure, a remote
+outage, or a particular cause. An untyped error containing the letters
+"TLS" does not establish a typed TLS error. A certificate verification
+exception takes its own existing finding path. Earlier revisions may
+retain generic HTTPS guidance or omit the independent TLS finding;
+absence of that finding is not proof that TLS succeeded.
+
+Review the separate recorded checks and normal service or proxy
+configuration. Keep certificate verification enabled; no additional
+request, retry, or target is added. The primary diagnosis status remains
+unchanged. The raw local error may include private details; review it
+locally before sharing. Do not infer a specific TLS event from a string
+or edit the original JSON.
+
 If the browser cannot contact the local NetScope service, check that the
 server is still running and the browser is on the same device. If local
 response parsing fails, reload the page. Neither local-service message
