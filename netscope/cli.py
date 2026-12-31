@@ -94,6 +94,11 @@ def _dns_lookup_with_reason(
         return {"host": host, "ok": False,
                 "error": prefix + " could not process the hostname encoding",
                 "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, "dns_encoding"
+    except PermissionError:
+        # Local resolver access was denied; no authoritative DNS verdict.
+        prefix = "IPv6 DNS lookup" if family == socket.AF_INET6 else "DNS lookup"
+        return {"host": host, "ok": False, "error": prefix + " access was denied locally",
+                "elapsed_ms": round((time.perf_counter() - started) * 1000, 2)}, "dns_permission"
     except OSError as exc:
         reason = None
         if isinstance(exc, TimeoutError):
