@@ -89,7 +89,17 @@ for(const lang of ["en","tg","ru","uz-Latn","tr","es","fr","de","pt","it","id","
  assert.equal(ctx.pingStatus({ok:true,statistics:timing},t),"timing recorded");
  assert.equal(ctx.pingStatus({ok:false,returncode:0,statistics:timing},t),"timing recorded");
  assert.equal(ctx.pingStatus({ok:false,returncode:2,statistics:timing},t),"measured despite error");
- assert.equal(ctx.pingStatus({ok:false,statistics:{...timing,packet_loss_percent:100}},t),"no reply");
+ // Simultaneous coherent reply timing and 100% loss conflict. Keep
+ // the recorded evidence unchanged and do not assert either outcome.
+ for(const ok of [true,false,undefined]){
+  const value={ok,statistics:{...timing,packet_loss_percent:100}};
+  const before=JSON.stringify(value);
+  assert.equal(ctx.pingStatus(value,t),"unavailable",lang);
+  assert.equal(JSON.stringify(value),before);
+ }
+ assert.equal(ctx.pingStatus({ok:false,returncode:-15,statistics:{...timing,packet_loss_percent:100}},pack),
+   pack.checkUnavailable+" · "+pack.pingInterrupted,lang);
+ assert.equal(ctx.pingStatus({ok:false,statistics:{avg_ms:2,packet_loss_percent:100}},t),"no reply");
  for(const invalid of [{avg_ms:2},{min_ms:3,avg_ms:2,max_ms:4},{min_ms:-1,avg_ms:2,max_ms:3},
    {min_ms:0,avg_ms:2,max_ms:"3"},{min_ms:0,avg_ms:2,max_ms:Infinity}])
   assert.equal(ctx.pingStatus({ok:false,statistics:invalid},t),"unavailable");
