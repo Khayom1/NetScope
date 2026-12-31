@@ -38,6 +38,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     https: dict[str, Any] = {"checked": True, "ok": False}
     https_timed_out = False
     https_certificate_failed = False
+    https_tls_failed = False
     https_encoding_failed = False
     https_protocol_failed = False
     https_permission_failed = False
@@ -81,6 +82,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             detail = exc.reason if isinstance(exc, URLError) else exc
             https_timed_out = isinstance(detail, TimeoutError)
             https_certificate_failed = isinstance(detail, ssl.SSLCertVerificationError)
+            https_tls_failed = isinstance(detail, ssl.SSLError) and not https_certificate_failed
             https_encoding_failed = isinstance(detail, UnicodeError)
             https_permission_failed = isinstance(detail, PermissionError)
             https_protocol_failed = isinstance(detail, HTTPException)
@@ -122,6 +124,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Check the HTTPS service and review local DNS settings if the lookup keeps failing.",
             "dns_https_action": "Use the HTTP status to assess the request. If the DNS failure repeats, review local DNS and proxy settings.",
 
+            "https_tls_title": "HTTPS reported a TLS error",
+            "https_tls_why": "The HTTPS adapter reported a TLS error without recording a usable HTTP response. This does not establish a certificate verification failure, remote outage, or specific cause.",
+            "https_tls_action": "Review the separate DNS and TCP results and check the normal service or proxy configuration. Keep certificate verification enabled.",
             "https_permission_title": "HTTPS: local request access was denied",
             "https_permission_why": "The local HTTPS adapter reported access denial. No usable HTTP response was recorded; this does not establish a remote outage or certificate failure.",
             "https_permission_action": "Review device network permissions with its administrator and the separate DNS and TCP results. Do not weaken permissions.",
@@ -249,6 +254,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Проверьте работу HTTPS. Если ошибка DNS повторяется, проверьте локальные настройки DNS.",
             "dns_https_action": "Оцените запрос по коду HTTP. Если ошибка DNS повторяется, проверьте локальные настройки DNS и прокси.",
 
+            "https_tls_title": "HTTPS сообщил об ошибке TLS",
+            "https_tls_why": "Адаптер HTTPS сообщил об ошибке TLS без пригодного ответа HTTP. Это не доказывает сбой проверки сертификата, недоступность сервиса или конкретную причину.",
+            "https_tls_action": "Изучите отдельные результаты DNS и TCP и проверьте обычные настройки сервиса или прокси. Не отключайте проверку сертификатов.",
             "https_permission_title": "HTTPS: локальный доступ к запросу запрещён",
             "https_permission_why": "Локальный адаптер HTTPS сообщил об отказе в доступе. Пригодный ответ HTTP не получен; это не доказывает недоступность сервиса или сбой сертификата.",
             "https_permission_action": "Уточните разрешения сети у администратора устройства и изучите отдельные результаты DNS и TCP. Не ослабляйте разрешения.",
@@ -376,6 +384,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "dns_tcp_action": "Кори хидмати HTTPS-ро санҷед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS-ро бинед.",
             "dns_https_action": "Рамзи HTTP-ро бинед. Агар хатои DNS такрор шавад, танзимоти маҳаллии DNS ва проксиро санҷед.",
 
+            "https_tls_title": "HTTPS хатои TLS-ро хабар дод",
+            "https_tls_why": "Адаптери HTTPS хатои TLS-ро бе сабти ҷавоби қобили истифодаи HTTP хабар дод. Ин нокомии санҷиши сертификат, қатъи хадамот ё сабаби мушаххасро исбот намекунад.",
+            "https_tls_action": "Натиҷаҳои ҷудогонаи DNS ва TCP ва танзимоти муқаррарии хадамот ё проксиро санҷед. Санҷиши сертификатро хомӯш накунед.",
             "https_permission_title": "HTTPS: иҷозати дархости маҳаллӣ дода нашуд",
             "https_permission_why": "Адаптери маҳаллии HTTPS рад шудани иҷозатро хабар дод. Ҷавоби қобили истифодаи HTTP сабт нашуд; ин қатъ шудани хадамот ё мушкили сертификатро исбот намекунад.",
             "https_permission_action": "Иҷозатҳои шабакаро бо масъули дастгоҳ санҷед ва натиҷаҳои ҷудогонаи DNS ва TCP-ро бинед. Иҷозатҳоро суст накунед.",
@@ -511,6 +522,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
                       "https_permission" if https_permission_failed else
                       "https_protocol" if https_protocol_failed else
                       "https_certificate" if https_certificate_failed else
+                      "https_tls" if https_tls_failed else
                       "https_timeout" if https_timed_out else "https_failed")
         findings.append({
             "title": messages[f"{reason}_title"],
@@ -537,6 +549,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     if https_protocol_failed and not (dns.get("ok") and tcp.get("open")):
         findings.append({key: messages[f"https_protocol_{key}"] for key in ("title", "why", "action")})
+
+    if https_tls_failed and not (dns.get("ok") and tcp.get("open")):
+        findings.append({key: messages[f"https_tls_{key}"] for key in ("title", "why", "action")})
 
     # DNS and the direct TCP check can fail while the separate HTTPS
     # adapter reports certificate verification failure. Retain the typed
