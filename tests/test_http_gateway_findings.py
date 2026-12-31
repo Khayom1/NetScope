@@ -33,9 +33,9 @@ class HttpGatewayFindingTests(unittest.TestCase):
                         fetch.return_value.__enter__.return_value.status = 502
                     cli.main()
                     report = json.loads(out.getvalue())
-                    # Retain existing adapter semantics in both response paths.
-                    self.assertEqual(report["status"], "healthy" if raised else "limited")
-                    expected = {"checked": True, "ok": raised, "status_code": 502}
+                    # Both adapter paths report the same usable final HTTP response.
+                    self.assertEqual(report["status"], "healthy")
+                    expected = {"checked": True, "ok": True, "status_code": 502}
                     if raised:
                         expected["note"] = "The server returned an HTTP error status."
                     self.assertEqual(report["checks"]["https"], expected)
