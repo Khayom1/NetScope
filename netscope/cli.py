@@ -423,11 +423,13 @@ def ipv6_check(host: str = "cloudflare.com", timeout: float = 3.0) -> dict[str, 
             # The connection adapter can fail even after the independent IPv6
             # lookup succeeded. Keep the existing address sequence and result.
             errors.append("IPv6 TCP connection reported a name-resolution error")
+        except TimeoutError:
+            # A typed time limit is not a refusal or proof of a remote outage.
+            errors.append("IPv6 TCP connection timed out")
         except OSError as exc:
             detail = str(exc)
             if not detail.strip():
-                detail = ("IPv6 TCP connection timed out" if isinstance(exc, TimeoutError)
-                          else "IPv6 TCP connection failed")
+                detail = "IPv6 TCP connection failed"
             errors.append(detail)
     return {"host": host, "dns_available": True, "connectivity_available": False,
             "ipv6_addresses": addresses, "tcp_443_reachable": False,
