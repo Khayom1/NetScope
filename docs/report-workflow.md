@@ -952,7 +952,7 @@ state. Read the recorded success flag and error together:
 | `ok: false`, `addresses: []`, `IPv6 DNS lookup returned no addresses` | The IPv6-only lookup returned no usable IPv6 addresses. |
 | `DNS lookup timed out` or `IPv6 DNS lookup timed out` | The native resolver reported a timeout with no description. |
 | `DNS lookup failed without an error description` or `IPv6 DNS lookup failed without an error description` | The native resolver failed but provided no description. |
-| `open: false`, `TCP connection timed out` | The native connection attempt reported a timeout with no description. |
+| `open: false`, `TCP connection timed out` | The native connection attempt reported a timeout; earlier revisions use this fallback only for a blank native description. |
 | `open: false`, `TCP connection failed without an error description` | The connection attempt failed but provided no description. |
 
 A missing address does not prove that a hostname has no DNS records.
@@ -1033,6 +1033,24 @@ failed. The recorded headline still depends on DNS and HTTPS, not this
 local permission finding. Review those checks and the device's network
 permissions with its administrator. Do not weaken existing permissions.
 No extra target or retry is added.
+
+### Read a direct TCP timeout separately
+
+A revision with direct TCP timeout handling uses the fixed English
+`TCP connection timed out` error for a typed native timeout in `port` or
+`checks.tcp_443` (including a nonblank native description). It records
+`open: false` and elapsed time. The combined diagnosis includes the English
+title **TCP: the direct connection timed out** or its Russian or Tajik
+translation even when the separate DNS or HTTPS observation differs.
+This is not evidence of a remote refusal, a closed port, or a service
+outage; the direct connection did not finish within its time limit.
+The recorded primary status and other observations remain unchanged.
+Earlier revisions may retain the nonblank native timeout description
+and show generic TCP guidance; intermediate revisions use the fixed
+fallback for a blank timeout, and still older versions may leave it empty. Similar words in an ordinary untyped error do not
+establish a typed timeout. A connected socket with a later cleanup
+failure remains a successful direct connection. Review the independent
+DNS and HTTPS evidence; no new connection, request, retry or target is added.
 
 In a supporting revision, a typed local HTTPS request permission denial
 returns `checks.https.checked: true`, `ok: false` and
