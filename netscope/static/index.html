@@ -1741,6 +1741,19 @@ if(!nativeStatusPreviewSizing){
  }
 }
 $("statusOnly").addEventListener("toggle",statusOnlyDisclosureChanged);
+function restoreDisclosureFocus(panel){
+ // Some restricted WebViews keep focus in a now-collapsed disclosure.
+ // Never move an unrelated selection/focus, or focus a hidden whole report.
+ if(panel.open||panel.hidden)return;
+ try{
+  const active=document.activeElement,summary=panel.querySelector("summary");
+  if(active&&summary&&active!==summary&&!summary.contains?.(active)&&panel.contains(active))summary.focus();
+ }catch{}
+}
+// Keep disclosure focus on a visible control when its contents close.
+for(const id of ["details","statusOnly"]){
+ $(id).addEventListener("toggle",()=>restoreDisclosureFocus($(id)));
+}
 $("statusOnlyFormat").addEventListener("change",()=>{
  if($("statusOnly").hidden){$("statusOnlyFormat").value="json";return}
  updateStatusOnlyPresentation();
