@@ -212,6 +212,18 @@ do not recompute it from the code alone. A local typed HTTPS timeout
 has `ok: false`, an `error` and no `status_code`. These differences do
 not establish the location or cause of a permanent outage.
 
+Newer revisions also retain a typed local timeout finding when the
+independent DNS or direct TCP check failed. An English report may then
+say `The separate HTTPS request timed out`. This does not claim that
+the direct TCP check connected or identify the component causing the
+delay. A typed timeout is different from a generic error whose text
+merely contains the word timeout, and different from HTTP 408. Older
+revisions may omit this independent finding. Review the original checks
+and error together; the absence of that finding does not prove there
+was no timeout. The recorded headline remains based on DNS and HTTPS
+outcomes, not on the additional explanation. No additional probe or
+automatic retry is performed.
+
 Newer Smart diagnosis revisions explain the received 408 and 502
 codes separately in English, Russian and Tajik; older revisions may
 use a generic HTTP explanation. Newer Web cards can show a recorded

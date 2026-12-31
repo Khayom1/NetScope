@@ -1475,7 +1475,10 @@ function downloadStatusOnly(){
 }
 function rawOwnsSelection(selection){
  const raw=$("raw");
- return !!selection?.rangeCount&&!selection.isCollapsed&&raw.contains(selection.anchorNode)&&raw.contains(selection.focusNode);
+ // Anchor/focus describe only the current range on some engines. A
+ // multiple-range selection can also include unrelated page text.
+ // Do not claim ownership or clear it unless one range is verifiable.
+ return selection?.rangeCount===1&&!selection.isCollapsed&&raw.contains(selection.anchorNode)&&raw.contains(selection.focusNode);
 }
 function clearRawReportSelection(){
  // Selection cleanup is best effort. A platform that refuses range access
