@@ -74,6 +74,21 @@ for(const lang of Object.keys(ctx.packs)){
    assert.equal(JSON.stringify(data),unchanged,lang);
   }
  }
+ // Explicitly unperformed or malformed HTTPS check metadata cannot
+ // verify an affirmative or negative outcome. Legacy omissions remain usable.
+ for(const checked of [false,null,"true",0,1,{},[]]){
+  for(const ok of [true,false,undefined]){
+   const data={status:"limited",checks:{https:{checked,ok,status_code:200}}};
+   const original=JSON.stringify(data);
+   ctx.completed={kind:"result",data};ctx.showCompleted(t);
+   assert.equal(cells[2].textContent,t.checkUnavailable+" · HTTP 200",lang);
+   assert.equal(JSON.stringify(data),original,lang);
+  }
+ }
+ for(const ok of [true,false]){
+  ctx.completed={kind:"result",data:{status:"limited",checks:{https:{checked:true,ok,status_code:200}}}};
+  ctx.showCompleted(t);assert.equal(cells[2].textContent,(ok?t.passed:t.failed)+" · HTTP 200",lang);
+ }
  for(const malformed of [undefined,null,99,600,200.5,"401",true,{},[],NaN,Infinity,"private-marker"]){
   ctx.completed={kind:"result",data:{status:"limited",checks:{https:{ok:true,status_code:malformed}}}};
   ctx.showCompleted(t);
