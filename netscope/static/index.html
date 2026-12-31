@@ -1305,11 +1305,16 @@ function showCompleted(t){
   const values=$("checks").querySelectorAll(".check dd");
   checkLabels.forEach(([key],i)=>{
    const value=data.checks?.[key]||{},recorded=key==="tcp_443"?value.open:value.ok;
-   const outcome=key==="ping"?pingStatus(value,t):recorded===true?t.passed:
-    recorded===false?t.failed:t.checkUnavailable;
-   // An HTTPS check can receive an HTTP error response and still establish
-   // reachability. Display its recorded numeric code separately from the outcome.
+   // Older reports may omit an HTTP status entirely. A present but
+   // nonfinal or malformed status cannot corroborate an affirmative
+   // HTTPS outcome. Preserve the recorded report and show neutral evidence.
    const code=value.status_code;
+   const usableFinal=Number.isInteger(code)&&code>=200&&code<=599;
+   const uncertainHttps=key==="https"&&recorded===true&&code!=null&&!usableFinal;
+   const outcome=key==="ping"?pingStatus(value,t):uncertainHttps?t.checkUnavailable:
+    recorded===true?t.passed:recorded===false?t.failed:t.checkUnavailable;
+   // Keep numeric informational codes visible as recorded evidence, not
+   // a successful final response. Non-HTTP or malformed values stay raw only.
    const httpCode=key==="https"&&Number.isInteger(code)&&code>=100&&code<=599?" · HTTP "+code:"";
    values[i].textContent=outcome+httpCode;
   });

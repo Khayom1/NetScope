@@ -44,12 +44,22 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         request = Request(f"https://{_https_authority(host)}/", method="HEAD",
                           headers={"User-Agent": "NetScope/0.3.0"})
         with urlopen(request, timeout=timeout) as response:
-            https.update({"ok": 200 <= response.status < 500,
-                          "status_code": response.status})
+            # A final HTTP status is evidence of a response, not application
+            # success. Treat 4xx/5xx consistently whether an adapter returns
+            # the response or raises HTTPError.
+            code = response.status
+            if type(code) is not int or not 200 <= code <= 599:
+                raise HTTPException("No usable final HTTP status")
+            https.update({"ok": True, "status_code": code})
     except HTTPError as exc:
-        # An HTTP response, even 4xx/5xx, proves DNS/TCP/TLS/HTTP worked.
-        https.update({"ok": True, "status_code": exc.code,
-                      "note": "The server returned an HTTP error status."})
+        # A 1xx informational or invalid code is not a usable final reply.
+        # Keep the existing protocol-failure finding and never invent a code.
+        if type(exc.code) is int and 200 <= exc.code <= 599:
+            https.update({"ok": True, "status_code": exc.code,
+                          "note": "The server returned an HTTP error status."})
+        else:
+            https_protocol_failed = True
+            https["error"] = "HTTPS exchange did not produce a usable HTTP response"
     except (URLError, OSError, TimeoutError, UnicodeError, HTTPException) as exc:
         detail = exc.reason if isinstance(exc, URLError) else exc
         https_timed_out = isinstance(detail, TimeoutError)
