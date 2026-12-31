@@ -153,6 +153,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_independent_why": "The HTTPS request reached its local time limit without a usable HTTP response. This alone does not establish which service or network component caused the timeout.",
             "https_timeout_why": "The separate TCP check connected, but the HTTPS request reached its time limit.",
             "https_timeout_action": "Try again. If only this service keeps timing out, check its status.",
+            "tcp_resolver_title": "TCP: the direct connection reported a name-resolution error",
+            "tcp_resolver_why": "The direct TCP adapter reported a name-resolution error before a connection was established. This does not establish that the remote port is closed or that the separate DNS lookup failed.",
+            "tcp_resolver_action": "Review the separate DNS and HTTPS observations and the normal hostname or resolver configuration.",
             "tcp_timeout_title": "TCP: the direct connection timed out",
             "tcp_timeout_why": "The direct TCP check reached its time limit without establishing a connection. That does not establish a remote refusal, closed port, or service outage.",
             "tcp_timeout_action": "Review the separate DNS and HTTPS results and the normal network or service configuration if the timeout repeats.",
@@ -289,6 +292,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_independent_why": "Истекло локальное время ожидания запроса HTTPS без пригодного HTTP-ответа. Это само по себе не определяет, какой сервис или компонент сети вызвал задержку.",
             "https_timeout_why": "Отдельная проверка TCP установила соединение, но время ожидания запроса HTTPS истекло.",
             "https_timeout_action": "Повторите попытку. Если время ожидания истекает только у этого сервиса, проверьте его состояние.",
+            "tcp_resolver_title": "TCP: прямое подключение сообщило об ошибке разрешения имени",
+            "tcp_resolver_why": "Адаптер прямого TCP-подключения сообщил об ошибке разрешения имени до установления соединения. Это не доказывает, что удалённый порт закрыт или отдельная проверка DNS не удалась.",
+            "tcp_resolver_action": "Изучите отдельные результаты DNS и HTTPS и обычные настройки имени узла или службы DNS.",
             "tcp_timeout_title": "TCP: истекло время прямого подключения",
             "tcp_timeout_why": "Прямая проверка TCP не установила соединение за отведённое время. Это не доказывает отказ удалённого узла, закрытый порт или недоступность сервиса.",
             "tcp_timeout_action": "Изучите отдельные результаты DNS и HTTPS и обычные настройки сети или сервиса, если ошибка повторяется.",
@@ -425,6 +431,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "https_timeout_independent_why": "Муҳлати интизории маҳаллии дархости HTTPS бе ҷавоби қобили истифодаи HTTP ба охир расид. Танҳо ин ҳолат муайян намекунад, ки кадом хадамот ё қисми шабака сабаби таъхир буд.",
             "https_timeout_why": "Санҷиши ҷудогонаи TCP пайваст шуд, аммо муҳлати интизории дархости HTTPS ба охир расид.",
             "https_timeout_action": "Санҷишро такрор кунед. Агар ин ҳолат танҳо барои ҳамин хадамот такрор шавад, вазъи онро санҷед.",
+            "tcp_resolver_title": "TCP: пайвасти мустақим хатои ҳалкунии номро хабар дод",
+            "tcp_resolver_why": "Адаптери пайвасти мустақими TCP пеш аз барқарор шудани пайваст хатои ҳалкунии номро хабар дод. Ин баста будани порти дур ё нокомии санҷиши ҷудогонаи DNS-ро исбот намекунад.",
+            "tcp_resolver_action": "Натиҷаҳои ҷудогонаи DNS ва HTTPS ва танзимоти муқаррарии номи мизбон ё ҳалкунандаи номро санҷед.",
             "tcp_timeout_title": "TCP: муҳлати пайвасти мустақим гузашт",
             "tcp_timeout_why": "Муҳлати санҷиши мустақими TCP бе барқарор шудани пайваст ба охир расид. Ин рад шудани пайваст аз ҷониби мизбони дур, баста будани порт ё қатъ шудани хадамотро исбот намекунад.",
             "tcp_timeout_action": "Натиҷаҳои ҷудогонаи DNS ва HTTPS ва дар сурати такрори хато танзимоти муқаррарии шабака ё хадамотро санҷед.",
@@ -604,6 +613,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "TCP connection could not process the hostname encoding": "tcp_encoding",
             "TCP connection access was denied locally": "tcp_permission",
             "TCP connection timed out": "tcp_timeout",
+            "TCP connection reported a name-resolution error": "tcp_resolver",
         }.get(tcp.get("error"))
         if local_reason:
             findings.append({key: messages[f"{local_reason}_{key}"] for key in ("title", "why", "action")})

@@ -1197,14 +1197,18 @@ function updateTargetDescription(){
 }
 function updateLanguageNotes(t=words[lang]){
  const fallback=$("languageFallback"),report=$("reportLanguageNote"),name=$("reportLanguageName");
- fallback.hidden=diagnosticLocales.includes(lang);
- fallback.textContent=t.languageFallback;
+ // Keep referenced accessible descriptions stable on routine refresh.
+ const hideFallback=diagnosticLocales.includes(lang),hideReport=!reportLanguage||reportLanguage===lang;
+ const sourceName=reportLanguage?diagnosticLocaleNames[reportLanguage]:"";
+ const label=$("reportLanguageLabel");
+ if(fallback.hidden!==hideFallback)fallback.hidden=hideFallback;
+ if(fallback.textContent!==t.languageFallback)fallback.textContent=t.languageFallback;
  updateTargetDescription();
- $("reportLanguageLabel").textContent=t.explanationLanguage;
- report.hidden=!reportLanguage||reportLanguage===lang;
- name.textContent=reportLanguage?diagnosticLocaleNames[reportLanguage]:"";
- if(reportLanguage)name.lang=reportLanguage;
- else name.removeAttribute("lang");
+ if(label.textContent!==t.explanationLanguage)label.textContent=t.explanationLanguage;
+ if(report.hidden!==hideReport)report.hidden=hideReport;
+ if(name.textContent!==sourceName)name.textContent=sourceName;
+ if(reportLanguage){if(name.getAttribute("lang")!==reportLanguage)name.setAttribute("lang",reportLanguage)}
+ else if(name.getAttribute("lang")!=null)name.removeAttribute("lang");
  updateResultDescription();
 }
 function applyLanguage(){
