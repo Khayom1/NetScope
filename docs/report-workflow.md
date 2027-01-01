@@ -1075,6 +1075,17 @@ or report an empty or generic error for a blank native description.
 Review the independent DNS and HTTPS evidence and the intended local
 configuration. No extra connection, retry or target is added.
 
+Newer combined-diagnosis revisions also show the explanation
+**TCP: the direct connection reported a refusal** (or its Russian or
+Tajik translation), independently of the DNS and HTTPS outcomes.
+Intermediate revisions may already record the fixed adapter error while
+showing only the generic TCP explanation. Do not treat the absence of
+the newer explanation as evidence that the adapter did not refuse the
+attempt. The explanation cannot establish which component refused the
+attempt or whether the separate HTTPS path works. It does not alter the
+recorded primary status, the independent observations, or the number
+of checks.
+
 ### Read a direct TCP adapter name-resolution error separately
 
 A supporting revision uses the fixed English error
