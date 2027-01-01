@@ -1835,7 +1835,13 @@ $("target").addEventListener("keydown",e=>{
  if(e.key==="Enter"&&!e.defaultPrevented&&!e.repeat&&!e.isComposing&&e.keyCode!==229&&
    !e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey)diagnose();
 });
-$("target").addEventListener("input",e=>{if(e.target.value.trim())clearHostError();updateDraftNotice()});
+// A committed edit can deliver change without input in a host environment.
+function refreshTargetDraft(e){
+ if(e.target.value.trim())clearHostError();
+ updateDraftNotice();
+}
+$("target").addEventListener("input",refreshTargetDraft);
+$("target").addEventListener("change",refreshTargetDraft);
 // Holding Enter must not repeatedly export or toggle a report disclosure.
 // Preserve native activation for plain nonrepeating Enter, Space and pointer input.
 for(const id of ["clearResult","downloadReport","selectReportText","copyStatusOnly","downloadStatusOnly","technicalSummary","statusOnlySummary"]){
