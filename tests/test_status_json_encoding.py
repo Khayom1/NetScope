@@ -57,7 +57,7 @@ class StatusJsonEncodingTests(unittest.TestCase):
         self.assertNotIn("decoy-private-marker", raw.decode(encoding) + error)
         return raw, error
 
-    def test_redirected_json_encoding_requires_utf8_without_bom_for_reopen(self):
+    def test_redirected_json_encoding_accepts_utf8_with_optional_bom(self):
         expected = {"status": "limited", "note": NOTE}
         canonical = (json.dumps(expected, indent=2) + "\n").replace("\n", os.linesep)
         utf8_setting = os.environ.get("NETSCOPE_SOURCE_ARCHIVE_EXPECT_UTF8", "1")
@@ -84,7 +84,7 @@ class StatusJsonEncodingTests(unittest.TestCase):
                             # decoded stream; encoding changes bytes only.
                             self.assertEqual(raw, canonical.encode(encoding))
                             self.assertEqual(json.loads(raw.decode(encoding)), expected)
-                            expected_code = 0 if encoding == "utf-8" else 1
+                            expected_code = 0 if encoding in ("utf-8", "utf-8-sig") else 1
                             replay, error = self.invoke(
                                 guard, directory, working, output, module,
                                 ["report-status", str(output)], 1, expected_code,
@@ -93,8 +93,7 @@ class StatusJsonEncodingTests(unittest.TestCase):
                                 self.assertEqual(replay, canonical.encode("utf-8"))
                                 self.assertEqual(error, "")
                             else:
-                                # Deliberately preserve current rejection
-                                # rather than silently converting input.
+                                # UTF-16 remains outside the local UTF-8 contract.
                                 self.assertEqual(
                                     error, localized_report_error("en") + os.linesep
                                 )
