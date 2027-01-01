@@ -9,6 +9,7 @@ import platform
 import re
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -541,7 +542,27 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
     # Use owner-only access for new POSIX files (subject to umask). This creation
     # mode does not change the permissions of existing destinations.
     def private_opener(filename: str, flags: int) -> int:
-        return os.open(filename, flags, 0o600)
+        # Refuse special files and symlinks without opening a FIFO or
+        # truncating any target reached through a link.
+        try:
+            existing = os.lstat(filename)
+        except FileNotFoundError:
+            existing = None
+        if existing is not None and not stat.S_ISREG(existing.st_mode):
+            raise OSError("Report destination must be a regular file, not a link or special file.")
+        # Validate the opened descriptor before truncation. On platforms with
+        # no-follow/non-blocking flags these also protect against a final-path race.
+        safe_flags = (flags & ~os.O_TRUNC) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(filename, safe_flags, 0o600)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError("Report destination must be a regular file.")
+            if flags & os.O_TRUNC:
+                os.ftruncate(fd, 0)
+            return fd
+        except BaseException:
+            os.close(fd)
+            raise
 
     # Keep the same report bytes when exchanging files between operating systems.
     with open(path, mode="w", encoding="utf-8", newline="\n", opener=private_opener) as report:
@@ -762,7 +783,7 @@ def main() -> None:
         report.add_argument("--json", action="store_true",
                             help="write JSON to stdout; if saving, confirm on stderr")
         report.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
-                            help="save one UTF-8 file (.json for JSON, otherwise text); overwrites existing files")
+                            help="save one UTF-8 file (.json for JSON, otherwise text); overwrites existing files; no symlinks or special files")
         report.add_argument("--save-format", choices=SAVED_REPORT_FORMATS,
                             help="override the saved file format; requires --output")
 
