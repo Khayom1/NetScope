@@ -58,8 +58,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(payload)
 
     def _json(self, status: int, data: dict[str, Any]) -> None:
-        self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"),
-                   "application/json; charset=utf-8")
+        # Native error details can contain surrogateescaped bytes. Escape
+        # those code units as JSON strings without losing the recorded result
+        # or changing the ordinary multilingual UTF-8 response.
+        payload = json.dumps(data, ensure_ascii=False).encode(
+            "utf-8", errors="backslashreplace")
+        self._send(status, payload, "application/json; charset=utf-8")
 
     def _check_host(self) -> bool:
         try:
