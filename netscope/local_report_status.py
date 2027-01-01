@@ -57,9 +57,11 @@ def status_from_local_report(filename: str) -> dict[str, str]:
 
     if len(raw) > MAX_LOCAL_REPORT_BYTES:
         raise ValueError("Report exceeds the size limit.")
+    # Accept one optional leading UTF-8 BOM from an editor or redirected
+    # stream; strict decoding, the byte limit and JSON checks still apply.
     try:
         report = json.loads(
-            raw.decode("utf-8"),
+            raw.decode("utf-8-sig"),
             object_pairs_hook=_unique_object,
             parse_constant=_reject_constant,
         )
