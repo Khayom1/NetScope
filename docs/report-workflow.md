@@ -420,7 +420,10 @@ If the terminal encoding cannot represent a character, JSON uses Unicode
 escapes to preserve its values. Readable report output and save messages
 also escape characters the current terminal cannot display. The underlying
 saved report remains UTF-8. An early closed output pipe exits with code 1
-without a Python traceback.
+without a Python traceback. Other native stdout write or flush failures
+also exit 1, with a short error if stderr is available. A failed stream
+does not confirm complete terminal output; separately requested file
+output may already have been saved before a buffered stream fails.
 
 Specify a report output path at most once, and use separate paths if you
 also redirect stdout. An empty or directory-style output path, such as a
