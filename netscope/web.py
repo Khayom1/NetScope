@@ -85,13 +85,18 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, payload, "application/json; charset=utf-8")
 
     def _check_host(self) -> bool:
-        try:
-            parsed = urlparse("//" + self.headers.get("Host", ""))
-            valid = (parsed.hostname in ("127.0.0.1", "localhost")
-                     and parsed.port == self.server.server_port
-                     and parsed.username is None and parsed.password is None)
-        except (ValueError, TypeError):
-            valid = False
+        # Host is one authority field, not a URL (no path, query or
+        # fragment). Retain multiplicity from the parsed HTTP headers.
+        values = self.headers.get_all("Host", [])
+        valid = False
+        if len(values) == 1:
+            match = re.fullmatch(r"(?:127\.0\.0\.1|localhost):([0-9]+)",
+                                 values[0].strip(" \t"), flags=re.IGNORECASE | re.ASCII)
+            if match:
+                try:
+                    valid = int(match.group(1)) == self.server.server_port
+                except ValueError:
+                    pass
         if not valid:
             self._json(403, {"ok": False, "error": "Invalid local Host."})
         return valid
@@ -155,9 +160,13 @@ class Handler(BaseHTTPRequestHandler):
             self._json(429, {"ok": False, "error": "Too many requests. Wait one minute."})
             return
         try:
-            if self.headers.get("Transfer-Encoding"):
+            if self.headers.get_all("Transfer-Encoding", []):
                 raise ValueError("Transfer-Encoding is not supported.")
-            length = int(self.headers.get("Content-Length", "0"))
+            lengths = self.headers.get_all("Content-Length", [])
+            if (len(lengths) != 1
+                    or not re.fullmatch(r"[0-9]+", lengths[0].strip(" \t"))):
+                raise ValueError("Invalid request size.")
+            length = int(lengths[0].strip(" \t"))
             if length < 1 or length > 16_384:
                 raise ValueError("Invalid request size.")
             raw_body = self.rfile.read(length)

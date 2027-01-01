@@ -1,6 +1,7 @@
 """Local diagnostic evidence must survive JSON response encoding."""
 import io
 import json
+from http.client import HTTPMessage
 import socket
 import unittest
 from unittest.mock import Mock, patch
@@ -13,7 +14,8 @@ class WebResponseEncodingTests(unittest.TestCase):
         body = json.dumps({"action": action, "host": "fixture.invalid"}).encode()
         handler = object.__new__(web.Handler)
         handler.path = "/api/run"
-        handler.headers = {"Content-Length": str(len(body))}
+        handler.headers = HTTPMessage()
+        handler.headers["Content-Length"] = str(len(body))
         handler.rfile = io.BytesIO(body)
         handler._check_host = Mock(return_value=True)
         handler._check_origin = Mock(return_value=True)

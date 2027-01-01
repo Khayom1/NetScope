@@ -79,7 +79,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     except HTTPError as exc:
         # urllib raises an HTTPError carrying a response body. Release it
         # without reading the body, even if its final status is unusable.
-        # Cleanup cannot replace evidence already received by this HEAD.
+        # Cleanup cannot replace evidence already received by this request check.
         try:
             if not https["ok"] and not https_protocol_failed:
                 if type(exc.code) is int and 200 <= exc.code <= 599:
@@ -206,8 +206,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_403_action": "Check whether you have permission to use this resource, or ask the service administrator.",
             "http_404_why": "The HTTPS server responded but reported that it could not find the page at this address.",
             "http_404_action": "Check the URL or open a known working page on the same site.",
-            "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
-            "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
+            "http_405_why": "HTTP 405 indicates that the resource did not allow the method of the request that received this response. NetScope starts with HEAD, but the HTTP adapter may use a different method after a redirect.",
+            "http_405_action": "Open the original address in a browser to see whether the page loads normally. This diagnosis does not verify a complete page load.",
             "http_407_why": "The HTTPS response reports that the proxy requires valid authentication for this request. It does not establish that the destination service requires sign-in.",
             "http_407_action": "Check your configured proxy or ask its administrator. NetScope did not attempt proxy authentication.",
             "http_408_why": "The server reported that it did not receive a complete request in time. NetScope did receive an HTTPS response; this is not the same as its local HTTPS timeout.",
@@ -348,8 +348,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_403_action": "Проверьте, разрешён ли вам доступ к ресурсу, или обратитесь к администратору сервиса.",
             "http_404_why": "Сервер ответил по HTTPS, но сообщил, что страница по этому адресу не найдена.",
             "http_404_action": "Проверьте URL или откройте другую страницу сайта, которая точно работает.",
-            "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
-            "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
+            "http_405_why": "Ответ HTTP 405 сообщает, что для ресурса не разрешён метод запроса, на который получен этот ответ. NetScope начинает проверку с HEAD, но HTTP-адаптер может использовать другой метод после перенаправления.",
+            "http_405_action": "Откройте исходный адрес в браузере и проверьте, загружается ли страница. Эта диагностика не подтверждает полную загрузку страницы.",
             "http_407_why": "Ответ HTTPS сообщает, что прокси требует действительной аутентификации для этого запроса. Это не означает, что целевой сервис требует входа в аккаунт.",
             "http_407_action": "Проверьте настройки прокси или обратитесь к его администратору. NetScope не пытался аутентифицироваться на прокси.",
             "http_408_why": "Сервер сообщил, что не получил полный запрос вовремя. NetScope получил ответ HTTPS; это не то же самое, что локальное истечение времени ожидания HTTPS.",
@@ -490,8 +490,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_403_action": "Санҷед, ки истифодаи ин манбаъ ба шумо иҷозат аст ё ба мудири хадамот муроҷиат кунед.",
             "http_404_why": "Сервер тавассути HTTPS ҷавоб дод, аммо хабар дод, ки саҳифа дар ин суроға ёфт нашуд.",
             "http_404_action": "Суроғаи саҳифаро санҷед ё саҳифаи дигари сомонаро, ки кор мекунад, кушоед.",
-            "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
-            "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
+            "http_405_why": "Ҷавоби HTTP 405 нишон медиҳад, ки усули дархости гирифташуда барои ин манбаъ иҷозат дода нашудааст. NetScope санҷишро бо HEAD оғоз мекунад, аммо адаптери HTTP пас аз равонакунӣ метавонад усули дигарро истифода барад.",
+            "http_405_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифа бор мешавад ё не. Ин ташхис пурра бор шудани саҳифаро тасдиқ намекунад.",
             "http_407_why": "Ҷавоби HTTPS хабар медиҳад, ки прокси барои ин дархост аутентификатсияи дуруст талаб мекунад. Ин нишон намедиҳад, ки хадамоти мақсаднок воридшавӣ талаб мекунад.",
             "http_407_action": "Танзимоти проксиро санҷед ё ба мудири он муроҷиат кунед. NetScope кӯшиши аутентификатсия дар проксиро накард.",
             "http_408_why": "Сервер хабар дод, ки дархости пурраро сари вақт нагирифт. NetScope ҷавоби HTTPS гирифт; ин аз анҷоми муҳлати интизории маҳаллии HTTPS фарқ мекунад.",
@@ -662,7 +662,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         elif code == 404:
             why, action = "http_404_why", "http_404_action"
         elif code == 405:
-            # The check uses HEAD; a 405 does not tell us whether a regular page load works.
+            # The check starts with HEAD; a redirect may change the method.
+            # A 405 does not establish whether a complete page loads.
             why, action = "http_405_why", "http_405_action"
         elif code == 407:
             why, action = "http_407_why", "http_407_action"

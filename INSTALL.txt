@@ -26,8 +26,9 @@ absolute local path while running the CLI in the chosen source directory.
 See the scoped POSIX shell example and platform limits in
 `docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder`.
 No global PYTHONPATH change or report move is needed.
-For saved status JSON, use UTF-8 without a BOM; a shell or editor may
-change file encoding. See
+For saved status JSON, prefer UTF-8 without a BOM for compatibility with
+older revisions. The current reader accepts UTF-8 with or without one
+leading BOM, but not UTF-16. A shell or editor may change file encoding. See
 `docs/platform-verification.md#keep-status-json-as-utf-8-without-bom`.
 For a known relative report path starting with '-', use the '--' option
 terminator after all output options; see
@@ -58,6 +59,16 @@ Even these checks do not prove all features are present or working: use
 the local test guide in TESTING.md for broader verification.
 You can also check the version after a subcommand, for example: python -m netscope.cli dns --version.
 No hostname is needed for that check.
+
+If a status-only command prints this message, the source extraction is incomplete:
+
+Status-only report files are incomplete. Re-extract the complete NetScope source.
+
+This is an installation error, not a network result: `report-status` has not
+opened the selected report, and
+`diagnose --status-only` has not started the diagnosis. Restore a complete
+source extraction before retrying, rather than installing individual files
+or running a full diagnosis to test the installation.
 
 In this source revision, a bare CLI invocation shows the same help as
 `--help` without starting diagnostics. If an older script intentionally used

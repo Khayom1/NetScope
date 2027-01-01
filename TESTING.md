@@ -44,6 +44,19 @@ The standard-library suite includes an extracted source archive check for
 all 15 offline guide and saved-report status text locales, and both entry
 modules without site packages. These commands read only a synthetic local
 saved report; the test forbids external socket and subprocess operations.
+
+Two additional disposable-extraction regressions cover missing or empty
+status-only modules. `test_report_status_missing_modules.py` checks invalid
+arguments before optional imports, fixed re-extraction guidance with valid
+arguments and no selected-file access when the required modules are
+incomplete. Complete-source controls retain UTF-8 JSON, localized text and
+BOM handling. `test_source_archive_status_only_preflight.py` exercises both
+CLI entry forms with mocked DNS, TCP, HTTPS and ping adapters: an incomplete
+status-only presenter stops the requested diagnosis before adapter dispatch;
+complete status-only and ordinary full-diagnosis controls still use their
+existing output contracts. No actual network diagnosis is run by either
+regression.
+
 A separate restricted-ASCII output and file-redirection regression checks
 the same 15 locales, generic missing-file errors and canonical JSON from both
 entry modules in source and extraction. Both the exact locale matrix and

@@ -200,9 +200,13 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         output, re.IGNORECASE | re.MULTILINE,
     )
     # Native timing summaries begin a line; do not interpret quoted error prose.
+    # As with complete counter groups, capture numeric-looking malformed
+    # tokens so a structurally complete timing group can be rejected rather
+    # than silently ignored beside a different valid group.
+    timing_token = counter_loss_token
     rtt = re.finditer(
         r"^[ \t]*(?:rtt|round-trip)[ \t]+min/avg/max(?P<spread>/(?:mdev|stddev|std-dev))?[ \t]*=[ \t]*"
-        r"([\d.]+)/([\d.]+)/([\d.]+)(?(spread)/([\d.]+))[ \t]*ms"
+        rf"({timing_token})/({timing_token})/({timing_token})(?(spread)/({timing_token}))[ \t]*ms"
         # iputils may append pipe and ipg/ewma metadata in this order.
         # Neither contributes to the public reply timing fields.
         r"(?:,[ \t]*pipe[ \t]+[0-9]+)?"
@@ -214,9 +218,9 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     windows_rtt = re.finditer(
         # A native English Windows summary is one comma-separated group;
         # never combine independent lines or text into a synthetic timing.
-        r"^[ \t]*Minimum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
-        r"Maximum[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*,[ \t]*"
-        r"Average[ \t]*=[ \t]*([\d.]+)[ \t]*ms[ \t]*\r?$",
+        rf"^[ \t]*Minimum[ \t]*=[ \t]*({timing_token})[ \t]*ms[ \t]*,[ \t]*"
+        rf"Maximum[ \t]*=[ \t]*({timing_token})[ \t]*ms[ \t]*,[ \t]*"
+        rf"Average[ \t]*=[ \t]*({timing_token})[ \t]*ms[ \t]*\r?$",
         output,
         re.IGNORECASE | re.MULTILINE,
     )
@@ -571,8 +575,13 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         safe_flags = (flags & ~os.O_TRUNC) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         fd = os.open(filename, safe_flags, 0o600)
         try:
-            if not stat.S_ISREG(os.fstat(fd).st_mode):
+            current = os.fstat(fd)
+            if not stat.S_ISREG(current.st_mode):
                 raise OSError("Report destination must be a regular file.")
+            # If a previously inspected destination was replaced by a
+            # different regular file before open, do not truncate it.
+            if existing is not None and not os.path.samestat(existing, current):
+                raise OSError("Report destination changed before it could be saved.")
             if flags & os.O_TRUNC:
                 os.ftruncate(fd, 0)
             return fd
@@ -811,7 +820,7 @@ def main() -> None:
         help="one local regular UTF-8 JSON report (maximum 1 MiB)",
     )
     report_status.add_argument(
-        "--locale", metavar="LOCALE",
+        "--locale", metavar="LOCALE", action="append",
         help="show localized text rather than default JSON: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az, zh, hi, ja",
     )
     _add_version_option(report_status)
@@ -824,7 +833,7 @@ def main() -> None:
         epilog=_OFFLINE_LOCALE_HELP, formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     guide.add_argument(
-        "--locale", metavar="LOCALE", default="en",
+        "--locale", metavar="LOCALE", action="append",
         help="guide language: en, tg, ru, uz, tr, es, fr, de, pt, it, id, az, zh, hi, ja (default: en)",
     )
     _add_version_option(guide)
@@ -850,9 +859,12 @@ def main() -> None:
         if extra:
             parser.error("guide accepts only --locale, --utf8, --help or --version")
         from .local_guide import GUIDE_LOCALES, local_report_guide
-        if args.locale not in GUIDE_LOCALES:
+        # Validate every supplied locale, not just the last one. A later
+        # valid option must not silently hide an earlier invalid value.
+        locales = args.locale or ["en"]
+        if any(locale not in GUIDE_LOCALES for locale in locales):
             parser.error("guide locale must be one of " + ", ".join(GUIDE_LOCALES))
-        _print_offline_text(local_report_guide(args.locale), sys.stdout, args.utf8)
+        _print_offline_text(local_report_guide(locales[-1]), sys.stdout, args.utf8)
         return
 
     if len(sys.argv) > 1 and sys.argv[1] == "report-status":
@@ -860,21 +872,37 @@ def main() -> None:
         args, extra = parser.parse_known_args()
         if extra:
             parser.error("report-status requires exactly one local JSON file")
-        from .status_locale import STATUS_TEXT_LOCALES, localized_report_error, localized_status_text
-        if args.locale is not None and args.locale not in STATUS_TEXT_LOCALES:
-            parser.error("report-status locale must be one of " + ", ".join(STATUS_TEXT_LOCALES))
-        if args.utf8 and args.locale is None:
+        # Validate the advertised CLI locale codes before loading any optional
+        # report modules or touching the selected file in a partial extraction.
+        supported = tuple(code for code, _ in _OFFLINE_LOCALE_NAMES)
+        if args.locale and any(locale not in supported for locale in args.locale):
+            parser.error("report-status locale must be one of " + ", ".join(supported))
+        locale = args.locale[-1] if args.locale else None
+        if args.utf8 and locale is None:
             parser.error("report-status --utf8 requires --locale")
-        from .local_report_status import status_from_local_report
+        try:
+            from .status_locale import localized_report_error, localized_status_text
+            from .local_report_status import status_from_local_report
+        except ImportError as exc:
+            if exc.name not in (
+                f"{__package__}.status_locale", f"{__package__}.local_report_status",
+                f"{__package__}.report_presentation",
+            ):
+                raise
+            _print_offline_text(
+                "Status-only report files are incomplete. Re-extract the complete NetScope source.",
+                sys.stderr, args.utf8,
+            )
+            raise SystemExit(1) from None
         try:
             status = status_from_local_report(args.file)
         except (OSError, ValueError):
-            _print_offline_text(localized_report_error(args.locale), sys.stderr, args.utf8)
+            _print_offline_text(localized_report_error(locale), sys.stderr, args.utf8)
             raise SystemExit(1) from None
-        if args.locale is None:
+        if locale is None:
             print_result(status, as_json=True)
         else:
-            _print_offline_text(localized_status_text(status["status"], args.locale), sys.stdout, args.utf8)
+            _print_offline_text(localized_status_text(status["status"], locale), sys.stdout, args.utf8)
         return
 
     args = parser.parse_args()
@@ -900,9 +928,21 @@ def main() -> None:
             host = validate_diagnosis_host(args.host)
         except ValueError as exc:
             diagnose.error(str(exc))
+        if args.status_only:
+            # A partial source extraction can still show CLI help/version.
+            # Check the opt-in presenter before the diagnosis contacts a host.
+            try:
+                from .report_presentation import status_only_report
+            except ImportError as exc:
+                if exc.name != f"{__package__}.report_presentation":
+                    raise
+                _print_terminal(
+                    "Status-only report files are incomplete. Re-extract the complete NetScope source.",
+                    sys.stderr,
+                )
+                raise SystemExit(1) from None
         data = run_diagnosis(host, args.timeout, args.lang)
         if args.status_only:
-            from .report_presentation import status_only_report
             data = status_only_report(data)
     else:
         parser.print_help()

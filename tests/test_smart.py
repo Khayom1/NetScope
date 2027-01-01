@@ -8,6 +8,7 @@ from contextlib import redirect_stdout
 from types import SimpleNamespace
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler
 from unittest.mock import patch
 
 from netscope import cli
@@ -351,39 +352,51 @@ class SmartDiagnosisTests(unittest.TestCase):
                     self.assertNotIn(why, finding["why"])
                     self.assertNotIn(next_step, finding["action"])
 
-    def test_cli_explains_head_method_not_allowed_without_retrying_request(self):
+    def test_cli_explains_method_not_allowed_without_inferring_terminal_method(self):
         host = "fixture.test"
         expected = {
-            "en": ("does not allow HEAD", "Open the page in a browser"),
-            "ru": ("не разрешает метод HEAD", "Откройте страницу в браузере"),
-            "tg": ("усули HEAD-ро иҷозат намедиҳад", "Саҳифаро дар браузер кушоед"),
+            "en": ("starts with HEAD", "different method after a redirect", "Open the original address in a browser"),
+            "ru": ("начинает проверку с HEAD", "другой метод после перенаправления", "Откройте исходный адрес в браузере"),
+            "tg": ("санҷишро бо HEAD оғоз мекунад", "пас аз равонакунӣ метавонад усули дигарро истифода барад", "Суроғаи аввалро дар браузер кушоед"),
         }
-        for lang, (why, action) in expected.items():
-            with (
-                self.subTest(lang=lang),
-                patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
-                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
-                patch("netscope.smart.cli.check_port", return_value={"open": True}),
-                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
-                patch("netscope.smart.urlopen", side_effect=HTTPError(
-                    "https://fixture.test/", 405, "Method Not Allowed", {"Allow": "GET"}, None
-                )) as fetch,
-                redirect_stdout(io.StringIO()) as out,
-            ):
-                cli.main()
-                self.assertEqual(fetch.call_count, 1)
-                self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
-                result = json.loads(out.getvalue())
-                self.assertEqual(result["status"], "healthy")
-                self.assertEqual(result["checks"]["https"], {
-                    "checked": True, "ok": True, "status_code": 405,
-                    "note": "The server returned an HTTP error status.",
-                })
-                self.assertEqual(len(result["findings"]), 2)
-                finding = result["findings"][1]
-                self.assertIn("405", finding["title"])
-                self.assertIn(why, finding["why"])
-                self.assertTrue(finding["action"].startswith(action))
+        for lang, (initial, redirect, action) in expected.items():
+            for redirect_code in (None, 301, 302, 303, 307, 308):
+                def response_for(request, **kwargs):
+                    effective = request
+                    if redirect_code is not None:
+                        # Construct the adapter's redirected request, but send no I/O.
+                        # Python versions can differ on the effective method.
+                        effective = HTTPRedirectHandler().redirect_request(
+                            request, None, redirect_code, "fixture", {},
+                            "https://destination.test/",
+                        )
+                    allow = "HEAD" if effective.get_method() == "GET" else "GET"
+                    raise HTTPError(effective.full_url, 405, "Method Not Allowed", {"Allow": allow}, None)
+
+                with (
+                    self.subTest(lang=lang, redirect=redirect_code),
+                    patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
+                    patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                    patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                    patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                    patch("netscope.smart.urlopen", side_effect=response_for) as fetch,
+                    redirect_stdout(io.StringIO()) as out,
+                ):
+                    cli.main()
+                    fetch.assert_called_once()
+                    self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                    result = json.loads(out.getvalue())
+                    self.assertEqual(result["status"], "healthy")
+                    self.assertEqual(result["checks"]["https"], {
+                        "checked": True, "ok": True, "status_code": 405,
+                        "note": "The server returned an HTTP error status.",
+                    })
+                    self.assertEqual(len(result["findings"]), 2)
+                    finding = result["findings"][1]
+                    self.assertIn("405", finding["title"])
+                    self.assertIn(initial, finding["why"])
+                    self.assertIn(redirect, finding["why"])
+                    self.assertTrue(finding["action"].startswith(action))
 
     def test_cli_explains_rate_limited_http_response_without_retrying(self):
         host = "fixture.test"

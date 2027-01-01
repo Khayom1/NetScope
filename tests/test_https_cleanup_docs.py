@@ -19,7 +19,7 @@ class HttpsCleanupGuideTests(unittest.TestCase):
             "does not turn that already received response into an HTTPS failure",
             "Older reports may contain both an affirmative outcome and a cleanup error",
             "keep that original evidence",
-            "HEAD status is not evidence that a complete page loads",
+            "recorded status is not evidence that a complete page loads",
             "No new check or automatic retry is added",
         ):
             self.assertIn(phrase, section)
