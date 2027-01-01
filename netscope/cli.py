@@ -659,9 +659,11 @@ def _add_version_option(parser: argparse.ArgumentParser) -> None:
 
 
 def _nonblank_host(value: str) -> str:
-    """A caller who explicitly supplies a target must provide a nonblank host."""
+    """Reject blank or option-shaped targets without altering valid inputs."""
     if not value.strip():
         raise argparse.ArgumentTypeError("provide a non-empty hostname or IP address")
+    if value.strip().startswith("-"):
+        raise argparse.ArgumentTypeError("provide a hostname or IP address, not an option")
     return value
 
 
