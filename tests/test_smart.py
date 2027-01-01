@@ -16,6 +16,27 @@ from netscope.smart import diagnose
 
 
 class SmartDiagnosisTests(unittest.TestCase):
+    def test_unicode_authority_delimiters_are_rejected_before_any_probe(self):
+        for char in ("／", "：", "＠", "？", "＃", "℀"):
+            host = f"intranet{char}notes.invalid"
+            with (
+                self.subTest(host=host),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)) as dns,
+                patch("netscope.smart.cli.check_port", return_value={"open": True}) as tcp,
+                patch("netscope.smart.urlopen") as http,
+                patch("netscope.smart.cli.ping_host") as ping,
+            ):
+                with self.assertRaisesRegex(ValueError, "^Enter a hostname or IP address"):
+                    diagnose(host)
+                for adapter in (dns, tcp, http, ping):
+                    adapter.assert_not_called()
+
+    def test_unicode_authority_preflight_preserves_benign_names(self):
+        from netscope.smart import validate_diagnosis_host
+        for host in ("café.invalid", "мисол.invalid", "例え.invalid", "１２３.invalid", "2001:db8::1"):
+            with self.subTest(host=host):
+                self.assertEqual(validate_diagnosis_host(host), host)
+
     def test_https_head_request_uses_the_expected_authority(self):
         cases = (
             ("device.example.test", "device.example.test"),

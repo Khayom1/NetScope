@@ -185,6 +185,28 @@ class WebHandlerContract(unittest.TestCase):
         self.assertEqual(len(web._request_times["127.0.0.1"]), 1)
         self.no_calls()
 
+    def test_quota_reopens_if_window_expires_while_waiting_for_lock(self):
+        handler = object.__new__(web.Handler)
+        handler.client_address = ("127.0.0.1", 12345)
+        with patch.object(web, "RATE_LIMIT", 1), patch.object(
+                web.time, "monotonic", return_value=100.0) as now:
+            self.assertTrue(handler._allow_request())
+            now.return_value = 159.99
+            self.assertFalse(handler._allow_request())
+
+            class LockAcrossBoundary:
+                def __enter__(self):
+                    now.return_value = 160.0
+
+                def __exit__(self, *exc):
+                    pass
+
+            with patch.object(web, "_rate_lock", LockAcrossBoundary()):
+                self.assertTrue(handler._allow_request())
+            self.assertEqual(list(web._request_times["127.0.0.1"]), [160.0])
+            self.assertFalse(handler._allow_request())
+        self.no_calls()
+
     def test_http_rate_limit_recovery(self):
         report = {"action": "summary", "host": TARGET}
         with patch.object(web, "RATE_LIMIT", 2), patch.object(web.time, "monotonic", return_value=100):

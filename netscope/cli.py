@@ -380,6 +380,12 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     return result
 
 
+def _native_interrupted(code: int, windows: bool) -> bool:
+    # Windows exposes STATUS_CONTROL_C_EXIT as an unsigned DWORD; do not
+    # classify other high-bit Windows error values as signals.
+    return type(code) is int and (code < 0 or (windows and code == 0xC000013A))
+
+
 def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= count <= 20 or not 1 <= timeout <= 10:
         raise ValueError("count must be 1–20 and timeout 1–10 seconds")
@@ -404,7 +410,7 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
         # Do not replace missing statistics with measured packet loss or RTT.
         if not output and completed.returncode != 0:
             result["error"] = ("ping command was interrupted without output"
-                               if completed.returncode < 0 else
+                               if _native_interrupted(completed.returncode, system == "Windows") else
                                "ping command failed without output")
         return result
     except FileNotFoundError:
@@ -496,7 +502,7 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
                   "returncode": completed.returncode, "output": output}
         if not output and completed.returncode != 0:
             result["error"] = ("route trace command was interrupted without output"
-                               if completed.returncode < 0 else
+                               if _native_interrupted(completed.returncode, windows) else
                                "route trace command failed without output")
         return result
     except subprocess.TimeoutExpired:

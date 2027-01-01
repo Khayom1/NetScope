@@ -157,8 +157,8 @@ class Handler(BaseHTTPRequestHandler):
             return None
 
     def _allow_request(self) -> bool:
-        now = time.monotonic()
         with _rate_lock:
+            now = time.monotonic()
             history = _request_times.setdefault(self.client_address[0], deque())
             while history and now - history[0] >= RATE_WINDOW:
                 history.popleft()

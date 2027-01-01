@@ -8,6 +8,7 @@ from http.client import HTTPException
 from ipaddress import IPv6Address
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from . import cli
@@ -25,6 +26,13 @@ def validate_diagnosis_host(value: str) -> str:
     if ":" in host:
         try:
             IPv6Address(host)
+        except ValueError:
+            raise ValueError(message) from None
+    elif not host.isascii():
+        # Request parses the authority before opening HTTPS. Reject ambiguous
+        # Unicode delimiters here, before the independent DNS/TCP adapters run.
+        try:
+            urlsplit("//" + host)
         except ValueError:
             raise ValueError(message) from None
     return host
@@ -242,6 +250,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_no_measurements_title": "Ping measurements unavailable",
             "ping_no_measurements_why": "The local ping command returned zero, but no usable loss or reply timing was parsed. This does not establish zero packet loss.",
             "ping_interrupted_title": "Local ping command was interrupted",
+            "ping_windows_interrupted_why": "Windows reported that the local ping command was interrupted by a console control event. Recorded measurements may cover only part of the check.",
             "ping_interrupted_why": "The local ping process ended with a negative return code, indicating signal termination on POSIX. Recorded measurements may cover only part of the check.",
             "ping_inconclusive_title": "Ping result is inconclusive",
             "ping_inconclusive_why": "The local ping command ended with an error and did not report a packet-loss summary.",
@@ -388,6 +397,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_no_measurements_title": "Измерения ping недоступны",
             "ping_no_measurements_why": "Команда ping вернула нулевой код, но пригодные данные о потерях или времени ответа не распознаны. Это не означает отсутствие потерь.",
             "ping_interrupted_title": "Локальная команда ping прервана",
+            "ping_windows_interrupted_why": "Windows сообщает, что выполнение локальной команды ping прервано событием консоли. Измерения могут охватывать только часть проверки.",
             "ping_interrupted_why": "Локальный процесс ping завершился с отрицательным кодом, что в POSIX означает завершение по сигналу. Записанные измерения могут относиться только к части проверки.",
             "ping_inconclusive_title": "Результат ping неопределён",
             "ping_inconclusive_why": "Команда ping завершилась с ошибкой и не выдала сводку о потерях пакетов.",
@@ -534,6 +544,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_no_measurements_title": "Ченакҳои ping дастрас нестанд",
             "ping_no_measurements_why": "Фармони маҳаллии ping бо рамзи сифр анҷом ёфт, аммо ченаки қобили истифодаи талаф ё вақти ҷавоб пайдо нашуд. Ин маънои набудани талафро надорад.",
             "ping_interrupted_title": "Фармони маҳаллии ping қатъ шуд",
+            "ping_windows_interrupted_why": "Windows хабар дод, ки иҷрои фармони маҳаллии ping бо сигнали консол қатъ шуд. Ченакҳо метавонанд танҳо қисми санҷишро фаро гиранд.",
             "ping_interrupted_why": "Раванди маҳаллии ping бо рамзи манфӣ анҷом ёфт, ки дар POSIX қатъшавӣ бо сигналро ифода мекунад. Ченакҳои сабтшуда метавонанд танҳо қисми санҷишро фаро гиранд.",
             "ping_inconclusive_title": "Натиҷаи ping номуайян аст",
             "ping_inconclusive_why": "Фармони ping бо хато анҷом ёфт ва хулосаи талафи бастаҳоро надод.",
@@ -717,11 +728,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     # subprocess uses a negative return code for signal termination on POSIX.
     # Retain any recorded measurements but distinguish an interrupted command.
     code = ping.get("returncode")
-    interrupted = type(code) is int and code < 0
+    interrupted = cli._native_interrupted(code, cli.platform.system() == "Windows")
     if interrupted:
         findings.append({
             "title": messages["ping_interrupted_title"],
-            "why": messages["ping_interrupted_why"],
+            "why": messages["ping_interrupted_why" if code < 0 else "ping_windows_interrupted_why"],
             "action": messages["ping_inconclusive_action"],
         })
     # A partial-loss summary proves some replies even if the command failed.

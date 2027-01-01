@@ -1661,6 +1661,17 @@ async function diagnose(){
  result.setAttribute("aria-busy","true");result.hidden=false;
  updateDraftNotice();
  $("resultTag").className="tag";
+ // A pointer activation can leave focus in the previous report. Move it
+ // before hiding that report's controls, but preserve unrelated focus.
+ try{
+  const active=document.activeElement;
+  if(active&&["details","statusOnly","clearResult"].some(id=>{
+   const control=$(id);
+   return !control.hidden&&(control===active||control.contains(active));
+  }))button.focus();
+ }catch{
+  // Focus support must not be required to start a diagnosis.
+ }
  clearResultContents();
  showChecking(words[lang]);
  let reason="localUnavailable",detail="",succeeded=false;
