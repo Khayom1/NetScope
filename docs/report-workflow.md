@@ -419,8 +419,16 @@ Do not interpret either condition as confirmed remote connectivity loss.
 If the terminal encoding cannot represent a character, JSON uses Unicode
 escapes to preserve its values. Readable report output and save messages
 also escape characters the current terminal cannot display. The underlying
-saved report remains UTF-8. An early closed output pipe exits with code 1
-without a Python traceback.
+saved report remains UTF-8. If report text itself cannot be encoded as
+strict UTF-8, NetScope refuses the save with exit 1 before opening the
+destination, retaining an existing file and not creating a new file.
+This is an encoding preflight, not a guarantee against unrelated
+filesystem failures. An early closed output pipe exits with code 1
+without a Python traceback. Other native stdout failures while writing the
+report body, a readable save confirmation or flushing stdout also exit 1,
+with a short error if stderr is available. A failed stream does not confirm
+complete terminal output; a separately requested file may already have
+been saved before a stream fails.
 
 Specify a report output path at most once, and use separate paths if you
 also redirect stdout. An empty or directory-style output path, such as a
@@ -1078,6 +1086,17 @@ HTTPS request received a response. The headline still depends on the
 independent DNS and HTTPS checks; a received response may have used a
 different path. Review the independent DNS and HTTPS evidence and the
 intended local configuration. No extra connection, retry or target is added.
+
+Newer combined-diagnosis revisions also show the explanation
+**TCP: the direct connection reported a refusal** (or its Russian or
+Tajik translation), independently of the DNS and HTTPS outcomes.
+Intermediate revisions may already record the fixed adapter error while
+showing only the generic TCP explanation. Do not treat the absence of
+the newer explanation as evidence that the adapter did not refuse the
+attempt. The explanation cannot establish which component refused the
+attempt or whether the separate HTTPS path works. It does not alter the
+recorded primary status, the independent observations, or the number
+of checks.
 
 ### Read a direct TCP adapter name-resolution error separately
 

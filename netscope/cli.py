@@ -547,6 +547,14 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         )
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + payload + "\n"
+    # Validate strict UTF-8 before opening a destination in write mode. A
+    # native diagnostic may contain undecodable text carried as surrogates.
+    # Do not truncate an existing report (or create an empty one) on this error.
+    try:
+        content.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise OSError("Report text cannot be encoded as UTF-8. "
+                      "The destination was not changed.") from None
     # Use owner-only access for new POSIX files (subject to umask). This creation
     # mode does not change the permissions of existing destinations.
     def private_opener(filename: str, flags: int) -> int:
@@ -587,8 +595,8 @@ def _print_terminal(text: str, stream: TextIO) -> None:
     print(text, file=stream)
 
 
-class _OfflineTextOutputError(SystemExit):
-    """An explicit UTF-8 failure, including any affected native CLI descriptors."""
+class _CLIOutputError(SystemExit):
+    """An output failure, including any affected native CLI descriptors."""
 
     def __init__(self, failed_native_fds: tuple[int, ...] = ()) -> None:
         super().__init__(1)
@@ -649,13 +657,42 @@ def _print_offline_text(text: str, stream: TextIO, utf8: bool = False) -> None:
                     failed_native_fds.append(warning_fd)
         # The CLI wrapper can discard the affected native destination before
         # shutdown. Library callers and injected/custom streams are untouched.
-        raise _OfflineTextOutputError(tuple(failed_native_fds)) from None
+        raise _CLIOutputError(tuple(failed_native_fds)) from None
 
 
 def _human_value(value: Any) -> str:
     """Indent continuation lines in terminal text only; keep JSON and saves literal."""
     first, *continuation = str(value).replace("\r\n", "\n").split("\n")
     return "\n".join([first, *("    " + line if line else "" for line in continuation)])
+
+
+def _raise_report_stdout_error(error: OSError) -> None:
+    """Handle only native stdout failures; leave injected/library streams alone."""
+    fd = _native_output_fd(sys.stdout)
+    if fd is None:
+        raise error
+    failed_fds = [fd]
+    # Keep the existing silent broken-pipe behavior. Other native output
+    # errors need one useful, path-free warning, not a Python traceback.
+    if not isinstance(error, BrokenPipeError):
+        try:
+            _print_terminal("Could not write complete report output.", sys.stderr)
+            sys.stderr.flush()
+        except (OSError, ValueError):
+            warning_fd = _native_output_fd(sys.stderr)
+            if warning_fd is not None and warning_fd not in failed_fds:
+                failed_fds.append(warning_fd)
+    raise _CLIOutputError(tuple(failed_fds)) from None
+
+
+def _print_report_stdout(content: str, as_json: bool = False) -> None:
+    try:
+        if as_json:
+            print(content)
+        else:
+            _print_terminal(content, sys.stdout)
+    except OSError as error:
+        _raise_report_stdout_error(error)
 
 
 def print_result(data: dict[str, Any], as_json: bool = False) -> None:
@@ -668,7 +705,7 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
             except UnicodeEncodeError:
                 # Keep JSON lossless even when the output stream replaces bad characters.
                 content = json.dumps(data, indent=2, ensure_ascii=True)
-        print(content)
+        _print_report_stdout(content, as_json=True)
         return
     lines = ["\nNetScope — Network Diagnostics\n" + "=" * 34]
     for key, value in data.items():
@@ -679,7 +716,7 @@ def print_result(data: dict[str, Any], as_json: bool = False) -> None:
         else:
             lines.append(f"  {_human_value(value)}")
     lines.append("")
-    _print_terminal("\n".join(lines), sys.stdout)
+    _print_report_stdout("\n".join(lines))
 
 
 def _add_version_option(parser: argparse.ArgumentParser) -> None:
@@ -688,9 +725,11 @@ def _add_version_option(parser: argparse.ArgumentParser) -> None:
 
 
 def _nonblank_host(value: str) -> str:
-    """A caller who explicitly supplies a target must provide a nonblank host."""
+    """Reject blank or option-shaped targets without altering valid inputs."""
     if not value.strip():
         raise argparse.ArgumentTypeError("provide a non-empty hostname or IP address")
+    if value.strip().startswith("-"):
+        raise argparse.ArgumentTypeError("provide a hostname or IP address, not an option")
     return value
 
 
@@ -886,31 +925,37 @@ def main() -> None:
             raise SystemExit(1) from None
         if getattr(args, "status_only", False):
             _print_terminal("Saved status-only report.", sys.stderr)
+        elif as_json:
+            _print_terminal(f"Saved report: {output}", sys.stderr)
         else:
-            _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
+            _print_report_stdout(f"Saved report: {output}")
 
 
 def _run_cli() -> None:
-    offline_output_failed = False
+    output_failed = False
     try:
         try:
-            main()
-        except _OfflineTextOutputError as failure:
-            offline_output_failed = True
+            try:
+                main()
+            except _CLIOutputError:
+                output_failed = True
+                raise
+            finally:
+                # Catch buffered failures before interpreter shutdown; do
+                # not retry an output operation that already failed.
+                if not output_failed:
+                    try:
+                        sys.stdout.flush()
+                    except OSError as error:
+                        _raise_report_stdout_error(error)
+        except _CLIOutputError as failure:
             if failure.failed_native_fds:
-                # As for a closed native stdout pipe, prevent the interpreter
-                # from retrying buffered bytes against a failed destination.
-                # Only the failed native standard output descriptors in this
-                # CLI process are replaced, never an injected stream.
+                # Only the failed native descriptors in this entry process
+                # are replaced; never alter a caller's injected stream.
                 with open(os.devnull, "wb") as sink:
                     for fd in failure.failed_native_fds:
                         os.dup2(sink.fileno(), fd)
             raise
-        finally:
-            # Catch buffered writes before Python's interpreter shutdown,
-            # but do not retry a failed explicit UTF-8 output operation.
-            if not offline_output_failed:
-                sys.stdout.flush()
     except BrokenPipeError:
         # Prevent the interpreter from retrying the failed stdout flush on exit.
         with open(os.devnull, "wb") as sink:

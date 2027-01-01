@@ -10,8 +10,8 @@ class TcpRefusalFindingTests(unittest.TestCase):
     def test_direct_refusal_is_explained_independently(self):
         for lang, title in (
             ("en", "TCP: the direct connection reported a refusal"),
-            ("ru", "TCP: при прямом подключении получен отказ"),
-            ("tg", "TCP: рад шудани пайвасти мустақим хабар дода шуд"),
+            ("ru", "TCP: прямое подключение сообщило об отказе"),
+            ("tg", "TCP: пайвасти мустақим рад шуд"),
         ):
             for dns_ok in (True, False):
                 for https_ok in (True, False):

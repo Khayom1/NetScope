@@ -61,6 +61,34 @@ class BlankHostTests(unittest.TestCase):
                             self.assertNotIn("Traceback", result.stderr)
                             self.assertFalse(report.exists())
 
+    def test_option_shaped_targets_exit_two_before_probe_or_save(self):
+        with tempfile.TemporaryDirectory() as folder:
+            report = Path(folder) / "unused.json"
+            env = {**os.environ, "PYTHONPATH": str(ROOT)}
+            for module in ("netscope", "netscope.cli"):
+                for host in ("-fixture", "  -fixture", "\u2003-fixture"):
+                    for command, _, _, _ in commands(host):
+                        args = ([command, "--host=" + host]
+                                if command in ("summary", "ipv6")
+                                else [command])
+                        args += ["--json", "--output", str(report)]
+                        if command not in ("summary", "ipv6"):
+                            args += ["--", host]
+                            if command == "port":
+                                args += ["443"]
+                        with self.subTest(module=module, command=command, host=repr(host)):
+                            result = subprocess.run(
+                                [sys.executable, "-c", GUARD, module, *args],
+                                cwd=folder, env=env, capture_output=True, text=True,
+                                timeout=10,
+                            )
+                            self.assertEqual(result.returncode, 2, result.stderr)
+                            self.assertEqual(result.stdout, "")
+                            self.assertIn("provide a hostname or IP address, not an option", result.stderr)
+                            self.assertNotIn("native operation", result.stderr)
+                            self.assertNotIn("Traceback", result.stderr)
+                            self.assertFalse(report.exists())
+
     def test_nonblank_hosts_and_default_controls_still_dispatch_unchanged(self):
         cases = [case for host in ("fixture.invalid", "192.0.2.1", "fe80::1%fixture",
                                    "  Fixture.Invalid.  ", "намуна.invalid")

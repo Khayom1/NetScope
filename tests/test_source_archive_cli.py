@@ -336,6 +336,38 @@ class SourceArchiveCLITests(unittest.TestCase):
             self.assertEqual(missing.stdout, b"")
             self.assertIn(b"netscope.__main__", missing.stderr)
 
+    def test_install_smoke_checks_guide_but_does_not_certify_complete_archive(self):
+        guide = (REPO / "INSTALL.txt").read_text(encoding="utf-8")
+        self.assertIn("python -m netscope.cli guide --locale en", guide)
+        self.assertIn("not the completeness of every module", guide)
+        self.assertIn("do not prove all features are present or working", guide)
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            extracted, working, selected, decoy, guard = external_report_fixture(root)
+            original, other = selected.read_bytes(), decoy.read_bytes()
+            for incomplete in (False, True):
+                if incomplete:
+                    (extracted / "netscope" / "local_guide.py").unlink()
+                for module in ("netscope", "netscope.cli"):
+                    for args in (["--version"], ["--help"], ["guide", "--locale", "en"]):
+                        with self.subTest(incomplete=incomplete, module=module, args=args):
+                            result = subprocess.run(
+                                [sys.executable, "-B", "-m", module, *args], cwd=extracted,
+                                env=external_report_env(guard, extracted, working, selected, 0, module),
+                                capture_output=True, timeout=15, check=False,
+                            )
+                            self.assertTrue(result.stderr.endswith(EXTERNAL_REPORT_AUDIT), result.stderr)
+                            if incomplete and args[0] == "guide":
+                                self.assertNotEqual(result.returncode, 0)
+                                self.assertEqual(result.stdout, b"")
+                                self.assertIn(b"ModuleNotFoundError", result.stderr)
+                            else:
+                                self.assertEqual(result.returncode, 0, result.stderr)
+                                self.assertNotEqual(result.stdout, b"")
+                                self.assertEqual(result.stderr, EXTERNAL_REPORT_AUDIT)
+                            self.assertEqual(selected.read_bytes(), original)
+                            self.assertEqual(decoy.read_bytes(), other)
+
     def test_extracted_source_serves_local_setup_page_without_install(self):
         with tempfile.TemporaryDirectory() as folder:
             extracted = extract_source(Path(folder))
