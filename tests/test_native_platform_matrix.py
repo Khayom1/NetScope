@@ -62,15 +62,19 @@ class NativePlatformMatrixTests(unittest.TestCase):
             with (
                 self.subTest(platform=platform, code=code, stdout=stdout[:28]),
                 patch("netscope.cli.platform.system", return_value=platform),
+                patch("netscope.cli.locale.getpreferredencoding", return_value="utf-8"),
                 patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
-                    stdout=stdout, stderr=stderr, returncode=code)) as native,
+                    stdout=stdout.encode("utf-8") if platform == "Windows" else stdout,
+                    stderr=stderr.encode("utf-8") if platform == "Windows" else stderr,
+                    returncode=code)) as native,
             ):
                 self.assertEqual(ping_host(HOST, count=3, timeout=3), {
                     "host": HOST, "ok": code == 0, "returncode": code,
-                    "statistics": statistics, "output": output,
+                    "statistics": statistics,
+                    "output": output.replace("\r\n", "\n").replace("\r", "\n") if platform == "Windows" else output,
                 })
                 native.assert_called_once_with(["ping", *args, HOST], capture_output=True,
-                                               text=True, timeout=14)
+                                               text=platform != "Windows", timeout=14)
 
     def test_route_native_return_code_and_partial_hop_text_never_infer_reachability(self):
         win = ("Tracing route to fixture.invalid [192.0.2.42]\r\n"
@@ -100,16 +104,20 @@ class NativePlatformMatrixTests(unittest.TestCase):
                 self.subTest(platform=platform, code=code),
                 patch("netscope.cli.platform.system", return_value=platform),
                 patch("netscope.cli.shutil.which", return_value=executable) as lookup,
+                patch("netscope.cli.locale.getpreferredencoding", return_value="utf-8"),
                 patch("netscope.cli.subprocess.run", return_value=SimpleNamespace(
-                    stdout=stdout, stderr=stderr, returncode=code)) as native,
+                    stdout=stdout.encode("utf-8") if platform == "Windows" else stdout,
+                    stderr=stderr.encode("utf-8") if platform == "Windows" else stderr,
+                    returncode=code)) as native,
             ):
-                expected = {"host": HOST, "ok": code == 0, "returncode": code, "output": output}
+                expected = {"host": HOST, "ok": code == 0, "returncode": code,
+                            "output": output.replace("\r\n", "\n").replace("\r", "\n") if platform == "Windows" else output}
                 if error:
                     expected["error"] = error
                 self.assertEqual(traceroute_host(HOST, max_hops=7, timeout=3), expected)
                 lookup.assert_called_once_with(name)
                 native.assert_called_once_with([executable, *args, HOST], capture_output=True,
-                                               text=True, timeout=26)
+                                               text=platform != "Windows", timeout=26)
 
     def test_adapter_failures_do_not_fabricate_stats_or_retry(self):
         cases = (

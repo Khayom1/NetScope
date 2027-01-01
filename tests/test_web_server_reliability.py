@@ -42,6 +42,17 @@ class FaultReader(io.BytesIO):
     def __init__(self, input_bytes, read_error=None):
         super().__init__(input_bytes)
         self.read_error = read_error
+        self.body_start = input_bytes.index(b"\r\n\r\n") + 4
+
+    def readinto(self, target):
+        # The deadline-aware buffer now reads through readinto, not read.
+        # Deliver the headers first, then fail exactly the body transport.
+        if self.read_error is not None:
+            remaining = self.body_start - self.tell()
+            if remaining <= 0:
+                raise self.read_error
+            target = memoryview(target)[:remaining]
+        return super().readinto(target)
 
     def read(self, length=-1):
         if self.read_error is not None:
@@ -124,8 +135,13 @@ class ProtocolReliabilityTests(unittest.TestCase):
     def test_accepted_socket_has_positive_inactivity_timeout(self):
         connection = AcceptedSocket(raw_request(method="GET", target="/api/health"))
         handle(connection)
-        self.assertEqual(len(connection.timeouts), 1)
-        self.assertGreater(connection.timeouts[0], 0)
+        # Setup, actual buffered read and independent response each use a
+        # positive timeout. Additional raw reads are permitted, but none may
+        # exceed the handler's configured inactivity bound.
+        self.assertGreaterEqual(len(connection.timeouts), 3)
+        self.assertEqual(connection.timeouts[0], web.Handler.timeout)
+        self.assertEqual(connection.timeouts[-1], web.Handler.timeout)
+        self.assertTrue(all(0 < timeout <= web.Handler.timeout for timeout in connection.timeouts))
         self.assertTrue(connection.reader.closed)
         self.assertEqual(decode_wire(connection.output)[0], 200)
         self.no_probes()

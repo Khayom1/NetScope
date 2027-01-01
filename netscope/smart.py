@@ -104,9 +104,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         finally:
             try:
                 exc.close()
-            except (OSError, HTTPException):
+            except (OSError, HTTPException, ValueError):
                 pass
-    except (URLError, OSError, TimeoutError, UnicodeError, HTTPException) as exc:
+    except (URLError, OSError, ValueError, HTTPException) as exc:
         # The response context can fail while closing after a valid final
         # status was recorded, or after an unusable status was identified.
         # Keep that outcome, not a contradictory cleanup error.
@@ -119,7 +119,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             https_encoding_failed = isinstance(detail, UnicodeError)
             https_permission_failed = isinstance(detail, PermissionError)
             https_protocol_failed = isinstance(detail, HTTPException)
+            # urllib can raise ValueError while setting up the local adapter
+            # (for example, parsing a malformed proxy setting), before any
+            # usable HTTP response. Do not echo configuration or lose other
+            # checks. Unicode and TLS exceptions retain their typed meanings.
+            local_value_error = isinstance(detail, ValueError) and not isinstance(detail, (OSError, UnicodeError))
             message = ("HTTPS request could not process local text encoding" if https_encoding_failed
+                       else "HTTPS request could not be processed by the local adapter" if local_value_error
                        else "HTTPS request access was denied locally" if https_permission_failed
                        else "HTTPS exchange did not produce a usable HTTP response" if https_protocol_failed
                        else "" if detail is None else str(detail)[:240])

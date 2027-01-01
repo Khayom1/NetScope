@@ -4,6 +4,7 @@ import argparse
 import errno
 import io
 import json
+import locale
 import math
 import os
 import platform
@@ -387,6 +388,24 @@ def _native_interrupted(code: int, windows: bool) -> bool:
     return type(code) is int and (code < 0 or (windows and code == 0xC000013A))
 
 
+def _run_native_capture(command: list[str], timeout: int, windows: bool):
+    """Capture once; report both pipes as text or fail, never invent empty output."""
+    # On Windows CPython reads redirected pipes on worker threads. In text
+    # mode a decoding error can terminate a reader before it appends its
+    # result. The caller then sees None instead of a UnicodeDecodeError.
+    # Capture bytes there and strictly decode on this thread after completion;
+    # POSIX keeps subprocess's normal strict text/newline handling.
+    completed = subprocess.run(command, capture_output=True, text=not windows, timeout=timeout)
+    stdout, stderr = completed.stdout, completed.stderr
+    if windows and isinstance(stdout, bytes) and isinstance(stderr, bytes):
+        encoding = locale.getpreferredencoding(False)
+        stdout = stdout.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
+        stderr = stderr.decode(encoding).replace("\r\n", "\n").replace("\r", "\n")
+    if not isinstance(stdout, str) or not isinstance(stderr, str):
+        raise UnicodeError("native output unavailable")
+    return completed, stdout.strip() or stderr.strip()
+
+
 def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
     if not 1 <= count <= 20 or not 1 <= timeout <= 10:
         raise ValueError("count must be 1–20 and timeout 1–10 seconds")
@@ -401,9 +420,7 @@ def ping_host(host: str, count: int = 4, timeout: int = 2) -> dict[str, Any]:
         # Linux and Android/Termux iputils use -c and -W in seconds.
         command = ["ping", "-c", str(count), "-W", str(timeout), host]
     try:
-        completed = subprocess.run(command, capture_output=True, text=True,
-                                    timeout=count * timeout + 5)
-        output = completed.stdout.strip() or completed.stderr.strip()
+        completed, output = _run_native_capture(command, count * timeout + 5, system == "Windows")
         result = {"host": host, "ok": completed.returncode == 0,
                   "returncode": completed.returncode,
                   "statistics": parse_ping_output(output), "output": output}
@@ -493,9 +510,7 @@ def traceroute_host(host: str, max_hops: int = 12, timeout: int = 2) -> dict[str
     else:
         command = [executable, "-I", "-m", str(max_hops), "-w", str(timeout), host]
     try:
-        completed = subprocess.run(command, capture_output=True, text=True,
-                                   timeout=max_hops * timeout + 5)
-        output = completed.stdout.strip() or completed.stderr.strip()
+        completed, output = _run_native_capture(command, max_hops * timeout + 5, windows)
         # A native return code describes command completion, not whether
         # the destination was reached. Keep it as recorded, including a
         # negative signal code, without deriving or inventing hop data.
@@ -658,6 +673,15 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
 
 
 def _print_terminal(text: str, stream: TextIO) -> None:
+    if stream is None:
+        # At interpreter startup a closed descriptor can leave its native
+        # Python stream absent. print(file=None) otherwise falls back to
+        # stdout, corrupting JSON with an undeliverable stderr message.
+        if _native_output_absent(2):
+            _raise_native_stderr_error(OSError("native stderr unavailable"))
+        if _native_output_absent(1):
+            _raise_report_stdout_error(OSError("native stdout unavailable"),
+                                       "Could not write complete command output.")
     encoding = getattr(stream, "encoding", None)
     if encoding:
         try:
@@ -673,6 +697,15 @@ class _CLIOutputError(SystemExit):
     def __init__(self, failed_native_fds: tuple[int, ...] = ()) -> None:
         super().__init__(1)
         self.failed_native_fds = failed_native_fds
+
+
+def _native_output_absent(fd: int) -> bool:
+    # CPython leaves both references None when a native descriptor was
+    # closed before initialization. Do not classify a caller's replacement
+    # stream as a native failure, or reopen a descriptor that may be reused.
+    if fd == 1:
+        return sys.stdout is None and sys.__stdout__ is None
+    return sys.stderr is None and sys.__stderr__ is None
 
 
 def _native_output_fd(stream: TextIO) -> int | None:
@@ -720,7 +753,7 @@ def _print_offline_text(text: str, stream: TextIO, utf8: bool = False) -> None:
         # Never retry a failed output stream or print its exception details.
         failed_fd = _native_output_fd(stream)
         failed_native_fds = [] if failed_fd is None else [failed_fd]
-        if stream is not sys.stderr:
+        if stream is not sys.stderr and sys.stderr is not None:
             try:
                 _print_terminal("Could not write complete UTF-8 text.", sys.stderr)
             except Exception:
@@ -743,12 +776,12 @@ def _raise_report_stdout_error(
 ) -> None:
     """Handle only native stdout failures; leave injected/library streams alone."""
     fd = _native_output_fd(sys.stdout)
-    if fd is None:
+    if fd is None and not _native_output_absent(1):
         raise error
-    failed_fds = [fd]
+    failed_fds = [] if fd is None else [fd]
     # Keep the existing silent broken-pipe behavior. Other native output
     # errors need one useful, path-free warning, not a Python traceback.
-    if not isinstance(error, BrokenPipeError):
+    if not isinstance(error, BrokenPipeError) and sys.stderr is not None:
         try:
             _print_terminal(warning, sys.stderr)
             sys.stderr.flush()
@@ -759,7 +792,14 @@ def _raise_report_stdout_error(
     raise _CLIOutputError(tuple(failed_fds)) from None
 
 
+def _require_native_stdout() -> None:
+    if _native_output_absent(1):
+        _raise_report_stdout_error(OSError("native stdout unavailable"),
+                                   "Could not write complete command output.")
+
+
 def _print_report_stdout(content: str, as_json: bool = False) -> None:
+    _require_native_stdout()
     try:
         if as_json:
             print(content)
@@ -772,10 +812,10 @@ def _print_report_stdout(content: str, as_json: bool = False) -> None:
 def _raise_native_stderr_error(error: OSError) -> None:
     """Fail a native stderr write without corrupting or retrying stdout."""
     fd = _native_output_fd(sys.stderr)
-    if fd is None:
+    if fd is None and not _native_output_absent(2):
         # Preserve failure behavior for injected/library streams.
         raise error
-    failed_fds = [fd]
+    failed_fds = [] if fd is None else [fd]
     # A report body may still be buffered on native stdout. Flush it
     # once so the wrapper can also discard it if both destinations fail.
     # Do not try to report a stderr error on stdout (it may contain JSON).
@@ -804,6 +844,13 @@ class _CLIArgumentParser(argparse.ArgumentParser):
     def _print_message(self, message: str | None, file: TextIO | None = None) -> None:
         if not message:
             return
+        # argparse passes file=None for its intended native stdout when that
+        # stream is absent. Its default fallback to stderr is not a valid
+        # successful delivery of help/version. Error() below preserves rc 2.
+        if file is None:
+            _require_native_stdout()
+            if _native_output_absent(2):
+                _raise_native_stderr_error(OSError("native stderr unavailable"))
         stream = sys.stderr if file is None else file
         fd = _native_output_fd(stream)
         if fd is None:
@@ -822,6 +869,8 @@ class _CLIArgumentParser(argparse.ArgumentParser):
 
     def error(self, message: str) -> None:
         try:
+            if _native_output_absent(2):
+                _raise_native_stderr_error(OSError("native stderr unavailable"))
             super().error(message)
         except _CLIOutputError as failure:
             # Invalid arguments remain a usage error even when their
@@ -1081,6 +1130,8 @@ def main() -> None:
             host = validate_diagnosis_host(args.host)
         except ValueError as exc:
             diagnose.error(str(exc))
+    if args.command in ("summary", "dns", "port", "ping", "ipv6", "trace", "diagnose"):
+        _require_native_stdout()
     if output_new is not None:
         try:
             # Resolve all create-only exports before running a diagnostic, including
@@ -1204,7 +1255,7 @@ def _run_cli() -> None:
             finally:
                 # Catch buffered failures before interpreter shutdown; do
                 # not retry an output operation that already failed.
-                if not output_failed:
+                if not output_failed and not _native_output_absent(1):
                     try:
                         sys.stdout.flush()
                     except OSError as error:

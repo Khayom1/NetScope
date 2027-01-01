@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import io
 import json
 import re
+import socket
 import time
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socket import socket as Socket
 from threading import Lock
 from typing import Any, TypeVar
 from urllib.parse import urlparse
@@ -19,7 +22,6 @@ STATIC_DIR = Path(__file__).with_name("static")
 HOST_RE = re.compile(r"^[A-Za-z0-9._:-]{1,253}$")
 RATE_LIMIT = 20
 RATE_WINDOW = 60
-SOCKET_INACTIVITY_TIMEOUT = 15.0
 _rate_lock = Lock()
 _request_times: dict[str, deque[float]] = {}
 
@@ -67,16 +69,75 @@ def _unique_request_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def _reject_request_constant(_value: str) -> Any:
     raise ValueError("Invalid JSON request.")
 
+# The socket timeout bounds a single I/O operation. The absolute read budget
+# additionally covers successive reads of headers and the entire request body.
+# Neither timeout is a deadline on the diagnostic itself.
+_TRANSPORT_IDLE_SECONDS = 5.0
+_REQUEST_READ_SECONDS = 10.0
+
+
+class _DeadlineInput(io.RawIOBase):
+    def __init__(self, raw, connection, deadline, idle_timeout):
+        super().__init__()
+        self._raw = raw
+        self._connection = connection
+        self._deadline = deadline
+        self._idle_timeout = idle_timeout
+
+    def readable(self):
+        return True
+
+    def readinto(self, buf):
+        remaining = self._deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Request read deadline exceeded.")
+        self._connection.settimeout(min(self._idle_timeout, remaining))
+        return self._raw.readinto(buf)
+
+    def close(self):
+        try:
+            if not self.closed:
+                self._raw.close()
+        finally:
+            super().close()
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "NetScope"
     sys_version = ""
-    # Applied by StreamRequestHandler.setup() to accepted local sockets.
-    # This bounds I/O inactivity, not the duration of a full diagnostic.
-    timeout = SOCKET_INACTIVITY_TIMEOUT
+    rbufsize = 0
+    timeout = _TRANSPORT_IDLE_SECONDS
+
+    def setup(self):
+        super().setup()
+        self._read_deadline = time.monotonic() + _REQUEST_READ_SECONDS
+        # Use a buffer above the deadline-aware stream, not below it, so every
+        # actual read of the OS stream is bounded by the remaining budget.
+        self.rfile = io.BufferedReader(
+            _DeadlineInput(self.rfile, self.connection, self._read_deadline, self.timeout))
+
+    def handle(self):
+        try:
+            super().handle()
+        except (ConnectionError, TimeoutError):
+            # Expected peer departure. Do not write another HTTP response.
+            self.close_connection = True
+
+    def _dispatch_allowed(self) -> bool:
+        deadline = getattr(self, "_read_deadline", None)
+        if ((deadline is not None and time.monotonic() >= deadline) or
+                getattr(getattr(self, "server", None), "admission_stopped", False)):
+            self.close_connection = True
+            return False
+        return True
 
     def _send(self, status: int, payload: bytes, content_type: str) -> None:
         try:
+            if hasattr(self, "_read_deadline"):
+                # Output has its own bounded inactivity interval even after a
+                # long-running diagnostic; a vanished peer must not trigger
+                # another response (including timeout-setting failures).
+                self.connection.settimeout(self.timeout)
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
@@ -221,6 +282,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Invalid or ambiguous JSON request.") from None
             if not isinstance(body, dict):
                 raise ValueError("Invalid request.")
+            if not self._dispatch_allowed():
+                return
             action = body.get("action")
             host = validate_host(body.get("host", ""))
             if action == "diagnose":
@@ -264,6 +327,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"ok": False, "error": str(exc)})
             return
 
+        # A shutdown/read deadline may occur during input validation while
+        # already-buffered bytes remain available. Recheck at the actual
+        # dispatch boundary; no claim of canceling an operation already started.
+        if not self._dispatch_allowed():
+            return
         # Input is validated before the diagnostic executes. A failure in
         # the diagnostic implementation is not a client validation error.
         try:
@@ -286,6 +354,63 @@ class NetScopeServer(ThreadingHTTPServer):
     daemon_threads = True
     request_queue_size = 16
     allow_reuse_address = True
+    # The listener backlog bounds connections waiting in the kernel, not
+    # workers already running. Keep a distinct per-instance ceiling for those.
+    max_active_requests = 8
+
+    def __init__(self, *args, **kwargs):
+        self._admission_lock = Lock()
+        self._active_requests: set[Socket] = set()
+        self._admission_closed = False
+        super().__init__(*args, **kwargs)
+
+    def verify_request(self, request: Socket, client_address) -> bool:
+        try:
+            if not super().verify_request(request, client_address):
+                return False
+            # Called by BaseServer before ThreadingMixIn creates a worker. On
+            # False the dispatcher closes the socket without parsing any bytes.
+            with self._admission_lock:
+                if self._admission_closed or len(self._active_requests) >= self.max_active_requests:
+                    return False
+                self._active_requests.add(request)
+                return True
+        except BaseException as admission_error:
+            # BaseServer calls verify_request outside its worker-start cleanup
+            # block. If verification itself raises (including interruption
+            # during registration), no worker owns this accepted transport.
+            # Release exactly this lease and close once. Normal True/False
+            # returns leave ownership with BaseServer/ThreadingMixIn as before.
+            try:
+                self.shutdown_request(request)
+            except BaseException as cleanup_error:
+                # Preserve the original interruption or verification error and
+                # retain the cleanup cause; do not retry a possibly closed socket.
+                raise admission_error from cleanup_error
+            raise
+
+    def shutdown_request(self, request: Socket) -> None:
+        try:
+            super().shutdown_request(request)
+        finally:
+            # BaseServer calls this both for rejected sockets (no lease to
+            # release) and for worker-start failures. Handler completion and
+            # errors arrive here via ThreadingMixIn's finally block as well.
+            with self._admission_lock:
+                self._active_requests.discard(request)
+
+    @property
+    def admission_stopped(self) -> bool:
+        with self._admission_lock:
+            return self._admission_closed
+
+    def stop_admission(self) -> tuple[Socket, ...]:
+        """Stop accepting work; return live transports once, without taking close ownership."""
+        with self._admission_lock:
+            if self._admission_closed:
+                return ()
+            self._admission_closed = True
+            return tuple(self._active_requests)
 
 
 def main() -> None:
@@ -298,7 +423,16 @@ def main() -> None:
     except KeyboardInterrupt:
         print("\nStopping NetScope Web...")
     finally:
-        server.server_close()
+        try:
+            # Gate new work and interrupt outstanding transport I/O. The worker
+            # remains the sole owner of socket close and its admission slot.
+            for connection in server.stop_admission():
+                try:
+                    connection.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass  # Concurrently released by its worker, already gone.
+        finally:
+            server.server_close()
 
 
 if __name__ == "__main__":
