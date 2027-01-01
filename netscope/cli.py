@@ -177,6 +177,13 @@ def parse_ping_output(output: str) -> dict[str, Any]:
     """Parse common English ping summaries, including compatible BSD text."""
     # Recognize a native summary line (or its standalone loss fragment),
     # rather than a percentage quoted in unrelated diagnostic prose.
+    native_decimal = r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)"
+    # A structurally complete counter group still records whether packets
+    # were sent or received when its numeric loss token is malformed.
+    # Match that token only to retain counter context; measurements()
+    # still requires the strict native decimal. Standalone fragments
+    # without counters retain the original strict token grammar.
+    counter_loss_token = r"[+-]?[\d.][\d.,Ee+_-]*"
     loss = re.finditer(
         r"^[ \t]*(?:(?:(?P<unix_sent>[0-9]+)[ \t]+packets?[ \t]+transmitted,[ \t]*)?"
         r"(?P<unix_received>[0-9]+)[ \t]+(?:packets?[ \t]+)?received,[ \t]*"
@@ -186,7 +193,9 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         r"(?:(?:\+?[0-9]+[ \t]+(?:duplicates?|errors?)|\+[0-9]+[ \t]+corrupted),[ \t]*)*|"
         r"(?P<paren>Packets:[ \t]*Sent[ \t]*=[ \t]*(?P<sent>[0-9]+),[ \t]*Received[ \t]*=[ \t]*(?P<received>[0-9]+),[ \t]*"
         r"Lost[ \t]*=[ \t]*(?P<lost>[0-9]+)[ \t]*\(|\())?"
-        r"(?P<percent>[0-9]+(?:\.[0-9]+)?|\.[0-9]+)%[ \t]*(?:packet[ \t]+loss|loss)\b"
+        rf"(?P<percent>(?(unix_received){counter_loss_token}|"
+        rf"(?(sent){counter_loss_token}|{native_decimal})))%"
+        r"[ \t]*(?:packet[ \t]+loss|loss)\b"
         r"(?(paren)\)[ \t]*,?|(?:,[ \t]*time[ \t]+[0-9]+[ \t]*ms)?)[ \t]*\r?$",
         output, re.IGNORECASE | re.MULTILINE,
     )
@@ -218,8 +227,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
         # Unicode decimal digits. Native English summaries use ASCII integers
         # or decimal values with fractional digits. Keep malformed groups
         # invalid so they cannot verify a reply timing.
-        if any(value is not None and re.fullmatch(
-                r"(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)", value) is None
+        if any(value is not None and re.fullmatch(native_decimal, value) is None
                 for value in groups):
             return {}
         try:
@@ -686,6 +694,17 @@ def _nonblank_host(value: str) -> str:
     return value
 
 
+def _native_command_host(value: str) -> str:
+    """Keep a CLI target from becoming a ping/traceroute utility option."""
+    value = _nonblank_host(value)
+    # argparse's "--" terminates its own options, not the native utility's.
+    # Some Windows utilities also accept slash-prefixed options. Neither
+    # prefix identifies a hostname or an IP address.
+    if value.lstrip().startswith(("-", "/")):
+        raise argparse.ArgumentTypeError("provide a hostname or IP address, not an option")
+    return value
+
+
 def _bounded_number(kind, minimum, maximum):
     """Reject invalid CLI limits before dispatching a diagnostic or saving a report."""
     label = "integer" if kind is int else "number"
@@ -721,7 +740,7 @@ def main() -> None:
     port.add_argument("--timeout", type=_bounded_number(float, 0.1, 30), default=3.0,
                       help="connection timeout in seconds (0.1 to 30)")
     ping = sub.add_parser("ping", help="measure packet loss and latency")
-    ping.add_argument("host", type=_nonblank_host)
+    ping.add_argument("host", type=_native_command_host)
     ping.add_argument("-c", "--count", type=_bounded_number(int, 1, 20), default=4,
                       help="number of requests (1 to 20)")
     ping.add_argument("-W", "--timeout", type=_bounded_number(int, 1, 10), default=2,
@@ -729,7 +748,7 @@ def main() -> None:
     ipv6 = sub.add_parser("ipv6", help="check IPv6 DNS and connectivity")
     ipv6.add_argument("--host", type=_nonblank_host, default="cloudflare.com")
     trace = sub.add_parser("trace", help="trace route to a host")
-    trace.add_argument("host", type=_nonblank_host)
+    trace.add_argument("host", type=_native_command_host)
     trace.add_argument("--max-hops", type=_bounded_number(int, 1, 30), default=12,
                        help="maximum hops (1 to 30)")
     trace.add_argument("--timeout", type=_bounded_number(int, 1, 5), default=2,

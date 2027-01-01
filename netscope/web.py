@@ -7,7 +7,7 @@ from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import Any, TypeVar
 from urllib.parse import urlparse
 
 from . import cli
@@ -33,6 +33,25 @@ def validate_host(value: Any) -> str:
            for part in host.split(".") if part):
         raise ValueError("Invalid hostname.")
     return validate_diagnosis_host(host)
+
+
+_Number = TypeVar("_Number", int, float)
+
+
+def _bounded_setting(value: Any, kind: type[_Number],
+                     minimum: float, maximum: float, message: str) -> _Number:
+    # An integer setting must not silently discard the fractional part of a
+    # submitted JSON number. Booleans are not numeric diagnostic settings.
+    try:
+        if isinstance(value, bool) or (kind is int and isinstance(value, float)
+                                      and not value.is_integer()):
+            raise ValueError
+        parsed = kind(value)
+    except (ValueError, TypeError, OverflowError):
+        raise ValueError(message) from None
+    if not minimum <= parsed <= maximum:
+        raise ValueError(message)
+    return parsed
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -146,7 +165,10 @@ class Handler(BaseHTTPRequestHandler):
             action = body.get("action")
             host = validate_host(body.get("host", ""))
             if action == "diagnose":
-                timeout = float(body.get("timeout", 3))
+                timeout = _bounded_setting(
+                    body.get("timeout", 3), float, 0.5, 10,
+                    "timeout must be between 0.5 and 10 seconds",
+                )
                 lang = body.get("lang", "en")
                 if lang not in ("en", "ru", "tg"):
                     raise ValueError("Choose a supported language: en, ru or tg.")
@@ -156,21 +178,21 @@ class Handler(BaseHTTPRequestHandler):
             elif action == "dns":
                 result = cli.dns_lookup(host)
             elif action == "port":
-                port, timeout = int(body.get("port", 443)), float(body.get("timeout", 3))
-                if not 1 <= port <= 65535 or not 0.5 <= timeout <= 10:
-                    raise ValueError("Port must be 1–65535 and timeout 0.5–10 seconds.")
+                message = "Port must be 1–65535 and timeout 0.5–10 seconds."
+                port = _bounded_setting(body.get("port", 443), int, 1, 65535, message)
+                timeout = _bounded_setting(body.get("timeout", 3), float, 0.5, 10, message)
                 result = cli.check_port(host, port, timeout)
             elif action == "ping":
-                count, timeout = int(body.get("count", 4)), int(body.get("timeout", 2))
-                if not 1 <= count <= 10 or not 1 <= timeout <= 5:
-                    raise ValueError("Ping count must be 1–10 and timeout 1–5 seconds.")
+                message = "Ping count must be 1–10 and timeout 1–5 seconds."
+                count = _bounded_setting(body.get("count", 4), int, 1, 10, message)
+                timeout = _bounded_setting(body.get("timeout", 2), int, 1, 5, message)
                 result = cli.ping_host(host, count, timeout)
             elif action == "ipv6":
                 result = cli.ipv6_check(host)
             elif action == "trace":
-                hops, timeout = int(body.get("max_hops", 12)), int(body.get("timeout", 2))
-                if not 1 <= hops <= 30 or not 1 <= timeout <= 5:
-                    raise ValueError("Max hops must be 1–30 and timeout 1–5 seconds.")
+                message = "Max hops must be 1–30 and timeout 1–5 seconds."
+                hops = _bounded_setting(body.get("max_hops", 12), int, 1, 30, message)
+                timeout = _bounded_setting(body.get("timeout", 2), int, 1, 5, message)
                 result = cli.traceroute_host(host, hops, timeout)
             else:
                 raise ValueError("Unknown diagnostic action.")

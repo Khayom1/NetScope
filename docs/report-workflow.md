@@ -1072,8 +1072,12 @@ revisions with connection-evidence handling. Ordinary untyped socket
 errors retain their existing diagnostics; similar wording is not proof
 of a typed refusal. Older versions may preserve native exception text
 or report an empty or generic error for a blank native description.
-Review the independent DNS and HTTPS evidence and the intended local
-configuration. No extra connection, retry or target is added.
+The combined diagnosis can now include **TCP: the direct connection
+reported a refusal** in English, Russian or Tajik, even when the separate
+HTTPS request received a response. The headline still depends on the
+independent DNS and HTTPS checks; a received response may have used a
+different path. Review the independent DNS and HTTPS evidence and the
+intended local configuration. No extra connection, retry or target is added.
 
 ### Read a direct TCP adapter name-resolution error separately
 
