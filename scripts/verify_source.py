@@ -16,6 +16,7 @@ REQUIRED_PATHS = (
     "netscope/local_guide.py",
     "netscope/local_report_status.py",
     "netscope/report_presentation.py",
+    "netscope/report_publication.py",
     "netscope/smart.py",
     "netscope/status_locale.py",
     "netscope/web.py",

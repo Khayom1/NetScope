@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import errno
 import io
 import json
 import math
@@ -544,8 +545,8 @@ class _SingleReportOutput(argparse.Action):
         setattr(namespace, self.dest, values)
 
 
-def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
-                *, save_format: str | None = None) -> None:
+def _render_report(data: dict[str, Any], filename: str, as_json: bool,
+                   save_format: str | None) -> tuple[Path, str]:
     if save_format is not None and save_format not in SAVED_REPORT_FORMATS:
         raise ValueError("save_format must be json, text or markdown")
     try:
@@ -574,14 +575,37 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         )
     else:
         content = "NetScope Report\n" + "=" * 40 + "\n" + payload + "\n"
+    return path, content
+
+
+def _report_utf8(content: str) -> bytes:
     # Validate strict UTF-8 before opening a destination in write mode. A
     # native diagnostic may contain undecodable text carried as surrogates.
     # Do not truncate an existing report (or create an empty one) on this error.
     try:
-        content.encode("utf-8", errors="strict")
+        return content.encode("utf-8", errors="strict")
     except UnicodeEncodeError:
         raise OSError("Report text cannot be encoded as UTF-8. "
                       "The destination was not changed.") from None
+
+
+def save_new_report(data: dict[str, Any], filename: str, as_json: bool = False,
+                    *, save_format: str | None = None) -> None:
+    """Opt-in Linux create-only publication, never replaces an existing name.
+
+    See docs/save-new-report.md for filesystem requirements and errors.
+    """
+    from .report_publication import publish_new_bytes, validate_new_name
+
+    validate_new_name(os.fspath(filename))
+    path, content = _render_report(data, filename, as_json, save_format)
+    publish_new_bytes(path, _report_utf8(content))
+
+
+def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
+                *, save_format: str | None = None) -> None:
+    path, content = _render_report(data, filename, as_json, save_format)
+    _report_utf8(content)
     # Use owner-only access for new POSIX files (subject to umask). This creation
     # mode does not change the permissions of existing destinations.
     def private_opener(filename: str, flags: int) -> int:
@@ -596,15 +620,21 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         # Validate the opened descriptor before truncation. On platforms with
         # no-follow/non-blocking flags these also protect against a final-path race.
         safe_flags = (flags & ~os.O_TRUNC) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        # If inspection found no file, creation must stay exclusive. A
-        # different regular file can appear before open, just as an existing
-        # destination can be replaced. Never truncate that newly appeared file.
-        if existing is None and flags & os.O_CREAT:
-            safe_flags |= os.O_EXCL
+        # Missing and existing names are different preconditions. Create
+        # only an unused name; a concurrently created report must not be
+        # mistaken for ours. Never recreate a previously inspected file.
+        if existing is None:
+            safe_flags |= os.O_CREAT | os.O_EXCL
+        else:
+            safe_flags &= ~(os.O_CREAT | os.O_EXCL)
         try:
             fd = os.open(filename, safe_flags, 0o600)
         except FileExistsError:
             if existing is None:
+                raise OSError("Report destination changed before it could be saved.") from None
+            raise
+        except FileNotFoundError:
+            if existing is not None:
                 raise OSError("Report destination changed before it could be saved.") from None
             raise
         try:
@@ -867,6 +897,41 @@ def _bounded_number(kind, minimum, maximum):
     return parse
 
 
+def _output_argv(argv: list[str], parser: argparse.ArgumentParser) -> list[str]:
+    """Keep historical --o through --outpu spellings; the new mode requires its full name."""
+    if argv and argv[0].partition("=")[0] == "--output-new":
+        parser.error("put --output-new PATH after a diagnostic command")
+    if not argv or argv[0] not in ("summary", "dns", "port", "ping", "ipv6", "trace", "diagnose"):
+        return argv
+    adjusted = argv[:]
+    for i in range(1, len(argv)):
+        arg = argv[i]
+        if arg == "--":
+            break
+        option, sep, value = arg.partition("=")
+        if option in ("--o", "--ou", "--out", "--outp", "--outpu"):
+            adjusted[i] = "--output" + sep + value
+        elif option in ("--output-", "--output-n", "--output-ne"):
+            parser.error("spell --output-new PATH in full")
+    return adjusted
+
+
+def _new_output_error(exc: OSError) -> str:
+    from .report_publication import PublishedButUnconfirmedError
+
+    if isinstance(exc, PublishedButUnconfirmedError):
+        return "New report was published. Final sync or close failed; inspect before retrying."
+    if isinstance(exc, FileExistsError):
+        return "Could not save new report. Destination already exists."
+    if exc.errno in (errno.ENOTSUP, errno.ENOSYS):
+        return "Create-only save is unavailable on this platform or filesystem."
+    if isinstance(exc, PermissionError):
+        return "Could not save new report. Access denied."
+    if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
+        return "Could not access a required local directory for create-only save."
+    return "Could not save new report. Check the local directory."
+
+
 def main() -> None:
     parser = _CLIArgumentParser(
         prog="python -m netscope", description="Privacy-first network diagnostics. No root required.",
@@ -945,10 +1010,13 @@ def main() -> None:
         )
         report.add_argument("--json", action="store_true",
                             help="write JSON to stdout; if saving, confirm on stderr")
-        report.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
+        destinations = report.add_mutually_exclusive_group()
+        destinations.add_argument("--output", metavar="PATH", type=_report_path, action=_SingleReportOutput,
                             help="save one UTF-8 file (.json for JSON, otherwise text); overwrites existing files; no symlinks or special files")
+        destinations.add_argument("--output-new", metavar="PATH", type=_report_path, action=_SingleReportOutput,
+                                  help="save only to a new filename; never overwrite an existing entry")
         report.add_argument("--save-format", choices=SAVED_REPORT_FORMATS,
-                            help="override the saved file format; requires --output")
+                            help="override the saved file format; requires --output or --output-new")
 
     if len(sys.argv) > 1 and sys.argv[1] == "guide":
         args, extra = parser.parse_known_args()
@@ -1001,11 +1069,54 @@ def main() -> None:
             _print_offline_text(localized_status_text(status["status"], locale), sys.stdout, args.utf8)
         return
 
-    args = parser.parse_args()
-    output = getattr(args, "output", None)
+    args = parser.parse_args(_output_argv(sys.argv[1:], parser))
+    output_new = getattr(args, "output_new", None)
+    output = output_new if output_new is not None else getattr(args, "output", None)
     save_format = getattr(args, "save_format", None)
     if save_format is not None and output is None:
-        parser.error("--save-format requires --output PATH")
+        parser.error("--save-format requires --output PATH or --output-new PATH")
+    if args.command == "diagnose":
+        from .smart import diagnose as run_diagnosis, validate_diagnosis_host
+        try:
+            host = validate_diagnosis_host(args.host)
+        except ValueError as exc:
+            diagnose.error(str(exc))
+    if output_new is not None:
+        try:
+            # Resolve all create-only exports before running a diagnostic, including
+            # symbols used only after collection. An empty optional module is not
+            # the same as an installed writer.
+            from .report_publication import (
+                PublishedButUnconfirmedError,
+                preflight_new_destination,
+                publish_new_bytes,
+                validate_new_name,
+            )
+        except ImportError as exc:
+            if exc.name != f"{__package__}.report_publication":
+                raise
+            _print_report_stderr("Create-only report files are incomplete. Re-extract the complete NetScope source.")
+            raise SystemExit(1) from None
+        if (
+            not isinstance(PublishedButUnconfirmedError, type)
+            or not issubclass(PublishedButUnconfirmedError, OSError)
+            or not all(callable(export) for export in (
+                preflight_new_destination, publish_new_bytes, validate_new_name,
+            ))
+        ):
+            _print_report_stderr("Create-only report files are incomplete. Re-extract the complete NetScope source.")
+            raise SystemExit(1)
+        try:
+            validate_new_name(output_new)
+            preflight_new_destination(Path(output_new).expanduser())
+        except ValueError:
+            parser.error("provide a new filename without parent traversal")
+        except RuntimeError:
+            _print_report_stderr("Could not resolve the new report destination. Use a full path.")
+            raise SystemExit(1) from None
+        except OSError as exc:
+            _print_report_stderr(_new_output_error(exc))
+            raise SystemExit(1) from None
     if args.command == "summary":
         data = build_report(getattr(args, "host", "example.com"))
     elif args.command == "dns":
@@ -1019,11 +1130,6 @@ def main() -> None:
     elif args.command == "trace":
         data = traceroute_host(args.host, args.max_hops, args.timeout)
     elif args.command == "diagnose":
-        from .smart import diagnose as run_diagnosis, validate_diagnosis_host
-        try:
-            host = validate_diagnosis_host(args.host)
-        except ValueError as exc:
-            diagnose.error(str(exc))
         if args.status_only:
             # A partial source extraction can still show CLI help/version.
             # Check the opt-in presenter before the diagnosis contacts a host.
@@ -1048,9 +1154,14 @@ def main() -> None:
     print_result(data, as_json)
     if output:
         try:
-            save_report(data, output, save_format=save_format)
+            if output_new is None:
+                save_report(data, output, save_format=save_format)
+            else:
+                save_new_report(data, output, save_format=save_format)
         except OSError as exc:
-            if getattr(args, "status_only", False):
+            if output_new is not None:
+                message = _new_output_error(exc)
+            elif getattr(args, "status_only", False):
                 # Keep local file details out of the status-only interaction.
                 message = "Could not save status-only report. Check the local destination."
             else:
@@ -1061,6 +1172,11 @@ def main() -> None:
             raise SystemExit(1) from None
         if getattr(args, "status_only", False):
             _print_report_stderr("Saved status-only report.")
+        elif output_new is not None:
+            if as_json:
+                _print_report_stderr("Saved new report.")
+            else:
+                _print_report_stdout("Saved new report.")
         elif as_json:
             _print_report_stderr(f"Saved report: {output}")
         else:
