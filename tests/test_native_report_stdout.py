@@ -36,7 +36,7 @@ runpy.run_module(sys.argv.pop(1), run_name="__main__", alter_sys=True)
 
 
 LATE_CONFIRMATION_FIXTURE = r"""
-import atexit,builtins,os,runpy,socket,sys
+import atexit,builtins,os,runpy,socket,sys,time
 module=sys.argv.pop(1);fail=sys.argv.pop(1)=="fail"
 target=sys.argv[sys.argv.index("--output")+1]
 events=[]
@@ -49,6 +49,10 @@ def lookup(host,*args,**kwargs):
  events.append("dns")
  return [(socket.AF_INET,socket.SOCK_STREAM,socket.IPPROTO_TCP,"",("192.0.2.42",0))]
 socket.getaddrinfo=lookup
+# Both independent processes must measure the same synthetic DNS duration.
+# Preserve the exact saved-byte assertion, including the timing field.
+ticks=iter((10.0,10.125))
+time.perf_counter=lambda: next(ticks)
 real_open=builtins.open
 class FileWrapper:
  def __init__(self,fp): self.fp=fp
