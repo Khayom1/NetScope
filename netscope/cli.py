@@ -243,6 +243,27 @@ def parse_ping_output(output: str) -> dict[str, Any]:
             return {}
         return dict(zip(keys, values))
 
+    def loss_matches_counters(token, candidate, sent, lost):
+        """Compare a printed percentage at its printed decimal precision."""
+        percentage = candidate.get("packet_loss_percent")
+        if (percentage is None or lost == 0 and percentage != 0
+                or lost == sent and percentage != 100
+                or lost < sent and percentage == 100):
+            return False
+        # Work with integer display units: a whole percentage has one unit
+        # per percent; one fractional digit has ten. This checks ordinary
+        # truncation or nearest rounding (including either halfway tie)
+        # without a loose one-percentage-point tolerance for decimal tokens.
+        whole, _, fractional = token.partition(".")
+        try:
+            recorded = int(whole + fractional)
+        except ValueError:
+            return False
+        scale = 10 ** len(fractional)
+        truncated, remainder = divmod(100 * lost * scale, sent)
+        return (recorded == truncated
+                or remainder * 2 >= sent and recorded == truncated + 1)
+
     def consistent(groups):
         recorded = None
         ambiguous = False
@@ -297,22 +318,16 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                 if sent == 0 or received + lost != sent:
                     yield {}
                     continue
-                percentage = candidate.get("packet_loss_percent")
-                # Windows displays rounded integer percentages (e.g. one
-                # lost out of three is 33%). Allow ordinary rounding, but
-                # never accept a percentage far from the recorded counts.
-                expected = 100 * (lost / sent)
-                if (percentage is None or abs(percentage - expected) >= 1
-                        or lost == 0 and percentage != 0
-                        or received == 0 and percentage != 100
-                        or received > 0 and percentage == 100):
+                # Windows normally displays a whole percentage, so compare
+                # at the actual recorded precision without recalculating it.
+                if not loss_matches_counters(match.group("percent"), candidate, sent, lost):
                     yield {}
                     continue
             elif match.group("unix_sent") is not None:
                 # Native iputils 20240117 finish() uses sent and received
                 # for loss, independent of duplicate/corrupted/error counts.
-                # Allow whole-percent rounding or truncation in compatible
-                # utilities. Never substitute the calculated percentage.
+                # Allow rounding or truncation at the printed precision in
+                # compatible utilities. Never substitute the calculated percentage.
                 try:
                     sent = int(match.group("unix_sent"))
                     received = int(match.group("unix_received"))
@@ -324,12 +339,7 @@ def parse_ping_output(output: str) -> dict[str, Any]:
                 if received > sent:
                     yield {}
                     continue
-                percentage = candidate.get("packet_loss_percent")
-                expected = 100 * ((sent - received) / sent)
-                if (percentage is None or abs(percentage - expected) >= 1
-                        or received == sent and percentage != 0
-                        or received == 0 and percentage != 100
-                        or received > 0 and percentage == 100):
+                if not loss_matches_counters(match.group("percent"), candidate, sent, sent - received):
                     yield {}
                     continue
             elif match.group("unix_received") is not None:
@@ -538,7 +548,14 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         raise OSError("use a full path; the home directory in --output could not be resolved.") from exc
     if save_format is None:
         save_format = "json" if as_json or path.name.lower().endswith(".json") else "text"
-    payload = json.dumps(data, indent=2, ensure_ascii=False)
+    # The saved report should be strict JSON. Reject data that cannot be
+    # represented before opening the selected destination, just as with the
+    # subsequent UTF-8 preflight.
+    try:
+        payload = json.dumps(data, indent=2, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        raise OSError("Report data cannot be serialized as JSON. "
+                      "The destination was not changed.") from None
     if save_format == "json":
         content = payload + "\n"
     elif save_format == "markdown":
@@ -573,7 +590,17 @@ def save_report(data: dict[str, Any], filename: str, as_json: bool = False,
         # Validate the opened descriptor before truncation. On platforms with
         # no-follow/non-blocking flags these also protect against a final-path race.
         safe_flags = (flags & ~os.O_TRUNC) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        fd = os.open(filename, safe_flags, 0o600)
+        # If inspection found no file, creation must stay exclusive. A
+        # different regular file can appear before open, just as an existing
+        # destination can be replaced. Never truncate that newly appeared file.
+        if existing is None and flags & os.O_CREAT:
+            safe_flags |= os.O_EXCL
+        try:
+            fd = os.open(filename, safe_flags, 0o600)
+        except FileExistsError:
+            if existing is None:
+                raise OSError("Report destination changed before it could be saved.") from None
+            raise
         try:
             current = os.fstat(fd)
             if not stat.S_ISREG(current.st_mode):
@@ -675,7 +702,9 @@ def _human_value(value: Any) -> str:
     return "\n".join([first, *("    " + line if line else "" for line in continuation)])
 
 
-def _raise_report_stdout_error(error: OSError) -> None:
+def _raise_report_stdout_error(
+    error: OSError, warning: str = "Could not write complete report output.",
+) -> None:
     """Handle only native stdout failures; leave injected/library streams alone."""
     fd = _native_output_fd(sys.stdout)
     if fd is None:
@@ -685,7 +714,7 @@ def _raise_report_stdout_error(error: OSError) -> None:
     # errors need one useful, path-free warning, not a Python traceback.
     if not isinstance(error, BrokenPipeError):
         try:
-            _print_terminal("Could not write complete report output.", sys.stderr)
+            _print_terminal(warning, sys.stderr)
             sys.stderr.flush()
         except (OSError, ValueError):
             warning_fd = _native_output_fd(sys.stderr)
@@ -702,6 +731,67 @@ def _print_report_stdout(content: str, as_json: bool = False) -> None:
             _print_terminal(content, sys.stdout)
     except OSError as error:
         _raise_report_stdout_error(error)
+
+
+def _raise_native_stderr_error(error: OSError) -> None:
+    """Fail a native stderr write without corrupting or retrying stdout."""
+    fd = _native_output_fd(sys.stderr)
+    if fd is None:
+        # Preserve failure behavior for injected/library streams.
+        raise error
+    failed_fds = [fd]
+    # A report body may still be buffered on native stdout. Flush it
+    # once so the wrapper can also discard it if both destinations fail.
+    # Do not try to report a stderr error on stdout (it may contain JSON).
+    stdout_fd = _native_output_fd(sys.stdout)
+    if stdout_fd is not None:
+        try:
+            sys.stdout.flush()
+        except OSError:
+            failed_fds.append(stdout_fd)
+    raise _CLIOutputError(tuple(failed_fds)) from None
+
+
+def _print_report_stderr(content: str) -> None:
+    """Complete an ordinary report message on stderr or fail without corrupting stdout."""
+    try:
+        _print_terminal(content, sys.stderr)
+        if _native_output_fd(sys.stderr) is not None:
+            sys.stderr.flush()
+    except OSError as error:
+        _raise_native_stderr_error(error)
+
+
+class _CLIArgumentParser(argparse.ArgumentParser):
+    """Keep ordinary argparse formatting but detect failed native help output."""
+
+    def _print_message(self, message: str | None, file: TextIO | None = None) -> None:
+        if not message:
+            return
+        stream = sys.stderr if file is None else file
+        fd = _native_output_fd(stream)
+        if fd is None:
+            # Retain argparse's behavior for a caller-supplied custom stream.
+            super()._print_message(message, file)
+            return
+        try:
+            # argparse normally suppresses OSError during this write. Check
+            # completion here so unbuffered and buffered help agree.
+            stream.write(message)
+            stream.flush()
+        except OSError as error:
+            if fd == 1:
+                _raise_report_stdout_error(error, "Could not write complete command output.")
+            _raise_native_stderr_error(error)
+
+    def error(self, message: str) -> None:
+        try:
+            super().error(message)
+        except _CLIOutputError as failure:
+            # Invalid arguments remain a usage error even when their
+            # explanatory stderr cannot be delivered.
+            failure.code = 2
+            raise
 
 
 def print_result(data: dict[str, Any], as_json: bool = False) -> None:
@@ -772,7 +862,7 @@ def _bounded_number(kind, minimum, maximum):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
+    parser = _CLIArgumentParser(
         prog="python -m netscope", description="Privacy-first network diagnostics. No root required.",
         epilog="Run python -m netscope COMMAND --help for report options.")
     _add_version_option(parser)
@@ -961,14 +1051,23 @@ def main() -> None:
                 message = f"Could not save report: {exc}"
                 if isinstance(exc, (FileNotFoundError, NotADirectoryError)):
                     message += " (Use a report path in an existing folder.)"
-            _print_terminal(message, sys.stderr)
+            _print_report_stderr(message)
             raise SystemExit(1) from None
         if getattr(args, "status_only", False):
-            _print_terminal("Saved status-only report.", sys.stderr)
+            _print_report_stderr("Saved status-only report.")
         elif as_json:
-            _print_terminal(f"Saved report: {output}", sys.stderr)
+            _print_report_stderr(f"Saved report: {output}")
         else:
             _print_report_stdout(f"Saved report: {output}")
+
+
+def _discard_failed_native_output(failure: _CLIOutputError) -> None:
+    # Only the failed native descriptors in this entry process are replaced;
+    # never alter a caller's injected stream.
+    if failure.failed_native_fds:
+        with open(os.devnull, "wb") as sink:
+            for fd in failure.failed_native_fds:
+                os.dup2(sink.fileno(), fd)
 
 
 def _run_cli() -> None:
@@ -989,12 +1088,7 @@ def _run_cli() -> None:
                     except OSError as error:
                         _raise_report_stdout_error(error)
         except _CLIOutputError as failure:
-            if failure.failed_native_fds:
-                # Only the failed native descriptors in this entry process
-                # are replaced; never alter a caller's injected stream.
-                with open(os.devnull, "wb") as sink:
-                    for fd in failure.failed_native_fds:
-                        os.dup2(sink.fileno(), fd)
+            _discard_failed_native_output(failure)
             raise
     except BrokenPipeError:
         # Prevent the interpreter from retrying the failed stdout flush on exit.
@@ -1002,7 +1096,12 @@ def _run_cli() -> None:
             os.dup2(sink.fileno(), sys.stdout.fileno())
         raise SystemExit(1) from None
     except KeyboardInterrupt:
-        _print_terminal("NetScope interrupted.", sys.stderr)
+        try:
+            _print_report_stderr("NetScope interrupted.")
+        except _CLIOutputError as failure:
+            # Cancellation is still cancellation when its warning cannot be
+            # delivered. Prevent a failed native stderr shutdown retry.
+            _discard_failed_native_output(failure)
         raise SystemExit(130) from None
 
 

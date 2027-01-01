@@ -504,7 +504,7 @@ class SmartDiagnosisTests(unittest.TestCase):
                     raw = {"checked": True, "ok": True, "status_code": code}
                     if code in (302, 307, 304):
                         fetch.side_effect = HTTPError(f"https://{host}/", code, "Fixture", {}, None)
-                        raw["note"] = "The server returned an HTTP error status."
+                        raw["note"] = "The HTTP adapter reported this response through an HTTPError exception."
                     else:
                         fetch.return_value.__enter__.return_value.status = code
                     cli.main()
@@ -513,8 +513,11 @@ class SmartDiagnosisTests(unittest.TestCase):
                     report = json.loads(out.getvalue())
                     self.assertEqual(report["status"], "healthy")
                     self.assertEqual(report["checks"]["https"], raw)
-                    if code in (304, 200):
+                    if code == 200:
                         self.assertEqual(len(report["findings"]), 1)
+                    elif code == 304:
+                        self.assertEqual(len(report["findings"]), 2)
+                        self.assertIn("Not Modified", report["findings"][1]["why"])
                     else:
                         self.assertEqual(len(report["findings"]), 2)
                         finding = report["findings"][1]

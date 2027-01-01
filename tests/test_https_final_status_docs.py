@@ -55,7 +55,11 @@ class FinalStatusGuideTests(unittest.TestCase):
                         expected = {"checked": True, "ok": newer or error_shape or 200 <= code < 500,
                                     "status_code": code}
                         if error_shape:
-                            expected["note"] = "The server returned an HTTP error status."
+                            expected["note"] = (
+                                "The HTTP adapter reported this response through an HTTPError exception."
+                                if 200 <= code < 400 and "through an HTTPError exception" in inspect.getsource(smart.diagnose)
+                                else "The server returned an HTTP error status."
+                            )
                     self.assertEqual(report["checks"]["https"], expected)
                     self.assertEqual(report["status"], "healthy" if expected["ok"] else "limited")
                     for attempt in (dns, tcp, ping, fetch):

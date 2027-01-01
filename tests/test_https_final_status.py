@@ -38,7 +38,8 @@ class FinalStatusTests(unittest.TestCase):
                         if valid:
                             expected["status_code"] = code
                             if raises:
-                                expected["note"] = "The server returned an HTTP error status."
+                                expected["note"] = ("The server returned an HTTP error status." if code >= 400 else
+                                                    "The HTTP adapter reported this response through an HTTPError exception.")
                         else:
                             expected["error"] = "HTTPS exchange did not produce a usable HTTP response"
                         self.assertEqual(result["checks"]["https"], expected)

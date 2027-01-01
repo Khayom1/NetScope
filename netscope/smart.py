@@ -83,8 +83,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         try:
             if not https["ok"] and not https_protocol_failed:
                 if type(exc.code) is int and 200 <= exc.code <= 599:
-                    https.update({"ok": True, "status_code": exc.code,
-                                  "note": "The server returned an HTTP error status."})
+                    # HTTPError is the adapter's exception shape, not the
+                    # HTTP status class: it can carry a redirect or another
+                    # non-error response. Preserve the observed numeric code.
+                    note = ("The server returned an HTTP error status."
+                            if exc.code >= 400 else
+                            "The HTTP adapter reported this response through an HTTPError exception.")
+                    https.update({"ok": True, "status_code": exc.code, "note": note})
                 else:
                     https_protocol_failed = True
                     https["error"] = "HTTPS exchange did not produce a usable HTTP response"
@@ -199,6 +204,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_why": "An HTTP error response is not proof that the connection failed, but the request did not succeed.",
             "http_redirect_why": "The check ended on a redirect and did not receive a final response from the destination.",
             "http_redirect_action": "Open the original address in a browser to check whether the final page loads.",
+            "http_300_why": "HTTP 300 reports multiple choices for the resource. This response does not establish that an alternative was selected or that a complete page loads.",
+            "http_300_action": "Open the original address normally and select the intended alternative if the service offers one.",
+            "http_304_why": "HTTP 304 reports Not Modified, normally in response to a conditional request. This status does not verify stored content or that a complete page loads.",
+            "http_304_action": "If you need a complete page load, open the original address normally. NetScope recorded only the response status.",
             "http_4xx": "Check the URL and whether the service requires access or sign-in.",
             "http_401_why": "The HTTPS server reported that this request lacks valid authentication for the resource. This is not a connection failure.",
             "http_401_action": "Open the service normally and check whether sign-in is required. NetScope did not attempt to sign in.",
@@ -341,6 +350,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_why": "Код ошибки HTTP не означает, что соединение не установилось, но запрос не выполнен успешно.",
             "http_redirect_why": "Проверка завершилась перенаправлением: NetScope не получил итогового ответа от целевого адреса.",
             "http_redirect_action": "Откройте исходный адрес в браузере и проверьте, загружается ли конечная страница.",
+            "http_300_why": "HTTP 300 сообщает, что для ресурса есть несколько вариантов. Этот ответ не подтверждает выбор одного из вариантов или полную загрузку страницы.",
+            "http_300_action": "Откройте исходный адрес обычным способом и выберите нужный вариант, если сервис предлагает выбор.",
+            "http_304_why": "HTTP 304 сообщает Not Modified («Не изменено»), обычно в ответ на условный запрос. Этот код не подтверждает сохранённое содержимое или полную загрузку страницы.",
+            "http_304_action": "Если нужна полная загрузка страницы, откройте исходный адрес обычным способом. NetScope зафиксировал только код ответа.",
             "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
             "http_401_why": "Сервер сообщил по HTTPS, что у запроса нет действительной аутентификации для ресурса. Это не сбой соединения.",
             "http_401_action": "Откройте сервис обычным способом и проверьте, требуется ли вход. NetScope не пытался войти в аккаунт.",
@@ -483,6 +496,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_why": "Рамзи хатои HTTP маънои қатъ будани пайвастро надорад, аммо дархост муваффақ нашуд.",
             "http_redirect_why": "Санҷиш бо ҷавоби равонакунӣ анҷом ёфт; NetScope ҷавоби ниҳоӣ нагирифт.",
             "http_redirect_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифаи ниҳоӣ бор мешавад ё не.",
+            "http_300_why": "HTTP 300 хабар медиҳад, ки барои манбаъ якчанд интихоб мавҷуд аст. Ин ҷавоб яке аз интихобҳо ё пурра бор шудани саҳифаро тасдиқ намекунад.",
+            "http_300_action": "Суроғаи аввалро ба таври муқаррарӣ кушоед ва агар хадамот интихоб пешниҳод кунад, варианти лозимро интихоб кунед.",
+            "http_304_why": "HTTP 304 ҷавоби Not Modified («Тағйир наёфтааст») мебошад ва одатан ба дархости шартӣ дода мешавад. Ин рамз муҳтавои захирашуда ё пурра бор шудани саҳифаро тасдиқ намекунад.",
+            "http_304_action": "Барои пурра бор кардани саҳифа, суроғаи аввалро ба таври муқаррарӣ кушоед. NetScope танҳо рамзи ҷавобро сабт кард.",
             "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
             "http_401_why": "Сервер тавассути HTTPS хабар дод, ки дархост барои ин манбаъ аутентификатсияи дуруст надорад. Ин нокомии пайваст нест.",
             "http_401_action": "Хадамотро ба таври муқаррарӣ кушоед ва санҷед, ки ворид шудан ба ҳисоб лозим аст ё не. NetScope кӯшиши ворид шудан накард.",
@@ -648,7 +665,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     # Interpret the reported response only; do not change redirect handling.
     code = https.get("status_code")
-    if code in (301, 302, 303, 307, 308):
+    if code in (300, 304):
+        findings.append({
+            "title": messages["http_title"].format(code=code),
+            "why": messages[f"http_{code}_why"],
+            "action": messages[f"http_{code}_action"],
+        })
+    elif code in (301, 302, 303, 307, 308):
         findings.append({
             "title": messages["http_title"].format(code=code),
             "why": messages["http_redirect_why"],

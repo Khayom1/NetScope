@@ -47,7 +47,11 @@ class HttpsCleanupGuideTests(unittest.TestCase):
                         report = diagnose("fixture.invalid")
                     expected = {"checked": True, "ok": True, "status_code": status}
                     if raised:
-                        expected["note"] = "The server returned an HTTP error status."
+                        expected["note"] = (
+                            "The HTTP adapter reported this response through an HTTPError exception."
+                            if 200 <= status < 400 and "through an HTTPError exception" in inspect.getsource(diagnose)
+                            else "The server returned an HTTP error status."
+                        )
                         self.assertEqual(error.close.call_count, int(newer))
                         error.read.assert_not_called()
                         if newer:

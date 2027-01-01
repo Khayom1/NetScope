@@ -14,7 +14,8 @@ class WindowsCounterDocumentationTests(unittest.TestCase):
                / "docs/report-workflow.md").read_text(encoding="utf-8")
         source = inspect.getsource(parse_ping_output)
         count_check = "received + lost != sent" in source
-        percent_check = "abs(percentage - expected)" in source
+        percent_check = ("abs(percentage - expected)" in source
+                         or "loss_matches_counters(" in source)
         zero_check = "zero_transmissions" in source
         cases = (
             ("Windows", "Packets: Sent = 4, Received = 4, Lost = 1 (25% loss)",

@@ -116,6 +116,14 @@ Use diagnostics only where the requests are authorized.
   distinguish a received response from a confirmed final page. A code
   appears as a redirect finding only when the adapter reports that
   redirect as the recorded outcome.
+  A supporting revision explains HTTP 300 (multiple choices) and HTTP 304
+  (Not Modified, ordinarily a conditional-request response) separately.
+  Neither establishes a complete page load; 304 does not verify stored
+  content. Other recorded redirect codes retain their existing findings.
+  If the Python adapter raises an `HTTPError` containing a 2xx or 3xx
+  response, the note identifies the adapter exception rather than calling
+  the numeric status an HTTP error. The received status, reachability
+  evidence, and independent DNS, TCP and ping observations are unchanged.
 - [HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5)
   is a received response reporting a gateway timeout, not NetScope's own
   wait for a response timing out.
@@ -678,7 +686,11 @@ rejects `Packets: Sent = 4, Received = 3, Lost = 1 (75% loss)`: the
 printed percentage is inconsistent with one lost out of four. By contrast,
 `Packets: Sent = 3, Received = 2, Lost = 1 (33% loss)` retains the
 printed 33%; ordinary whole-percent rounding or truncation is not a
-new measurement. The parser never substitutes a recalculated percentage.
+new measurement. Newer precision-aware revisions check a complete
+counter summary at the number of fractional digits it actually prints:
+`34% loss` does not describe ordinary rounding or truncation of one lost
+out of three, and `24.9% loss` does not agree with one lost out of four.
+The parser never substitutes a recalculated percentage.
 A standalone fragment such as `(25% loss)` has no counters to cross-check.
 
 For a report produced by an older parser, inspect the original decoded
@@ -698,8 +710,11 @@ percentage that contradicts those counts. For example,
 `4 packets transmitted, 3 received, 75% packet loss` does not agree with
 one lost out of four, so the loss stays unavailable. A native line such
 as `3 packets transmitted, 2 received, 33.3% packet loss` retains its
-printed percentage. Common whole-percent rounding and truncation are
-allowed; the parser does not substitute its calculated percentage.
+printed percentage. Common rounding and truncation at the displayed
+precision are allowed; for example, `33.3%` and `33.3333%` can both
+describe one lost out of three, but `33.4%` cannot. Older revisions
+with a fixed one-percentage-point tolerance could retain a contradictory
+decimal. The parser does not substitute its calculated percentage.
 
 Duplicate, corrupted and error counts are separate native metadata, not
 additional loss measurements. A standalone fragment such as
