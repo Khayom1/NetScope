@@ -875,8 +875,10 @@ def main() -> None:
             raise SystemExit(1) from None
         if getattr(args, "status_only", False):
             _print_terminal("Saved status-only report.", sys.stderr)
+        elif as_json:
+            _print_terminal(f"Saved report: {output}", sys.stderr)
         else:
-            _print_terminal(f"Saved report: {output}", sys.stderr if as_json else sys.stdout)
+            _print_report_stdout(f"Saved report: {output}")
 
 
 def _run_cli() -> None:
