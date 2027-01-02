@@ -18,7 +18,7 @@ class CertificateReportDocsTests(unittest.TestCase):
             "`checked: true`, `ok: false`, with\n`error` and no `status_code`",
             "a phrase in that string\nalone does not establish the typed certificate error",
             "Keep certificate verification enabled",
-            "does not downgrade\nto unverified HTTPS or retry",
+            "not disable verification or add its own retry",
         ):
             self.assertIn(text, section)
         phrase = "synthetic certificate verification failed"

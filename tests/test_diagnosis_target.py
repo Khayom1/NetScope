@@ -1,6 +1,7 @@
 """Offline regression: every diagnosis must describe one submitted host."""
 import io
 import json
+from http.client import HTTPMessage
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from unittest.mock import patch
@@ -65,7 +66,8 @@ class DiagnosisTargetTests(unittest.TestCase):
                         web.validate_host(host)
                     payload = json.dumps({"action": "diagnose", "host": host}).encode()
                     handler = object.__new__(web.Handler)
-                    handler.headers = {"Content-Length": str(len(payload))}
+                    handler.headers = HTTPMessage()
+                    handler.headers["Content-Length"] = str(len(payload))
                     handler.path = "/api/run"
                     handler.rfile = io.BytesIO(payload)
                     with (

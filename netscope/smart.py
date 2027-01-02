@@ -8,6 +8,7 @@ from http.client import HTTPException
 from ipaddress import IPv6Address
 from typing import Any
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from . import cli
@@ -25,6 +26,13 @@ def validate_diagnosis_host(value: str) -> str:
     if ":" in host:
         try:
             IPv6Address(host)
+        except ValueError:
+            raise ValueError(message) from None
+    elif not host.isascii():
+        # Request parses the authority before opening HTTPS. Reject ambiguous
+        # Unicode delimiters here, before the independent DNS/TCP adapters run.
+        try:
+            urlsplit("//" + host)
         except ValueError:
             raise ValueError(message) from None
     return host
@@ -79,21 +87,26 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     except HTTPError as exc:
         # urllib raises an HTTPError carrying a response body. Release it
         # without reading the body, even if its final status is unusable.
-        # Cleanup cannot replace evidence already received by this HEAD.
+        # Cleanup cannot replace evidence already received by this request check.
         try:
             if not https["ok"] and not https_protocol_failed:
                 if type(exc.code) is int and 200 <= exc.code <= 599:
-                    https.update({"ok": True, "status_code": exc.code,
-                                  "note": "The server returned an HTTP error status."})
+                    # HTTPError is the adapter's exception shape, not the
+                    # HTTP status class: it can carry a redirect or another
+                    # non-error response. Preserve the observed numeric code.
+                    note = ("The server returned an HTTP error status."
+                            if exc.code >= 400 else
+                            "The HTTP adapter reported this response through an HTTPError exception.")
+                    https.update({"ok": True, "status_code": exc.code, "note": note})
                 else:
                     https_protocol_failed = True
                     https["error"] = "HTTPS exchange did not produce a usable HTTP response"
         finally:
             try:
                 exc.close()
-            except (OSError, HTTPException):
+            except (OSError, HTTPException, ValueError):
                 pass
-    except (URLError, OSError, TimeoutError, UnicodeError, HTTPException) as exc:
+    except (URLError, OSError, ValueError, HTTPException) as exc:
         # The response context can fail while closing after a valid final
         # status was recorded, or after an unusable status was identified.
         # Keep that outcome, not a contradictory cleanup error.
@@ -106,7 +119,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             https_encoding_failed = isinstance(detail, UnicodeError)
             https_permission_failed = isinstance(detail, PermissionError)
             https_protocol_failed = isinstance(detail, HTTPException)
+            # urllib can raise ValueError while setting up the local adapter
+            # (for example, parsing a malformed proxy setting), before any
+            # usable HTTP response. Do not echo configuration or lose other
+            # checks. Unicode and TLS exceptions retain their typed meanings.
+            local_value_error = isinstance(detail, ValueError) and not isinstance(detail, (OSError, UnicodeError))
             message = ("HTTPS request could not process local text encoding" if https_encoding_failed
+                       else "HTTPS request could not be processed by the local adapter" if local_value_error
                        else "HTTPS request access was denied locally" if https_permission_failed
                        else "HTTPS exchange did not produce a usable HTTP response" if https_protocol_failed
                        else "" if detail is None else str(detail)[:240])
@@ -174,6 +193,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "tcp_resolver_title": "TCP: the direct connection reported a name-resolution error",
             "tcp_resolver_why": "The direct TCP adapter reported a name-resolution error before a connection was established. This does not establish that the remote port is closed or that the separate DNS lookup failed.",
             "tcp_resolver_action": "Review the separate DNS and HTTPS observations and the normal hostname or resolver configuration.",
+            "tcp_refusal_title": "TCP: the direct connection reported a refusal",
+            "tcp_refusal_why": "The direct TCP adapter reported a refusal for this attempt. That does not establish the cause, which component refused it, or whether the separate HTTPS path works.",
+            "tcp_refusal_action": "Review the independent DNS and HTTPS results and the normal network or service configuration.",
             "tcp_timeout_title": "TCP: the direct connection timed out",
             "tcp_timeout_why": "The direct TCP check reached its time limit without establishing a connection. That does not establish a remote refusal, closed port, or service outage.",
             "tcp_timeout_action": "Review the separate DNS and HTTPS results and the normal network or service configuration if the timeout repeats.",
@@ -196,6 +218,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_why": "An HTTP error response is not proof that the connection failed, but the request did not succeed.",
             "http_redirect_why": "The check ended on a redirect and did not receive a final response from the destination.",
             "http_redirect_action": "Open the original address in a browser to check whether the final page loads.",
+            "http_300_why": "HTTP 300 reports multiple choices for the resource. This response does not establish that an alternative was selected or that a complete page loads.",
+            "http_300_action": "Open the original address normally and select the intended alternative if the service offers one.",
+            "http_304_why": "HTTP 304 reports Not Modified, normally in response to a conditional request. This status does not verify stored content or that a complete page loads.",
+            "http_304_action": "If you need a complete page load, open the original address normally. NetScope recorded only the response status.",
             "http_4xx": "Check the URL and whether the service requires access or sign-in.",
             "http_401_why": "The HTTPS server reported that this request lacks valid authentication for the resource. This is not a connection failure.",
             "http_401_action": "Open the service normally and check whether sign-in is required. NetScope did not attempt to sign in.",
@@ -203,8 +229,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_403_action": "Check whether you have permission to use this resource, or ask the service administrator.",
             "http_404_why": "The HTTPS server responded but reported that it could not find the page at this address.",
             "http_404_action": "Check the URL or open a known working page on the same site.",
-            "http_405_why": "The response indicates this resource does not allow HEAD, the method used for this check.",
-            "http_405_action": "Open the page in a browser to see whether it loads normally. NetScope did not check a regular page load.",
+            "http_405_why": "HTTP 405 indicates that the resource did not allow the method of the request that received this response. NetScope starts with HEAD, but the HTTP adapter may use a different method after a redirect.",
+            "http_405_action": "Open the original address in a browser to see whether the page loads normally. This diagnosis does not verify a complete page load.",
             "http_407_why": "The HTTPS response reports that the proxy requires valid authentication for this request. It does not establish that the destination service requires sign-in.",
             "http_407_action": "Check your configured proxy or ask its administrator. NetScope did not attempt proxy authentication.",
             "http_408_why": "The server reported that it did not receive a complete request in time. NetScope did receive an HTTPS response; this is not the same as its local HTTPS timeout.",
@@ -230,6 +256,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_no_measurements_title": "Ping measurements unavailable",
             "ping_no_measurements_why": "The local ping command returned zero, but no usable loss or reply timing was parsed. This does not establish zero packet loss.",
             "ping_interrupted_title": "Local ping command was interrupted",
+            "ping_windows_interrupted_why": "Windows reported that the local ping command was interrupted by a console control event. Recorded measurements may cover only part of the check.",
             "ping_interrupted_why": "The local ping process ended with a negative return code, indicating signal termination on POSIX. Recorded measurements may cover only part of the check.",
             "ping_inconclusive_title": "Ping result is inconclusive",
             "ping_inconclusive_why": "The local ping command ended with an error and did not report a packet-loss summary.",
@@ -313,6 +340,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "tcp_resolver_title": "TCP: прямое подключение сообщило об ошибке разрешения имени",
             "tcp_resolver_why": "Адаптер прямого TCP-подключения сообщил об ошибке разрешения имени до установления соединения. Это не доказывает, что удалённый порт закрыт или отдельная проверка DNS не удалась.",
             "tcp_resolver_action": "Изучите отдельные результаты DNS и HTTPS и обычные настройки имени узла или службы DNS.",
+            "tcp_refusal_title": "TCP: прямое подключение сообщило об отказе",
+            "tcp_refusal_why": "Адаптер прямого TCP-подключения сообщил об отказе в этой попытке. Это не определяет причину, отказавший компонент или работоспособность отдельного пути HTTPS.",
+            "tcp_refusal_action": "Изучите отдельные результаты DNS и HTTPS и обычную конфигурацию сети или службы.",
             "tcp_timeout_title": "TCP: истекло время прямого подключения",
             "tcp_timeout_why": "Прямая проверка TCP не установила соединение за отведённое время. Это не доказывает отказ удалённого узла, закрытый порт или недоступность сервиса.",
             "tcp_timeout_action": "Изучите отдельные результаты DNS и HTTPS и обычные настройки сети или сервиса, если ошибка повторяется.",
@@ -335,6 +365,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_why": "Код ошибки HTTP не означает, что соединение не установилось, но запрос не выполнен успешно.",
             "http_redirect_why": "Проверка завершилась перенаправлением: NetScope не получил итогового ответа от целевого адреса.",
             "http_redirect_action": "Откройте исходный адрес в браузере и проверьте, загружается ли конечная страница.",
+            "http_300_why": "HTTP 300 сообщает, что для ресурса есть несколько вариантов. Этот ответ не подтверждает выбор одного из вариантов или полную загрузку страницы.",
+            "http_300_action": "Откройте исходный адрес обычным способом и выберите нужный вариант, если сервис предлагает выбор.",
+            "http_304_why": "HTTP 304 сообщает Not Modified («Не изменено»), обычно в ответ на условный запрос. Этот код не подтверждает сохранённое содержимое или полную загрузку страницы.",
+            "http_304_action": "Если нужна полная загрузка страницы, откройте исходный адрес обычным способом. NetScope зафиксировал только код ответа.",
             "http_4xx": "Проверьте URL и выясните, нужен ли доступ или вход в аккаунт.",
             "http_401_why": "Сервер сообщил по HTTPS, что у запроса нет действительной аутентификации для ресурса. Это не сбой соединения.",
             "http_401_action": "Откройте сервис обычным способом и проверьте, требуется ли вход. NetScope не пытался войти в аккаунт.",
@@ -342,8 +376,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_403_action": "Проверьте, разрешён ли вам доступ к ресурсу, или обратитесь к администратору сервиса.",
             "http_404_why": "Сервер ответил по HTTPS, но сообщил, что страница по этому адресу не найдена.",
             "http_404_action": "Проверьте URL или откройте другую страницу сайта, которая точно работает.",
-            "http_405_why": "Ответ показывает, что этот ресурс не разрешает метод HEAD, использованный для проверки.",
-            "http_405_action": "Откройте страницу в браузере и проверьте, загружается ли она. NetScope не проверял обычную загрузку страницы.",
+            "http_405_why": "Ответ HTTP 405 сообщает, что для ресурса не разрешён метод запроса, на который получен этот ответ. NetScope начинает проверку с HEAD, но HTTP-адаптер может использовать другой метод после перенаправления.",
+            "http_405_action": "Откройте исходный адрес в браузере и проверьте, загружается ли страница. Эта диагностика не подтверждает полную загрузку страницы.",
             "http_407_why": "Ответ HTTPS сообщает, что прокси требует действительной аутентификации для этого запроса. Это не означает, что целевой сервис требует входа в аккаунт.",
             "http_407_action": "Проверьте настройки прокси или обратитесь к его администратору. NetScope не пытался аутентифицироваться на прокси.",
             "http_408_why": "Сервер сообщил, что не получил полный запрос вовремя. NetScope получил ответ HTTPS; это не то же самое, что локальное истечение времени ожидания HTTPS.",
@@ -369,6 +403,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_no_measurements_title": "Измерения ping недоступны",
             "ping_no_measurements_why": "Команда ping вернула нулевой код, но пригодные данные о потерях или времени ответа не распознаны. Это не означает отсутствие потерь.",
             "ping_interrupted_title": "Локальная команда ping прервана",
+            "ping_windows_interrupted_why": "Windows сообщает, что выполнение локальной команды ping прервано событием консоли. Измерения могут охватывать только часть проверки.",
             "ping_interrupted_why": "Локальный процесс ping завершился с отрицательным кодом, что в POSIX означает завершение по сигналу. Записанные измерения могут относиться только к части проверки.",
             "ping_inconclusive_title": "Результат ping неопределён",
             "ping_inconclusive_why": "Команда ping завершилась с ошибкой и не выдала сводку о потерях пакетов.",
@@ -452,6 +487,9 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "tcp_resolver_title": "TCP: пайвасти мустақим хатои ҳалкунии номро хабар дод",
             "tcp_resolver_why": "Адаптери пайвасти мустақими TCP пеш аз барқарор шудани пайваст хатои ҳалкунии номро хабар дод. Ин баста будани порти дур ё нокомии санҷиши ҷудогонаи DNS-ро исбот намекунад.",
             "tcp_resolver_action": "Натиҷаҳои ҷудогонаи DNS ва HTTPS ва танзимоти муқаррарии номи мизбон ё ҳалкунандаи номро санҷед.",
+            "tcp_refusal_title": "TCP: пайвасти мустақим рад шуд",
+            "tcp_refusal_why": "Адаптери TCP аз рад шудани ин кӯшиши пайвасти мустақим хабар дод. Ин сабаб, ҷузъи радкунанда ё кори роҳи ҷудогонаи HTTPS-ро муайян намекунад.",
+            "tcp_refusal_action": "Натиҷаҳои ҷудогонаи DNS ва HTTPS ва танзимоти муқаррарии шабака ё хизматрасониро бинед.",
             "tcp_timeout_title": "TCP: муҳлати пайвасти мустақим гузашт",
             "tcp_timeout_why": "Муҳлати санҷиши мустақими TCP бе барқарор шудани пайваст ба охир расид. Ин рад шудани пайваст аз ҷониби мизбони дур, баста будани порт ё қатъ шудани хадамотро исбот намекунад.",
             "tcp_timeout_action": "Натиҷаҳои ҷудогонаи DNS ва HTTPS ва дар сурати такрори хато танзимоти муқаррарии шабака ё хадамотро санҷед.",
@@ -474,6 +512,10 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_why": "Рамзи хатои HTTP маънои қатъ будани пайвастро надорад, аммо дархост муваффақ нашуд.",
             "http_redirect_why": "Санҷиш бо ҷавоби равонакунӣ анҷом ёфт; NetScope ҷавоби ниҳоӣ нагирифт.",
             "http_redirect_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифаи ниҳоӣ бор мешавад ё не.",
+            "http_300_why": "HTTP 300 хабар медиҳад, ки барои манбаъ якчанд интихоб мавҷуд аст. Ин ҷавоб яке аз интихобҳо ё пурра бор шудани саҳифаро тасдиқ намекунад.",
+            "http_300_action": "Суроғаи аввалро ба таври муқаррарӣ кушоед ва агар хадамот интихоб пешниҳод кунад, варианти лозимро интихоб кунед.",
+            "http_304_why": "HTTP 304 ҷавоби Not Modified («Тағйир наёфтааст») мебошад ва одатан ба дархости шартӣ дода мешавад. Ин рамз муҳтавои захирашуда ё пурра бор шудани саҳифаро тасдиқ намекунад.",
+            "http_304_action": "Барои пурра бор кардани саҳифа, суроғаи аввалро ба таври муқаррарӣ кушоед. NetScope танҳо рамзи ҷавобро сабт кард.",
             "http_4xx": "Суроға ва зарурати иҷозат ё ворид шудан ба ҳисобро санҷед.",
             "http_401_why": "Сервер тавассути HTTPS хабар дод, ки дархост барои ин манбаъ аутентификатсияи дуруст надорад. Ин нокомии пайваст нест.",
             "http_401_action": "Хадамотро ба таври муқаррарӣ кушоед ва санҷед, ки ворид шудан ба ҳисоб лозим аст ё не. NetScope кӯшиши ворид шудан накард.",
@@ -481,8 +523,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "http_403_action": "Санҷед, ки истифодаи ин манбаъ ба шумо иҷозат аст ё ба мудири хадамот муроҷиат кунед.",
             "http_404_why": "Сервер тавассути HTTPS ҷавоб дод, аммо хабар дод, ки саҳифа дар ин суроға ёфт нашуд.",
             "http_404_action": "Суроғаи саҳифаро санҷед ё саҳифаи дигари сомонаро, ки кор мекунад, кушоед.",
-            "http_405_why": "Ҷавоб нишон медиҳад, ки ин манбаъ усули HEAD-ро иҷозат намедиҳад. Санҷиш бо ҳамин усул гузашт.",
-            "http_405_action": "Саҳифаро дар браузер кушоед ва бинед, ки он бор мешавад ё не. NetScope боршавии одии саҳифаро насанҷид.",
+            "http_405_why": "Ҷавоби HTTP 405 нишон медиҳад, ки усули дархости гирифташуда барои ин манбаъ иҷозат дода нашудааст. NetScope санҷишро бо HEAD оғоз мекунад, аммо адаптери HTTP пас аз равонакунӣ метавонад усули дигарро истифода барад.",
+            "http_405_action": "Суроғаи аввалро дар браузер кушоед ва бинед, ки саҳифа бор мешавад ё не. Ин ташхис пурра бор шудани саҳифаро тасдиқ намекунад.",
             "http_407_why": "Ҷавоби HTTPS хабар медиҳад, ки прокси барои ин дархост аутентификатсияи дуруст талаб мекунад. Ин нишон намедиҳад, ки хадамоти мақсаднок воридшавӣ талаб мекунад.",
             "http_407_action": "Танзимоти проксиро санҷед ё ба мудири он муроҷиат кунед. NetScope кӯшиши аутентификатсия дар проксиро накард.",
             "http_408_why": "Сервер хабар дод, ки дархости пурраро сари вақт нагирифт. NetScope ҷавоби HTTPS гирифт; ин аз анҷоми муҳлати интизории маҳаллии HTTPS фарқ мекунад.",
@@ -508,6 +550,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "ping_no_measurements_title": "Ченакҳои ping дастрас нестанд",
             "ping_no_measurements_why": "Фармони маҳаллии ping бо рамзи сифр анҷом ёфт, аммо ченаки қобили истифодаи талаф ё вақти ҷавоб пайдо нашуд. Ин маънои набудани талафро надорад.",
             "ping_interrupted_title": "Фармони маҳаллии ping қатъ шуд",
+            "ping_windows_interrupted_why": "Windows хабар дод, ки иҷрои фармони маҳаллии ping бо сигнали консол қатъ шуд. Ченакҳо метавонанд танҳо қисми санҷишро фаро гиранд.",
             "ping_interrupted_why": "Раванди маҳаллии ping бо рамзи манфӣ анҷом ёфт, ки дар POSIX қатъшавӣ бо сигналро ифода мекунад. Ченакҳои сабтшуда метавонанд танҳо қисми санҷишро фаро гиранд.",
             "ping_inconclusive_title": "Натиҷаи ping номуайян аст",
             "ping_inconclusive_why": "Фармони ping бо хато анҷом ёфт ва хулосаи талафи бастаҳоро надод.",
@@ -631,6 +674,7 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
             "TCP connection could not process the hostname encoding": "tcp_encoding",
             "TCP connection access was denied locally": "tcp_permission",
             "TCP connection timed out": "tcp_timeout",
+            "TCP connection reported a refusal": "tcp_refusal",
             "TCP connection reported a name-resolution error": "tcp_resolver",
         }.get(tcp.get("error"))
         if local_reason:
@@ -638,7 +682,13 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
 
     # Interpret the reported response only; do not change redirect handling.
     code = https.get("status_code")
-    if code in (301, 302, 303, 307, 308):
+    if code in (300, 304):
+        findings.append({
+            "title": messages["http_title"].format(code=code),
+            "why": messages[f"http_{code}_why"],
+            "action": messages[f"http_{code}_action"],
+        })
+    elif code in (301, 302, 303, 307, 308):
         findings.append({
             "title": messages["http_title"].format(code=code),
             "why": messages["http_redirect_why"],
@@ -652,7 +702,8 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
         elif code == 404:
             why, action = "http_404_why", "http_404_action"
         elif code == 405:
-            # The check uses HEAD; a 405 does not tell us whether a regular page load works.
+            # The check starts with HEAD; a redirect may change the method.
+            # A 405 does not establish whether a complete page loads.
             why, action = "http_405_why", "http_405_action"
         elif code == 407:
             why, action = "http_407_why", "http_407_action"
@@ -683,11 +734,11 @@ def diagnose(host: str = "example.com", timeout: float = 3.0, lang: str = "en") 
     # subprocess uses a negative return code for signal termination on POSIX.
     # Retain any recorded measurements but distinguish an interrupted command.
     code = ping.get("returncode")
-    interrupted = type(code) is int and code < 0
+    interrupted = cli._native_interrupted(code, cli.platform.system() == "Windows")
     if interrupted:
         findings.append({
             "title": messages["ping_interrupted_title"],
-            "why": messages["ping_interrupted_why"],
+            "why": messages["ping_interrupted_why" if code < 0 else "ping_windows_interrupted_why"],
             "action": messages["ping_inconclusive_action"],
         })
     # A partial-loss summary proves some replies even if the command failed.

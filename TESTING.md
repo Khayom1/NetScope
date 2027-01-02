@@ -44,6 +44,19 @@ The standard-library suite includes an extracted source archive check for
 all 15 offline guide and saved-report status text locales, and both entry
 modules without site packages. These commands read only a synthetic local
 saved report; the test forbids external socket and subprocess operations.
+
+Two additional disposable-extraction regressions cover missing or empty
+status-only modules. `test_report_status_missing_modules.py` checks invalid
+arguments before optional imports, fixed re-extraction guidance with valid
+arguments and no selected-file access when the required modules are
+incomplete. Complete-source controls retain UTF-8 JSON, localized text and
+BOM handling. `test_source_archive_status_only_preflight.py` exercises both
+CLI entry forms with mocked DNS, TCP, HTTPS and ping adapters: an incomplete
+status-only presenter stops the requested diagnosis before adapter dispatch;
+complete status-only and ordinary full-diagnosis controls still use their
+existing output contracts. No actual network diagnosis is run by either
+regression.
+
 A separate restricted-ASCII output and file-redirection regression checks
 the same 15 locales, generic missing-file errors and canonical JSON from both
 entry modules in source and extraction. Both the exact locale matrix and
@@ -67,9 +80,9 @@ only when requested. See the
 [relative-path examples](docs/platform-verification.md#relative-paths-and-filenames-beginning-with-a-hyphen).
 An independent status-JSON encoding regression tests actual binary stdout
 redirection under UTF-8, UTF-8 with BOM and UTF-16. All three streams decode
-to the same fixed two fields, but the existing local JSON reader accepts
-only ordinary UTF-8 without BOM. It verifies the exact explicitly selected
-input/produced-file bytes, no diagnostic subprocess or network, and generic
+to the same fixed two fields; the local JSON reader accepts UTF-8 with or
+without one leading BOM and rejects UTF-16. It verifies the exact
+explicitly selected input/produced-file bytes, no diagnostic subprocess or network, and generic
 localized re-open errors. See [status JSON encoding](docs/platform-verification.md#keep-status-json-as-utf-8-without-bom).
 Explicit UTF-8 text-output failures are checked using synthetic streams,
 an actual closed stdout pipe, and on Linux the local `/dev/full` failing

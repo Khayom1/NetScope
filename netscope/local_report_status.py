@@ -26,6 +26,14 @@ def _reject_constant(_value: str) -> Any:
     raise ValueError("Invalid JSON constant.")
 
 
+def _unused_json_number(_token: str) -> None:
+    # The JSON scanner has validated the number syntax. Status-only output
+    # uses only an exact string status, never a numeric report field. Avoid
+    # converting discarded numbers, including very long integer tokens, to
+    # Python numeric objects; retain ordinary object/duplicate validation.
+    return None
+
+
 def status_from_local_report(filename: str) -> dict[str, str]:
     """Return only the fixed existing status and caveat, never file details."""
     # A pathname supplied by the user is the only input. Do not fetch URLs,
@@ -52,15 +60,27 @@ def status_from_local_report(filename: str) -> dict[str, str]:
             raise ValueError("The selected report file changed.")
         with os.fdopen(fd, "rb", closefd=False) as source:
             raw = source.read(MAX_LOCAL_REPORT_BYTES + 1)
+        # A writer can change the content in place even when the descriptor
+        # still identifies the same regular file. Reject an observed change
+        # in its size or modification metadata; this is not an atomic snapshot.
+        after = os.fstat(fd)
+        if (after.st_size != current.st_size
+                or after.st_mtime_ns != current.st_mtime_ns
+                or after.st_ctime_ns != current.st_ctime_ns):
+            raise ValueError("The selected report file changed.")
     finally:
         os.close(fd)
 
     if len(raw) > MAX_LOCAL_REPORT_BYTES:
         raise ValueError("Report exceeds the size limit.")
+    # Accept one optional leading UTF-8 BOM from an editor or redirected
+    # stream; strict decoding, the byte limit and JSON checks still apply.
     try:
         report = json.loads(
-            raw.decode("utf-8"),
+            raw.decode("utf-8-sig"),
             object_pairs_hook=_unique_object,
+            parse_int=_unused_json_number,
+            parse_float=_unused_json_number,
             parse_constant=_reject_constant,
         )
     except (ValueError, RecursionError):

@@ -245,6 +245,12 @@ The existing smart diagnosis headline combines DNS resolution and HTTPS
 reachability. It does not prove that the entire website or internet
 connection is working.
 
+The HTTPS check submits an initial HEAD request to Python's URL opener.
+Its default redirect handling may issue further requests, including GET.
+The recorded HTTP status is the response delivered by the adapter, not
+necessarily the original address's response. NetScope adds no custom
+retry or redirect loop.
+
 ### Read the status and findings together
 
 | Recorded status | Interpretation |
@@ -295,8 +301,15 @@ measure different things. None measures the full page-load time. The
 A status-only summary includes a recorded status code and a fixed caveat.
 It is not a full anonymized report, proof of current connectivity, or a
 security assessment. A normal diagnosis with the existing `--status-only`
-option still performs that requested diagnosis once; it only changes output
-presentation.
+option still performs that requested diagnosis once when the required source
+files are available; it only changes output presentation.
+
+The message **Status-only report files are incomplete. Re-extract the complete NetScope source.**
+means the source extraction is incomplete. Restore it before retrying.
+This is an installation error, not a network result: `report-status` has not
+opened the selected report, and
+`diagnose --status-only` has not started the diagnosis. See
+[installation instructions](INSTALL.txt).
 
 For a report that is already saved, no new check is necessary. To try the
 workflow before choosing any private file, use the [fictional status-only
@@ -316,8 +329,9 @@ spaces and use `--` before a name starting with a dash. If the file is in
 another folder, pass its quoted absolute path from the chosen source
 directory; see the [source-only local-report example](docs/platform-verification.md#use-a-source-only-cli-with-a-report-in-another-folder).
 
-- Input is one regular local UTF-8 JSON file of at most 1 MiB. URLs, network
-  shares, symlinks, directories and special files are not accepted.
+- Input is one regular local UTF-8 JSON file of at most 1 MiB. The current
+  reader accepts UTF-8 with or without one leading BOM, but not UTF-16.
+  URLs, network shares, symlinks, directories and special files are not accepted.
 - With no locale, output is the original two-field canonical JSON. An
   explicit locale selects human-readable fixed status text; `--utf8`
   preserves that text and the generic read error as UTF-8/LF and requires

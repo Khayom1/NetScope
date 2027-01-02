@@ -161,6 +161,41 @@ class LocalReportStatusTests(unittest.TestCase):
                     self.assert_private_absent(result.stderr)
                     self.assertEqual(path.read_bytes(), raw)
 
+    def test_optional_single_utf8_bom_preserves_local_input_and_validation(self):
+        bom = b"\xef\xbb\xbf"
+        canonical = json.dumps(fixture("healthy"), ensure_ascii=False).encode("utf-8")
+        boundary = b'{"status":"healthy"}'
+        boundary += b" " * (MAX_LOCAL_REPORT_BYTES - len(bom) - len(boundary))
+        accepted = (bom + canonical, bom + boundary)
+        rejected = (
+            bom + bom + canonical,
+            bom + b'{"status":"healthy","status":"problem"}',
+            bom + b'{"status":"healthy","other":NaN}',
+            bom + b'{"status":"healthy","other":"\xff"}',
+            bom + boundary + b" ",
+            b" " + bom + canonical,
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / (PRIVATE[5] + ".json")
+            for raw in accepted + rejected:
+                with self.subTest(prefix=raw[:32], size=len(raw)):
+                    path.write_bytes(raw)
+                    before = path.stat().st_mtime_ns
+                    for module in ("netscope", "netscope.cli"):
+                        result = self.cli(path, module=module)
+                        if raw in accepted:
+                            self.assertEqual(result.returncode, 0, result.stderr)
+                            self.assertEqual(result.stdout, expected("healthy"))
+                            self.assertEqual(result.stderr, "")
+                        else:
+                            self.assertEqual(result.returncode, 1, result.stderr)
+                            self.assertEqual(result.stdout, "")
+                            self.assertIn("Could not read a local JSON report", result.stderr)
+                        self.assert_private_absent(result.stdout + result.stderr)
+                        self.assertEqual(path.read_bytes(), raw)
+                        self.assertEqual(path.stat().st_mtime_ns, before)
+                        self.assertEqual(list(Path(folder).iterdir()), [path])
+
     def test_standard_json_whitespace_and_escaped_members_preserve_recorded_status(self):
         # Ordinary editors may use CRLF/indentation, and encoders may escape
         # even ASCII members. These are the same JSON value, not new statuses.

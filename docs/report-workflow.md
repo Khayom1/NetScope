@@ -75,6 +75,15 @@ missing fields. Check the actual report and source revision when in doubt.
 
 ### HTTP and local-service caveats
 
+Smart diagnosis submits an initial HEAD request to Python's
+`urllib` opener. The adapter's default redirect handling may follow
+a redirect with a GET request, and a redirected request may reach
+another destination. NetScope does not add a custom retry or redirect
+loop. The recorded status is the response delivered by the adapter,
+not necessarily the initial response. The report does not contain
+per-request methods, redirect history, or the number of wire requests.
+Use diagnostics only where the requests are authorized.
+
 - A received HTTP error still indicates reachability for that HTTPS request.
   DNS and the separate direct TCP result remain independent observations.
 - A TCP connection followed by an HTTPS timeout is recorded as a timeout,
@@ -87,8 +96,11 @@ missing fields. Check the actual report and source revision when in doubt.
   reports that the server understood the request but refused it. The
   response alone does not identify the access rule or reason. Check your
   authorized access or ask the service administrator.
-- HTTP 405 means the resource refused the existing HEAD request. NetScope
-  does not make another page request or assume that a browser load will fail.
+- HTTP 405 means the resource did not allow the method used in that
+  request. The existing explanation refers to the initial HEAD method,
+  but the recorded response after a redirect may belong to GET.
+  NetScope does not initiate a separate browser page-load test or
+  establish that a browser load will fail.
 - HTTP 407 reports that a proxy requires valid authentication for the
   request, not that the destination account requires sign-in. Check the
   configured proxy or ask its administrator.
@@ -101,7 +113,17 @@ missing fields. Check the actual report and source revision when in doubt.
   **Too many requests** message is a separate local-service limit; wait a
   minute before deciding whether to try again.
 - [Redirect statuses](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.4)
-  distinguish a received response from a confirmed final page.
+  distinguish a received response from a confirmed final page. A code
+  appears as a redirect finding only when the adapter reports that
+  redirect as the recorded outcome.
+  A supporting revision explains HTTP 300 (multiple choices) and HTTP 304
+  (Not Modified, ordinarily a conditional-request response) separately.
+  Neither establishes a complete page load; 304 does not verify stored
+  content. Other recorded redirect codes retain their existing findings.
+  If the Python adapter raises an `HTTPError` containing a 2xx or 3xx
+  response, the note identifies the adapter exception rather than calling
+  the numeric status an HTTP error. The received status, reachability
+  evidence, and independent DNS, TCP and ping observations are unchanged.
 - [HTTP 504](https://www.rfc-editor.org/rfc/rfc9110.html#section-15.6.5)
   is a received response reporting a gateway timeout, not NetScope's own
   wait for a response timing out.
@@ -126,8 +148,8 @@ revisions may use generic 4xx guidance. Neither response establishes
 the cause or duration of an outage, and NetScope does not add a
 proxy credential check or retry the old address automatically.
 
-Read `checks.https.error` when the existing HEAD attempt fails without
-an HTTP response. Newer source revisions use
+Read `checks.https.error` when the HTTPS check does not record a usable
+final HTTP response. Newer source revisions use
 `HTTPS request timed out` for a typed timeout with no native description,
 and `HTTPS request failed without an error description` for another
 failure with an empty description. These are English fallback messages
@@ -137,7 +159,7 @@ record an empty string. A nonempty native description is retained up to
 `ok: false` and no `status_code`; a received HTTP 504 instead has a
 recorded status code. Do not infer the cause of a blank native error or
 use either message as evidence of the destination's permanent state.
-No automatic retry or extra request is added.
+No automatic retry or extra request is added by NetScope's error handling.
 
 A local HTTPS text-encoding failure is different from a timeout,
 certificate failure or HTTP response. Newer revisions record
@@ -164,8 +186,9 @@ The original DNS, TCP and ping observations remain independent. An
 unusable response does not establish that the remote service is offline,
 that the certificate is invalid, or that a proxy is at fault. Review the
 separate checks and the service or proxy normally; keep certificate
-verification enabled. The revised error handling does not issue an
+verification enabled. The revised error handling itself does not issue an
 automatic retry, change the HEAD request, or fetch an alternative target.
+The URL opener's existing redirect handling is separate from this.
 
 ### Read a usable final HTTP status
 
@@ -178,7 +201,7 @@ directly returned 5xx response as failed even though a status was received.
 Keep the recorded result of older reports; do not recalculate it.
 
 An informational 1xx status alone is not a usable final response to this
-HEAD check. A non-integer, missing or out-of-range status returned by the
+HTTPS check. A non-integer, missing or out-of-range status returned by the
 adapter is not a usable final response either. Newer revisions record
 `HTTPS exchange did not produce a usable HTTP response`, `ok: false`
 and no `status_code`, without adding an HTTP attempt. Earlier revisions
@@ -211,9 +234,10 @@ status does not turn that already received response into an HTTPS
 failure, add an error to a successful check, or initiate another request.
 Older reports may contain both an affirmative outcome and a cleanup
 error; keep that original evidence rather than deleting the error or
-assuming the service failed. The HEAD status is not evidence that a
+assuming the service failed. The recorded status is not evidence that a
 complete page loads, and closing a response does not certify that the
-browser or network is healthy. No new check or automatic retry is added.
+browser or network is healthy. No new check or automatic retry is added
+by NetScope's response cleanup.
 
 When the adapter returns an unusable status and then fails during response
 cleanup, updated revisions preserve the recorded protocol outcome
@@ -227,7 +251,7 @@ This is not a retry, another HEAD request, or a successful page load.
 
 ### Distinguish an HTTP response from a local timeout
 
-An HTTPS HEAD request can receive HTTP 408 (the server reported that it
+The HTTPS check can receive HTTP 408 (the server reported that it
 did not receive a complete request in time) or HTTP 502 (the gateway or
 proxy reported an invalid upstream response). Neither code identifies
 the exact failing network component. A received HTTP 504 is similarly
@@ -252,7 +276,7 @@ revisions may omit this independent finding. Review the original checks
 and error together; the absence of that finding does not prove there
 was no timeout. The recorded headline remains based on DNS and HTTPS
 outcomes, not on the additional explanation. No additional probe or
-automatic retry is performed.
+automatic retry is performed by NetScope.
 
 Newer Smart diagnosis revisions explain the received 408 and 502
 codes separately in English, Russian and Tajik; older revisions may
@@ -265,8 +289,8 @@ the raw report, retries a request or certifies the page works.
 
 ### Read a certificate verification failure
 
-When DNS and the separate direct TCP check succeed but the HTTPS HEAD
-request fails with a typed certificate verification error, newer Smart
+When DNS and the separate direct TCP check succeed but the HTTPS
+check fails with a typed certificate verification error, newer Smart
 diagnosis revisions explain the failure separately in English, Russian
 and Tajik. Older revisions may retain only generic HTTPS failure guidance.
 The recorded HTTPS object remains `checked: true`, `ok: false`, with
@@ -289,9 +313,10 @@ HTTPS failed.
 The failure does not identify which certificate or trust problem occurred.
 Check that the device date and time are correct, inspect the service's
 certificate through normal verified access or contact its administrator.
-Keep certificate verification enabled. NetScope makes the same single
-HEAD request with normal certificate verification; it does not downgrade
-to unverified HTTPS or retry to obtain a response.
+Keep certificate verification enabled. NetScope submits an initial HEAD
+request using the adapter's normal certificate verification. It does
+not disable verification or add its own retry to obtain a response.
+The existing redirect handling is separate from this.
 
 ### Read a typed TLS error that is not a certificate-verification error
 
@@ -387,9 +412,10 @@ A normal diagnosis records the submitted hostname or IP address after
 trimming surrounding whitespace. Enter one host, without a URL, port,
 IPv6 brackets or scope identifier. An unscoped IPv6 literal such as
 `2001:db8::1` is accepted without brackets; NetScope formats it for HTTPS
-internally. Inputs that would make the checks refer to different targets
-are rejected before diagnosis starts (CLI usage exit 2 or local Web
-validation error). A newer Web revision rejects a
+internally. Inputs that would make the initial checks refer to different
+targets are rejected before diagnosis starts (CLI usage exit 2 or local
+Web validation error). Later requests from the URL opener's redirect
+handling can reach another destination. A newer Web revision rejects a
 different explicitly recorded host and keeps older replies without
 a host label usable. The submitted target in the heading must not
 be treated as proof that a contradictory response belongs to it.
@@ -414,13 +440,31 @@ Do not interpret either condition as confirmed remote connectivity loss.
 | `--json` | One JSON document on stdout. When a file is also saved, confirmation goes to stderr. |
 | Readable output | Indents continuation lines under the associated field label. Without `--json`, the save confirmation goes to stdout. JSON and saved reports retain original values. |
 | `--output PATH` | Saves one local UTF-8 file with LF line endings. A filename ending in `.json` (case-insensitive) selects JSON; other names select readable text. |
-| `--save-format` with `json`, `text` or `markdown` | Explicitly overrides the saved-file format; requires `--output`. It does not change terminal output. Markdown preserves original results as a literal code block with a review-before-sharing warning. |
+| `--output-new PATH` | Saves one new local UTF-8 file using the same format-selection rules as `--output`; never replaces an existing entry. Mutually exclusive with `--output`. |
+| `--save-format` with `json`, `text` or `markdown` | Explicitly overrides the saved-file format; requires either `--output` or `--output-new`. It does not change terminal output. Markdown preserves original results as a literal code block with a review-before-sharing warning. |
+
+The create-only option `--output-new` requires Linux with trusted procfs,
+`O_TMPFILE`, hard links and directory fsync on the destination filesystem.
+Unsupported systems or filesystems fail without falling back to overwrite
+semantics. Its preflight checks the existing path, but does not reserve
+the name, disk space or filesystem support; a competing creator may win.
+If the CLI warns that the new report was published but final sync or close
+failed, inspect the destination before retrying. See [create-only reports](save-new-report.md)
+for the full contract and limitations.
 
 If the terminal encoding cannot represent a character, JSON uses Unicode
 escapes to preserve its values. Readable report output and save messages
 also escape characters the current terminal cannot display. The underlying
-saved report remains UTF-8. An early closed output pipe exits with code 1
-without a Python traceback.
+saved report remains UTF-8. If report text itself cannot be encoded as
+strict UTF-8, NetScope refuses the save with exit 1 before opening the
+destination, retaining an existing file and not creating a new file.
+This is an encoding preflight, not a guarantee against unrelated
+filesystem failures. An early closed output pipe exits with code 1
+without a Python traceback. Other native stdout failures while writing the
+report body, a readable save confirmation or flushing stdout also exit 1,
+with a short error if stderr is available. A failed stream does not confirm
+complete terminal output; a separately requested file may already have
+been saved before a stream fails.
 
 Specify a report output path at most once, and use separate paths if you
 also redirect stdout. An empty or directory-style output path, such as a
@@ -652,7 +696,11 @@ rejects `Packets: Sent = 4, Received = 3, Lost = 1 (75% loss)`: the
 printed percentage is inconsistent with one lost out of four. By contrast,
 `Packets: Sent = 3, Received = 2, Lost = 1 (33% loss)` retains the
 printed 33%; ordinary whole-percent rounding or truncation is not a
-new measurement. The parser never substitutes a recalculated percentage.
+new measurement. Newer precision-aware revisions check a complete
+counter summary at the number of fractional digits it actually prints:
+`34% loss` does not describe ordinary rounding or truncation of one lost
+out of three, and `24.9% loss` does not agree with one lost out of four.
+The parser never substitutes a recalculated percentage.
 A standalone fragment such as `(25% loss)` has no counters to cross-check.
 
 For a report produced by an older parser, inspect the original decoded
@@ -672,8 +720,11 @@ percentage that contradicts those counts. For example,
 `4 packets transmitted, 3 received, 75% packet loss` does not agree with
 one lost out of four, so the loss stays unavailable. A native line such
 as `3 packets transmitted, 2 received, 33.3% packet loss` retains its
-printed percentage. Common whole-percent rounding and truncation are
-allowed; the parser does not substitute its calculated percentage.
+printed percentage. Common rounding and truncation at the displayed
+precision are allowed; for example, `33.3%` and `33.3333%` can both
+describe one lost out of three, but `33.4%` cannot. Older revisions
+with a fixed one-percentage-point tolerance could retain a contradictory
+decimal. The parser does not substitute its calculated percentage.
 
 Duplicate, corrupted and error counts are separate native metadata, not
 additional loss measurements. A standalone fragment such as
@@ -1072,8 +1123,23 @@ revisions with connection-evidence handling. Ordinary untyped socket
 errors retain their existing diagnostics; similar wording is not proof
 of a typed refusal. Older versions may preserve native exception text
 or report an empty or generic error for a blank native description.
-Review the independent DNS and HTTPS evidence and the intended local
-configuration. No extra connection, retry or target is added.
+The combined diagnosis can now include **TCP: the direct connection
+reported a refusal** in English, Russian or Tajik, even when the separate
+HTTPS request received a response. The headline still depends on the
+independent DNS and HTTPS checks; a received response may have used a
+different path. Review the independent DNS and HTTPS evidence and the
+intended local configuration. No extra connection, retry or target is added.
+
+Newer combined-diagnosis revisions also show the explanation
+**TCP: the direct connection reported a refusal** (or its Russian or
+Tajik translation), independently of the DNS and HTTPS outcomes.
+Intermediate revisions may already record the fixed adapter error while
+showing only the generic TCP explanation. Do not treat the absence of
+the newer explanation as evidence that the adapter did not refuse the
+attempt. The explanation cannot establish which component refused the
+attempt or whether the separate HTTPS path works. It does not alter the
+recorded primary status, the independent observations, or the number
+of checks.
 
 ### Read a direct TCP adapter name-resolution error separately
 
