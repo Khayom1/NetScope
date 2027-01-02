@@ -440,7 +440,17 @@ Do not interpret either condition as confirmed remote connectivity loss.
 | `--json` | One JSON document on stdout. When a file is also saved, confirmation goes to stderr. |
 | Readable output | Indents continuation lines under the associated field label. Without `--json`, the save confirmation goes to stdout. JSON and saved reports retain original values. |
 | `--output PATH` | Saves one local UTF-8 file with LF line endings. A filename ending in `.json` (case-insensitive) selects JSON; other names select readable text. |
-| `--save-format` with `json`, `text` or `markdown` | Explicitly overrides the saved-file format; requires `--output`. It does not change terminal output. Markdown preserves original results as a literal code block with a review-before-sharing warning. |
+| `--output-new PATH` | Saves one new local UTF-8 file using the same format-selection rules as `--output`; never replaces an existing entry. Mutually exclusive with `--output`. |
+| `--save-format` with `json`, `text` or `markdown` | Explicitly overrides the saved-file format; requires either `--output` or `--output-new`. It does not change terminal output. Markdown preserves original results as a literal code block with a review-before-sharing warning. |
+
+The create-only option `--output-new` requires Linux with trusted procfs,
+`O_TMPFILE`, hard links and directory fsync on the destination filesystem.
+Unsupported systems or filesystems fail without falling back to overwrite
+semantics. Its preflight checks the existing path, but does not reserve
+the name, disk space or filesystem support; a competing creator may win.
+If the CLI warns that the new report was published but final sync or close
+failed, inspect the destination before retrying. See [create-only reports](save-new-report.md)
+for the full contract and limitations.
 
 If the terminal encoding cannot represent a character, JSON uses Unicode
 escapes to preserve its values. Readable report output and save messages
