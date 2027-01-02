@@ -381,26 +381,19 @@ class SmartDiagnosisTests(unittest.TestCase):
             "tg": ("санҷишро бо HEAD оғоз мекунад", "пас аз равонакунӣ метавонад усули дигарро истифода барад", "Суроғаи аввалро дар браузер кушоед"),
         }
         for lang, (initial, redirect, action) in expected.items():
-            for redirect_code in (None, 301, 302, 303, 307, 308):
-                def response_for(request, **kwargs):
-                    effective = request
-                    if redirect_code is not None:
-                        # Construct the adapter's redirected request, but send no I/O.
-                        # Python versions can differ on the effective method.
-                        effective = HTTPRedirectHandler().redirect_request(
-                            request, None, redirect_code, "fixture", {},
-                            "https://destination.test/",
-                        )
-                    allow = "HEAD" if effective.get_method() == "GET" else "GET"
-                    raise HTTPError(effective.full_url, 405, "Method Not Allowed", {"Allow": allow}, None)
-
+            # The reporting contract is independent of which redirects urllib
+            # follows on this runtime. Simulate the observed terminal response.
+            for endpoint, allow in (("fixture.test", "GET"), ("destination.test", "HEAD"),
+                                    ("destination.test", "GET")):
+                failure = HTTPError(f"https://{endpoint}/", 405, "Method Not Allowed",
+                                    {"Allow": allow}, None)
                 with (
-                    self.subTest(lang=lang, redirect=redirect_code),
+                    self.subTest(lang=lang, endpoint=endpoint, allow=allow),
                     patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
                     patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
                     patch("netscope.smart.cli.check_port", return_value={"open": True}),
                     patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
-                    patch("netscope.smart.urlopen", side_effect=response_for) as fetch,
+                    patch("netscope.smart.urlopen", side_effect=failure) as fetch,
                     redirect_stdout(io.StringIO()) as out,
                 ):
                     cli.main()
@@ -418,6 +411,34 @@ class SmartDiagnosisTests(unittest.TestCase):
                     self.assertIn(initial, finding["why"])
                     self.assertIn(redirect, finding["why"])
                     self.assertTrue(finding["action"].startswith(action))
+
+    def test_native_head_redirect_reports_only_the_observed_response(self):
+        handler = HTTPRedirectHandler()
+        destination = "https://destination.test/"
+        for code in (301, 302, 303, 307, 308):
+            def response_for(request, **kwargs):
+                # Exercise the installed adapter's decision without opening a URL.
+                effective = handler.redirect_request(request, None, code, "fixture",
+                                                     {"Location": destination}, destination)
+                self.assertEqual(effective.full_url, destination)
+                raise HTTPError(destination, 405, "Method Not Allowed", {}, None)
+
+            with (
+                self.subTest(code=code),
+                patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
+                patch("netscope.smart.cli.check_port", return_value={"open": True}),
+                patch("netscope.smart.cli.ping_host", return_value={"ok": True}),
+                patch("netscope.smart.urlopen", side_effect=response_for) as fetch,
+            ):
+                report = diagnose("fixture.test")
+                fetch.assert_called_once()
+                self.assertEqual(fetch.call_args.args[0].get_method(), "HEAD")
+                # CPython 3.10 lacks a 308 handler: redirect_request raises
+                # HTTPError(308) and our synthetic destination is never reached.
+                expected = 308 if code == 308 and not hasattr(handler, "http_error_308") else 405
+                self.assertEqual(report["checks"]["https"]["status_code"], expected)
+                self.assertEqual(report["status"], "healthy")
+                self.assertIn(str(expected), report["findings"][1]["title"])
 
     def test_cli_explains_rate_limited_http_response_without_retrying(self):
         host = "fixture.test"
@@ -510,9 +531,10 @@ class SmartDiagnosisTests(unittest.TestCase):
             "tg": ("ҷавоби ниҳоӣ нагирифт", "Суроғаи аввалро"),
         }
         for lang, (why, action) in expected.items():
-            for code in (301, 302, 303, 307, 308, 304, 200):
+            for code, raises in ((301, False), (302, True), (303, False), (307, True),
+                                 (308, False), (308, True), (304, True), (200, False)):
                 with (
-                    self.subTest(lang=lang, code=code),
+                    self.subTest(lang=lang, code=code, raises=raises),
                     patch("sys.argv", ["netscope", "diagnose", host, "--lang", lang, "--json"]),
                     patch("netscope.smart.cli._dns_lookup_with_reason", return_value=({"ok": True}, None)),
                     patch("netscope.smart.cli.check_port", return_value={"open": True}),
@@ -523,7 +545,7 @@ class SmartDiagnosisTests(unittest.TestCase):
                     # A redirect is only visible here when it remains the reported outcome.
                     # Model both possible adapter shapes without sending requests.
                     raw = {"checked": True, "ok": True, "status_code": code}
-                    if code in (302, 307, 304):
+                    if raises:
                         fetch.side_effect = HTTPError(f"https://{host}/", code, "Fixture", {}, None)
                         raw["note"] = "The HTTP adapter reported this response through an HTTPError exception."
                     else:

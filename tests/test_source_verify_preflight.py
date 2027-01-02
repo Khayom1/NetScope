@@ -82,7 +82,9 @@ def with_metadata_denial(original):
             os.write(2, b"synthetic-metadata-denial\n")
             raise PermissionError("synthetic metadata denial")
         return original(path, *args, **kwargs)
-    return guarded
+    # A staticmethod is directly callable on 3.10+ and does not bind an
+    # accessor instance if pathlib captures it on a class.
+    return staticmethod(guarded)
 
 if denied_metadata:
     os.stat = with_metadata_denial(os.stat)
@@ -291,6 +293,32 @@ class SourceVerifyPreflightTests(unittest.TestCase):
         self.check_root(
             {relative: "metadata-inaccessible"},
             denied_metadata=self.root / relative,
+        )
+
+    def test_metadata_guard_preserves_class_attribute_calls(self):
+        # Python 3.10 pathlib captures os.stat on a class, then calls it via
+        # an instance. Exercise that lookup on newer interpreters as well.
+        probe = self.home / "accessor_probe.py"
+        probe.write_text(
+            "import os, sys\n"
+            "class Accessor:\n"
+            "    stat = os.stat\n"
+            "    lstat = os.lstat\n"
+            "access = Accessor()\n"
+            "for fn, opts in ((access.stat, {'follow_symlinks': False}), (access.lstat, {})):\n"
+            "    fn(sys.argv[1], **opts)\n"
+            "    try:\n"
+            "        fn(sys.argv[2], **opts)\n"
+            "    except PermissionError:\n"
+            "        pass\n"
+            "    else:\n"
+            "        raise AssertionError('expected denial')\n",
+            encoding="ascii",
+        )
+        denied = self.root / REQUIRED[0]
+        self.assertEqual(
+            self.invoke(self.root, denied, script=probe, denied_metadata=denied),
+            (0, "", ""),
         )
 
     def test_malformed_arguments_return_usage_error(self):
