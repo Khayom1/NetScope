@@ -43,6 +43,18 @@ class CreateOnlyCLI(unittest.TestCase):
                 code = 0
             return code, out.getvalue(), err.getvalue(), sum(h.call_count for h in handlers)
 
+    def test_report_workflow_documents_opt_in_creation_and_uncertain_publication(self):
+        docs = (Path(__file__).resolve().parents[1] /
+                "docs/report-workflow.md").read_text(encoding="utf-8")
+        self.assertIn("`--output-new PATH`", docs)
+        self.assertIn("Mutually exclusive with `--output`", docs)
+        self.assertIn("requires either `--output` or `--output-new`", docs)
+        self.assertIn("`O_TMPFILE`", docs)
+        self.assertIn("without falling back to overwrite", docs)
+        self.assertIn("does not reserve", docs)
+        self.assertIn("inspect the destination before retrying", docs)
+        self.assertIn("(save-new-report.md)", docs)
+
     def test_all_commands_and_formats_keep_matching_bytes(self):
         if not pub._supported():
             self.skipTest("requires Linux create-only publication")
