@@ -1,0 +1,356 @@
+{
+  "schema": "netscope-scenario-lab-v1",
+  "cases": [
+    {
+      "platform": "linux",
+      "dns": "timeout",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "success",
+      "expect": {
+        "smart_status": "limited",
+        "dns_ok": false,
+        "dns_reason": "timeout",
+        "dns_families": "none",
+        "tcp_open": true,
+        "https_ok": true,
+        "http_status": 200,
+        "ping_ok": true,
+        "loss_percent": 0,
+        "ping_evidence": "observed",
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "blank",
+      "expect": {
+        "smart_status": "healthy",
+        "ping_evidence": "unavailable",
+        "loss_percent": null,
+        "gateway": "unavailable",
+        "ping_reason": "no_measurements"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "no_reply",
+      "expect": {
+        "smart_status": "healthy",
+        "ping_ok": false,
+        "ping_evidence": "observed",
+        "loss_percent": 100,
+        "gateway": "unavailable",
+        "ping_reason": "nonzero_exit"
+      }
+    },
+    {
+      "platform": "darwin",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "cert",
+      "ping": "success",
+      "expect": {
+        "smart_status": "limited",
+        "dns_families": "v4",
+        "tcp_open": true,
+        "tcp_reason": "none",
+        "https_ok": false,
+        "https_reason": "cert",
+        "http_status": null,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "darwin",
+      "dns": "ipv4",
+      "tcp": "refused",
+      "https": "cert",
+      "ping": "success",
+      "expect": {
+        "smart_status": "limited",
+        "tcp_open": false,
+        "tcp_reason": "refused",
+        "https_ok": false,
+        "https_reason": "cert",
+        "http_status": null,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "windows",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http504",
+      "ping": "success",
+      "expect": {
+        "smart_status": "healthy",
+        "tcp_open": true,
+        "https_ok": true,
+        "https_reason": "none",
+        "http_status": 504,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "windows",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "timeout",
+      "ping": "success",
+      "expect": {
+        "smart_status": "limited",
+        "tcp_open": true,
+        "https_ok": false,
+        "https_reason": "timeout",
+        "http_status": null,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "mixed",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "partial",
+      "ipv6": "second_reachable",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_ok": true,
+        "dns_families": "mixed",
+        "dns_ipv4_count": 1,
+        "dns_ipv6_count": 1,
+        "ipv6_outcome": "reachable",
+        "ipv6_attempts": 2,
+        "ping_evidence": "observed",
+        "loss_percent": 33,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "conflicting",
+      "expect": {
+        "smart_status": "healthy",
+        "ping_ok": true,
+        "ping_evidence": "contradictory",
+        "loss_percent": 100,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "windows",
+      "dns": "permission",
+      "tcp": "permission",
+      "https": "timeout",
+      "ping": "missing",
+      "expect": {
+        "smart_status": "problem",
+        "dns_ok": false,
+        "dns_reason": "permission",
+        "tcp_open": false,
+        "tcp_reason": "permission",
+        "https_reason": "timeout",
+        "ping_ok": false,
+        "ping_evidence": "unavailable",
+        "loss_percent": null,
+        "gateway": "unavailable",
+        "ping_reason": "missing"
+      }
+    },
+    {
+      "platform": "darwin",
+      "dns": "ipv4",
+      "tcp": "refused",
+      "https": "http403",
+      "ping": "interrupted",
+      "ipv6": "empty",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_families": "v4",
+        "tcp_open": false,
+        "tcp_reason": "refused",
+        "https_ok": true,
+        "http_status": 403,
+        "ping_evidence": "unavailable",
+        "loss_percent": null,
+        "ipv6_outcome": "dns_unavailable",
+        "ipv6_attempts": 0,
+        "gateway": "unavailable",
+        "ping_reason": "interrupted"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "ipv6",
+      "tcp": "timeout",
+      "https": "tls",
+      "ping": "timeout",
+      "ipv6": "unreachable",
+      "expect": {
+        "smart_status": "limited",
+        "dns_families": "v6",
+        "dns_ipv4_count": 0,
+        "dns_ipv6_count": 1,
+        "tcp_reason": "timeout",
+        "https_ok": false,
+        "https_reason": "tls",
+        "http_status": null,
+        "ping_evidence": "unavailable",
+        "loss_percent": null,
+        "ipv6_outcome": "unreachable",
+        "gateway": "unavailable",
+        "ping_reason": "timeout"
+      }
+    },
+    {
+      "platform": "darwin",
+      "dns": "temporary",
+      "tcp": "resolver",
+      "https": "invalid_status",
+      "ping": "missing",
+      "expect": {
+        "smart_status": "problem",
+        "dns_reason": "temporary",
+        "tcp_reason": "resolver",
+        "https_ok": false,
+        "https_reason": "invalid_status",
+        "http_status": null,
+        "ipv6_outcome": "not_requested",
+        "ipv6_attempts": 0,
+        "gateway": "unavailable",
+        "ping_reason": "missing"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "empty",
+      "tcp": "refused",
+      "https": "timeout",
+      "ping": "blank",
+      "expect": {
+        "smart_status": "problem",
+        "dns_ok": false,
+        "dns_families": "none",
+        "dns_reason": "empty",
+        "dns_ipv4_count": 0,
+        "dns_ipv6_count": 0,
+        "tcp_reason": "refused",
+        "https_reason": "timeout",
+        "http_status": null,
+        "ping_evidence": "unavailable",
+        "loss_percent": null,
+        "gateway": "unavailable",
+        "ping_reason": "no_measurements"
+      }
+    },
+    {
+      "platform": "windows",
+      "dns": "ipv6",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "success",
+      "ipv6": "reachable",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_families": "v6",
+        "tcp_open": true,
+        "http_status": 200,
+        "ipv6_outcome": "reachable",
+        "ipv6_attempts": 1,
+        "ping_evidence": "observed",
+        "loss_percent": 0,
+        "gateway": "unavailable",
+        "ping_reason": "none"
+      }
+    },
+    {
+      "platform": "windows",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "permission",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_families": "v4",
+        "tcp_open": true,
+        "http_status": 200,
+        "ping_ok": false,
+        "ping_evidence": "unavailable",
+        "ping_reason": "permission",
+        "loss_percent": null,
+        "gateway": "unavailable"
+      }
+    },
+    {
+      "platform": "windows",
+      "dns": "mixed",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "decode_error",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_families": "mixed",
+        "tcp_open": true,
+        "http_status": 200,
+        "ping_ok": false,
+        "ping_evidence": "unavailable",
+        "ping_reason": "decode_error",
+        "loss_percent": null,
+        "gateway": "unavailable"
+      }
+    },
+    {
+      "platform": "darwin",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "decode_error",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_families": "v4",
+        "tcp_open": true,
+        "http_status": 200,
+        "ping_ok": false,
+        "ping_evidence": "unavailable",
+        "ping_reason": "decode_error",
+        "loss_percent": null,
+        "gateway": "unavailable"
+      }
+    },
+    {
+      "platform": "linux",
+      "dns": "ipv4",
+      "tcp": "open",
+      "https": "http200",
+      "ping": "measured_nonzero",
+      "expect": {
+        "smart_status": "healthy",
+        "dns_families": "v4",
+        "tcp_open": true,
+        "http_status": 200,
+        "ping_ok": false,
+        "ping_evidence": "observed",
+        "ping_reason": "nonzero_exit",
+        "loss_percent": 0,
+        "gateway": "unavailable"
+      }
+    }
+  ]
+}

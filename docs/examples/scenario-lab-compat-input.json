@@ -1,0 +1,111 @@
+{
+  "corpus": {
+    "schema": "netscope-scenario-lab-v1",
+    "cases": [
+      {
+        "platform": "windows",
+        "dns": "mixed",
+        "tcp": "refused",
+        "https": "http504",
+        "ping": "measured_nonzero",
+        "ipv6": "second_reachable",
+        "expect": {
+          "http_status": 504,
+          "gateway": "unavailable",
+          "loss_percent": 0,
+          "ping_reason": "nonzero_exit",
+          "ipv6_attempts": 2,
+          "ipv6_outcome": "reachable"
+        }
+      }
+    ]
+  },
+  "before": {
+    "case_count": 1,
+    "cases": [
+      {
+        "mismatches": [],
+        "observed": {
+          "dns_families": "mixed",
+          "dns_ipv4_count": 1,
+          "dns_ipv6_count": 1,
+          "dns_ok": true,
+          "dns_reason": "none",
+          "gateway": "unavailable",
+          "http_status": 504,
+          "https_ok": true,
+          "https_reason": "none",
+          "ipv6_attempts": 2,
+          "ipv6_outcome": "reachable",
+          "loss_percent": 0,
+          "ping_evidence": "observed",
+          "ping_ok": false,
+          "ping_reason": "nonzero_exit",
+          "smart_status": "healthy",
+          "tcp_open": false,
+          "tcp_reason": "refused"
+        },
+        "ordinal": 1,
+        "status": "pass",
+        "trace": [
+          "dns",
+          "tcp",
+          "https",
+          "ping",
+          "ipv6_dns",
+          "ipv6_tcp_1",
+          "ipv6_tcp_2"
+        ]
+      }
+    ],
+    "input_sha256": "3b91b8bb455d683b56cad728d2e6f04403e6b285d669e889db704ebd183293b0",
+    "matched_count": 1,
+    "schema": "netscope-scenario-lab-result-v1",
+    "status": "pass",
+    "synthetic": true
+  },
+  "after": {
+    "case_count": 1,
+    "cases": [
+      {
+        "mismatches": [],
+        "observed": {
+          "dns_families": "mixed",
+          "dns_ipv4_count": 1,
+          "dns_ipv6_count": 1,
+          "dns_ok": true,
+          "dns_reason": "none",
+          "gateway": "unavailable",
+          "http_status": 504,
+          "https_ok": true,
+          "https_reason": "none",
+          "ipv6_attempts": 2,
+          "ipv6_outcome": "reachable",
+          "loss_percent": 0,
+          "ping_evidence": "observed",
+          "ping_ok": false,
+          "ping_reason": "nonzero_exit",
+          "smart_status": "healthy",
+          "tcp_open": false,
+          "tcp_reason": "refused"
+        },
+        "ordinal": 1,
+        "status": "pass",
+        "trace": [
+          "dns",
+          "tcp",
+          "https",
+          "ping",
+          "ipv6_dns",
+          "ipv6_tcp_1",
+          "ipv6_tcp_2"
+        ]
+      }
+    ],
+    "input_sha256": "3b91b8bb455d683b56cad728d2e6f04403e6b285d669e889db704ebd183293b0",
+    "matched_count": 1,
+    "schema": "netscope-scenario-lab-result-v1",
+    "status": "pass",
+    "synthetic": true
+  }
+}
